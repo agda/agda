@@ -5,12 +5,14 @@ This directory vendors large third-party Agda developments as git submodules.
 We type-check them with the `agda` built from this repository in order to get
 alerted of regressions we introduce on `master`.
 
-| Submodule         | Upstream                                          |
-|-------------------|---------------------------------------------------|
-| `agda-categories` | <https://github.com/agda/agda-categories>         |
-| `agda-unimath`    | <https://github.com/UniMath/agda-unimath>         |
-| `plfa`            | <https://github.com/plfa/plfa.github.io>          |
-| `TypeTopology`    | <https://github.com/martinescardo/TypeTopology>   |
+| Submodule              | Upstream                                            |
+|------------------------|-----------------------------------------------------|
+| `agda-categories`      | <https://github.com/agda/agda-categories>           |
+| `agda-unimath`         | <https://github.com/UniMath/agda-unimath>           |
+| `plfa`                 | <https://github.com/plfa/plfa.github.io>            |
+| `TypeTopology`         | <https://github.com/martinescardo/TypeTopology>     |
+| `agda-stdlib-classes`  | <https://github.com/agda/agda-stdlib-classes>       |
+| `agda-stdlib-meta`     | <https://github.com/agda/agda-stdlib-meta>          |
 
 (The standard library and the cubical library are vendored likewise, but at the
 top level, as `std-lib` and `cubical`.)
@@ -19,7 +21,8 @@ Makefile goals
 --------------
 
 All goals live in the top-level `Makefile`; `LIB` below stands for the name of
-one of the submodule directories above.
+one of the submodule directories above.  `agda-stdlib-classes` is a dependency
+of `agda-stdlib-meta`; both libraries have separate test goals.
 
 | Goal                     | Effect                                                     |
 |--------------------------|------------------------------------------------------------|
@@ -31,9 +34,9 @@ one of the submodule directories above.
 | `make clean-ecosystem`   | Delete the `_build` directories with the interface files.   |
 
 The tests pass `--no-default-libraries --library-file=ecosystem/libraries` to
-Agda, where `ecosystem/libraries` (generated, `.gitignore`d) mentions only the
-`std-lib` submodule.  So the libraries are checked against *our* standard
-library, and the tests are independent of `~/.agda/libraries`.
+Agda. The generated `ecosystem/libraries` file lists the vendored `std-lib`
+and registers `agda-stdlib-classes` when that submodule is checked out. The
+tests are independent of `~/.agda/libraries`.
 
 Beware that Agda indexes the interface files under `LIB/_build` only by Agda
 *version*, not by the git hash of the `agda` binary.  When re-testing with a
@@ -90,3 +93,8 @@ not check out.
 ### TypeTopology
 
 The index module `source/AllModulesIndex.lagda` is maintained upstream.
+
+### agda-stdlib-meta
+
+The index module `standard-library-meta.agda` is checked with
+`agda-stdlib-classes`, which is a dependency of the library.

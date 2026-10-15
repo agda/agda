@@ -419,10 +419,10 @@ ecosystem_update       = git submodule update --init --checkout          $(ECOSY
 ecosystem_fast_forward = git submodule update --init --checkout --remote $(ECOSYSTEM_DIR)/$(1)
 
 .PHONY : ecosystem ## Install all the ecosystem libraries.
-ecosystem : agda-categories agda-unimath plfa TypeTopology
+ecosystem : agda-categories agda-unimath plfa TypeTopology agda-stdlib-meta
 
 .PHONY: fast-forward-ecosystem ## Update all the ecosystem libraries.
-fast-forward-ecosystem : fast-forward-agda-categories fast-forward-agda-unimath fast-forward-plfa fast-forward-TypeTopology
+fast-forward-ecosystem : fast-forward-agda-categories fast-forward-agda-unimath fast-forward-plfa fast-forward-TypeTopology fast-forward-agda-stdlib-meta
 
 #### agda-categories ####
 
@@ -496,6 +496,30 @@ up-to-date-TypeTopology : TypeTopology
 .PHONY : fast-forward-TypeTopology ##
 fast-forward-TypeTopology :
 	$(call ecosystem_fast_forward,TypeTopology)
+
+#### agda-stdlib-meta ####
+
+.PHONY : agda-stdlib-classes ## Update the agda-stdlib-classes dependency.
+agda-stdlib-classes :
+	$(call ecosystem_update,agda-stdlib-classes)
+
+.PHONY : up-to-date-agda-stdlib-classes ##
+up-to-date-agda-stdlib-classes : agda-stdlib-classes
+
+.PHONY : fast-forward-agda-stdlib-classes ##
+fast-forward-agda-stdlib-classes :
+	$(call ecosystem_fast_forward,agda-stdlib-classes)
+
+.PHONY : agda-stdlib-meta ## Update the agda-stdlib-meta library.
+agda-stdlib-meta : agda-stdlib-classes
+	$(call ecosystem_update,agda-stdlib-meta)
+
+.PHONY : up-to-date-agda-stdlib-meta ##
+up-to-date-agda-stdlib-meta : agda-stdlib-meta
+
+.PHONY : fast-forward-agda-stdlib-meta ##
+fast-forward-agda-stdlib-meta : fast-forward-agda-stdlib-classes
+	$(call ecosystem_fast_forward,agda-stdlib-meta)
 
 ##############################################################################
 ## Continuous Integration
@@ -737,10 +761,8 @@ cubical-succeed :
 ## version you may want to run `clean-ecosystem` first (or pass
 ## AGDA_OPTS=--ignore-interfaces).
 
-# A library file (list of .agda-lib files) making only our vendored std-lib
-# visible, so that the ecosystem libraries are checked against the `std-lib`
-# submodule rather than against whatever standard library the developer happens
-# to have registered in ~/.agda/libraries.
+# Use the vendored std-lib and register agda-stdlib-classes when checked out.
+# Ecosystem submodules unrelated to a CI job may be absent.
 ECOSYSTEM_LIBRARIES_FILE = $(ECOSYSTEM_DIR)/libraries
 
 # UserWarnings are deprecation notices issued by the libraries themselves,
@@ -755,12 +777,16 @@ ECOSYSTEM_AGDA = $(AGDA_BIN) $(AGDA_OPTS) $(ECOSYSTEM_AGDA_OPTS) \
 .PHONY : ecosystem-libraries-file ## Generate ecosystem/libraries.
 ecosystem-libraries-file :
 	@echo "$(abspath $(TOP)/std-lib/standard-library.agda-lib)" > $(ECOSYSTEM_LIBRARIES_FILE)
+	@classes="$(abspath $(ECOSYSTEM_DIR)/agda-stdlib-classes/agda-stdlib-classes.agda-lib)"; \
+	  if test -f "$$classes"; then printf '%s\n' "$$classes" >> $(ECOSYSTEM_LIBRARIES_FILE); fi
 
 .PHONY : ecosystem-test ## Type-check all the ecosystem libraries (takes hours).
 ecosystem-test : agda-categories-test \
                  agda-unimath-test \
                  plfa-test \
-                 TypeTopology-test
+                 TypeTopology-test \
+                 agda-stdlib-classes-test \
+                 agda-stdlib-meta-test
 
 .PHONY : agda-categories-test ##
 agda-categories-test : ecosystem-libraries-file patch-agda-categories
@@ -788,12 +814,26 @@ TypeTopology-test : ecosystem-libraries-file
 	  (cd $(ECOSYSTEM_DIR)/TypeTopology/source && \
 	   time $(ECOSYSTEM_AGDA) AllModulesIndex.lagda))
 
+.PHONY : agda-stdlib-classes-test ##
+agda-stdlib-classes-test : ecosystem-libraries-file
+	@$(call decorate, "agda-stdlib-classes library test", \
+	  (cd $(ECOSYSTEM_DIR)/agda-stdlib-classes && \
+	   time $(ECOSYSTEM_AGDA) standard-library-classes.agda))
+
+.PHONY : agda-stdlib-meta-test ##
+agda-stdlib-meta-test : ecosystem-libraries-file
+	@$(call decorate, "agda-stdlib-meta library test", \
+	  (cd $(ECOSYSTEM_DIR)/agda-stdlib-meta && \
+	   time $(ECOSYSTEM_AGDA) standard-library-meta.agda))
+
 .PHONY : clean-ecosystem ## Delete the interface files of the ecosystem libraries.
 clean-ecosystem :
 	rm -rf $(ECOSYSTEM_DIR)/agda-categories/_build
 	rm -rf $(ECOSYSTEM_DIR)/agda-unimath/_build
 	rm -rf $(ECOSYSTEM_DIR)/plfa/src/_build
 	rm -rf $(ECOSYSTEM_DIR)/TypeTopology/_build
+	rm -rf $(ECOSYSTEM_DIR)/agda-stdlib-meta/_build
+	rm -rf $(ECOSYSTEM_DIR)/agda-stdlib-classes/_build
 
 .PHONY : std-lib-succeed ##
 std-lib-succeed :
