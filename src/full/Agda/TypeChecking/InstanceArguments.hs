@@ -43,7 +43,7 @@ import Agda.Syntax.Concrete.Name (isQualified)
 import Agda.Syntax.Position
 import Agda.Syntax.Internal as I
 import Agda.Syntax.Internal.MetaVars
-import Agda.Syntax.Scope.Base (isNameInScope, inverseScopeLookupName', AllowAmbiguousNames(..))
+import Agda.Syntax.Scope.Base (ScopeInfo, isNameInScope, inverseScopeLookupName', AllowAmbiguousNames(..))
 
 import Agda.TypeChecking.Monad.Benchmark qualified as Bench
 import Agda.TypeChecking.Conversion.Pure (pureBlockOrEqualTerm)
@@ -296,7 +296,11 @@ initialInstanceCandidates blockOverlap instTy = do
         , nest 2 (prettyTCM blocker)
         ]
 
-      cands <- catMaybes <$> mapM (lift . candidate rel) (toList qs)
+      -- Jesper, 2020-03-16: When using --no-qualified-instances,
+      -- filter out instances that are only in scope under a qualified
+      scope <- lift getScope
+      qualified <- lift $ optQualifiedInstances <$> pragmaOptions
+      cands <- catMaybes <$> mapM (lift . candidate qualified scope rel) (toList qs)
 
       should <- lift (shouldBlockOverlap blocker qs)
       when (length cands > 1 && should) do
@@ -319,12 +323,14 @@ initialInstanceCandidates blockOverlap instTy = do
 
       pure cands
 
-    candidate :: Relevance -> QName -> TCM (Maybe Candidate)
-    candidate rel q = ifNotM (isNameInScope q <$> getScope) (return Nothing) $ do
-      -- Jesper, 2020-03-16: When using --no-qualified-instances,
-      -- filter out instances that are only in scope under a qualified
-      -- name.
-      filterQualified $ do
+    -- Build a global search candidate when it is visible and usable.
+    candidate
+      :: Bool       -- Whether qualified instances are allowed.
+      -> ScopeInfo  -- Scope at the instance search site.
+      -> Relevance  -- Relevance required by the goal.
+      -> QName      -- Name of the proposed instance.
+      -> TCM (Maybe Candidate)
+    candidate qualified scope rel q = traceQualification >> if not inScope then pure Nothing else do
       -- Andreas, 2012-07-07:
       -- we try to get the info for q
       -- while opening a module, q may be in scope but not in the signature
@@ -367,21 +373,36 @@ initialInstanceCandidates blockOverlap instTy = do
             guard (all (not . visible) tele)
             Just $ Candidate (GlobalCandidate q) v t mode
       where
+        inScope = instanceInScope qualified scope q
+
         -- unbound constant throws an internal error
         handle (TypeError _ _ (Closure {clValue = InternalError _})) = return Nothing
         handle err                                                   = throwError err
 
-        filterQualified :: TCM (Maybe Candidate) -> TCM (Maybe Candidate)
-        filterQualified m = ifM (optQualifiedInstances <$> pragmaOptions) m $ do
-          qc <- inverseScopeLookupName' AmbiguousAnything q <$> getScope
-          let isQual = maybe True isQualified $ listToMaybe qc
-          reportSDoc "tc.instance.qualified" 30 $
-            if isQual then
-              "dropping qualified instance" <+> prettyTCM q
-            else
-              "keeping instance" <+> prettyTCM q <+>
-              "since it is in scope as" <+> prettyTCM qc
-          if isQual then return Nothing else m
+        -- Trace the qualification decision for names that reached this filter.
+        traceQualification :: TCM ()
+        traceQualification = unless qualified $
+          verboseS "tc.instance.qualified" 30 $
+            when (isNameInScope q scope) $
+              reportSDoc "tc.instance.qualified" 30 $
+                if inScope then
+                  "keeping instance" <+> prettyTCM q <+>
+                  "since it is in scope as" <+> prettyTCM (inverseScopeLookupName' AmbiguousAnything q scope)
+                else
+                  "dropping qualified instance" <+> prettyTCM q
+
+
+-- | Check whether a global instance is visible to instance search.
+-- Unqualified spellings may be ambiguous.
+instanceInScope
+  :: Bool       -- ^ Whether qualified instances are allowed.
+  -> ScopeInfo  -- ^ Scope in which to look up the instance.
+  -> QName      -- ^ Name of the instance.
+  -> Bool
+instanceInScope qualified scope q =
+  isNameInScope q scope &&
+    (qualified || maybe False (not . isQualified)
+      (listToMaybe $ inverseScopeLookupName' AmbiguousAnything q scope))
 
 
 -- | @findInstance m (v,a)s@ tries to instantiate on of the types @a@s
@@ -587,12 +608,6 @@ warnIncoherentOverlap names pending q = when (Set.member q names) $ do
     non_pending_names :: Set QName
     non_pending_names = names Set.\\ pending
 
-    -- Check visibility using the current instance qualification rules.
-    inScope :: QName -> Bool  -- Instance name to look up.
-    inScope r = isNameInScope r scope &&
-      (qualified || maybe False (not . isQualified)
-        (listToMaybe $ inverseScopeLookupName' AmbiguousAnything r scope))
-
     -- Pass the class and context-instantiated type of an eligible incoherent
     -- instance to the continuation.
     instanceType
@@ -600,7 +615,7 @@ warnIncoherentOverlap names pending q = when (Set.member q names) $ do
       -> (QName -> Bool)           -- Predicate on the instance's class.
       -> (QName -> Type -> TCM ()) -- Action given the class and instance type.
       -> TCM ()
-    instanceType r inClass continuation = when (inScope r) $
+    instanceType r inClass continuation = when (instanceInScope qualified scope r) $
       flip catchError ignoreMissing $ do
         def <- getConstInfo r
         for_ (defInstance def) \ info -> do
