@@ -46,6 +46,7 @@ import Agda.TypeChecking.SizedTypes (boundedSizeMetaHook, isSizeProblem)
 import {-# SOURCE #-} Agda.TypeChecking.CheckInternal
 import {-# SOURCE #-} Agda.TypeChecking.Conversion
 import Agda.TypeChecking.Conversion.Errors ( cutConversionErrors )
+import {-# SOURCE #-} Agda.TypeChecking.Errors () -- instance PrettyTCM TCErr
 import Agda.TypeChecking.Warnings (warning)
 
 -- import Agda.TypeChecking.CheckInternal
@@ -1458,6 +1459,28 @@ assignMeta' m x t n ids v = do
 
     -- Perform the assignment (and wake constraints).
 
+    -- Cubical: after anti-unification, check the end points of path
+    -- lambdas in the solution (see 'checkLambdaEndPoints').
+    case v' of
+      Lam{} -> whenM (isJust <$> cubicalOption) $ do
+        pids <- filterM (fmap not . isProblemSolved'') =<< viewTC eAntiUnified
+        unless (List.null pids) $ addContext mTel $ do
+          ok <- lambdaEndPointsOk a v'
+          unless ok $ do
+            -- Refuse the solution.  Try again when the anti-unification
+            -- problems are solved (then the comparison is homogeneous)
+            -- or when a meta in the type or the solution is solved.
+            reportSDoc "tc.meta.assign.lam" 20 $ vcat
+              [ "refusing solution, end points of the path lambda do not match"
+              , nest 2 $ prettyTCM x <+> ":" <+> prettyTCM a
+              , nest 2 $ prettyTCM x <+> ":=" <+> prettyTCM v'
+              , nest 2 $ "waiting for problems" <+> text (show pids)
+              ]
+            metas <- unblockOnAnyMetaIn <$> instantiateFull (a, v')
+            patternViolation $ unblockOnEither metas $
+              unblockOnAll $ Set.fromList $ map unblockOnProblem pids
+      _ -> return ()
+
     v' <- blockOnBoundary telv bs v'
 
     -- Andreas, 2013-10-25 double check solution before assigning
@@ -1490,6 +1513,76 @@ assignMeta' m x t n ids v = do
           equalTermOnFace (neg `apply1` r) t x v
           equalTermOnFace r  t y v
         return v
+
+    -- Cubical: if the solution @v@ is a path abstraction @λ i → u@
+    -- at type @PathP A x y@, check that @u[i0] = x@ and @u[i1] = y@.
+    -- We also go into the body of lambdas at function types and path
+    -- types, to check nested paths (for example squares).
+    --
+    -- We only do this check after anti-unification ('eAntiUnified'),
+    -- while the anti-unification problem is not solved.
+    -- Usually, the solution has the type of the meta.  But when the
+    -- comparison of an argument is postponed, 'compareElims' continues
+    -- with the anti-unification of the two arguments.  Then the solution
+    -- may come from a comparison at a type that is not equal to the type
+    -- of the meta, and the end points of a path abstraction in the
+    -- solution can be wrong, see test/Fail/PathMetaSolutionEndPoints.agda.
+    -- In other comparisons, the check is not necessary and can cause
+    -- problems: in the cubical library, it made Agda run out of memory
+    -- (Cubical.HITs.SmashProduct.Base), and it failed on a comparison
+    -- that the conversion checker cannot prove
+    -- (Cubical.Categories.Equivalence.WeakEquivalence).
+    --
+    -- Only lambdas need this check: for other terms @w@ of path type,
+    -- @w \@ i0@ reduces to the end point in the 'IApply' elimination,
+    -- not to an end point of @w@.
+    --
+    -- We do not block the solution on this check (unlike
+    -- 'blockOnBoundary'): an earlier version did this, and then Agda
+    -- looped on Cubical.Foundations.HLevels.isOfHLevelΠ.
+    -- If the check cannot decide a comparison yet, the comparison
+    -- becomes a constraint.  If the check fails, we refuse the solution
+    -- (see 'lambdaEndPointsOk').
+    lambdaEndPointsOk :: Type -> Term -> TCM Bool
+    lambdaEndPointsOk a v = do
+      -- Run the check speculatively.  If it fails, undo its effects
+      -- and return False.  Else keep its effects and its constraints.
+      -- (We do not refuse the solution if the check is only stuck:
+      -- then the solution can come too late for other problems.  This
+      -- happened on Cubical.Algebra.CommRing.Localisation.InvertingElements,
+      -- where the check waited for an instance argument.)
+      (res, s) <- localTCStateSaving $
+        (Just <$> newProblem_ (checkLambdaEndPoints a v))
+          `catchError` \ err -> do
+            reportSDoc "tc.meta.assign.lam" 30 $ "end point check failed:" <+> prettyTCM err
+            return Nothing
+      case res of
+        Nothing  -> return False
+        Just pid -> do
+          putTC s
+          unlessM (isProblemSolved pid) $
+            reportSLn "tc.meta.assign.lam" 20 "end point check not decided yet, keeping constraints"
+          stealConstraints pid
+          return True
+
+    checkLambdaEndPoints :: Type -> Term -> TCM ()
+    checkLambdaEndPoints t = \case
+      Lam _ b -> pathViewAsPi' t >>= \case
+        Left ((dom, cod), (x, y)) -> do
+          iz <- primIZero
+          io <- primIOne
+          reportSDoc "tc.meta.assign.lam" 30 $ vcat
+            [ "checking end points of path lambda in solution"
+            , nest 2 $ prettyTCM x <+> "=" <+> prettyTCM (absApp b iz)
+            , nest 2 $ prettyTCM y <+> "=" <+> prettyTCM (absApp b io)
+            ]
+          equalTerm (absApp cod iz) x (absApp b iz)
+          equalTerm (absApp cod io) y (absApp b io)
+          underAbstractionAbs dom cod $ \ cod -> checkLambdaEndPoints cod (absBody b)
+        Right (El _ (Pi dom cod)) ->
+          underAbstractionAbs dom cod $ \ cod -> checkLambdaEndPoints cod (absBody b)
+        Right _ -> return ()
+      _ -> return ()
 
 -- | Check that the instantiation of the given metavariable fits the
 --   type of the metavariable. If the metavariable is not yet
