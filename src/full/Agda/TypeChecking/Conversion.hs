@@ -1168,7 +1168,13 @@ compareElims !pols0 !fors0 !a !v !els01 !els02 =
                        return arg
                    else ret $ return arg1
             -- continue, possibly with blocked instantiation
-            () <- compareRest $ compareElims pols fors (codom `lazyAbsApp` unArg arg) (apply v [arg]) els1 els2
+            -- If the comparison of the arguments is not solved, we continue
+            -- with their anti-unification, so the remaining comparisons are
+            -- heterogeneous until pid is solved: record this for meta
+            -- assignment (see 'eAntiUnified').
+            let antiUnified = applyWhen (not solved) $ locallyTC eAntiUnified (pid :)
+            () <- compareRest $ antiUnified $
+              compareElims pols fors (codom `lazyAbsApp` unArg arg) (apply v [arg]) els1 els2
 
             expand \ret -> if not solved then ret do
               -- any left over constraints of arg are associated to the comparison
