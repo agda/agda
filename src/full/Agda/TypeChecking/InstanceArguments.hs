@@ -18,18 +18,25 @@ module Agda.TypeChecking.InstanceArguments
   , addTypedInstance'
   , pruneTemporaryInstances
   , resolveInstanceHead
+  , checkIncoherentPragma
+  , checkMutualIncoherentOverlaps
   ) where
 
-import Control.Monad.Except   (ExceptT(..), runExceptT, MonadError(..))
+import Prelude hiding (null)
 
-import qualified Data.Map.Strict as Map
-import qualified Data.Set as Set
-import qualified Data.List as List
+import Control.Monad.Except (ExceptT(..), runExceptT, MonadError(..))
+
+import Data.Either (isRight)
+import Data.Foldable (toList, for_, foldlM, foldrM)
 import Data.Function (on)
+import Data.List qualified as List
+import Data.Map.Strict qualified as Map
 import Data.Monoid hiding ((<>))
-import Data.Foldable (toList, foldrM)
+import Data.Set (Set)
+import Data.Set qualified as Set
 
 import Agda.Interaction.Options (optQualifiedInstances, lensOptExperimentalLazyInstances)
+import Agda.Interaction.Options.Warnings (WarningName(IncoherentInstanceOverlap_))
 
 import Agda.Syntax.Common
 import Agda.Syntax.Concrete.Name (isQualified)
@@ -38,7 +45,7 @@ import Agda.Syntax.Internal as I
 import Agda.Syntax.Internal.MetaVars
 import Agda.Syntax.Scope.Base (isNameInScope, inverseScopeLookupName', AllowAmbiguousNames(..))
 
-import qualified Agda.TypeChecking.Monad.Benchmark as Bench
+import Agda.TypeChecking.Monad.Benchmark qualified as Bench
 import Agda.TypeChecking.Conversion.Pure (pureBlockOrEqualTerm)
 import Agda.TypeChecking.Errors () --instance only
 import Agda.TypeChecking.Implicit (implicitArgs)
@@ -54,21 +61,24 @@ import Agda.TypeChecking.Datatypes
 import {-# SOURCE #-} Agda.TypeChecking.Constraints
 import {-# SOURCE #-} Agda.TypeChecking.Conversion
 
-import qualified Agda.Benchmarking as Benchmark
+import Agda.Benchmarking qualified as Benchmark
 import Agda.TypeChecking.Monad.Benchmark (billTo)
 
+import Agda.Utils.Function (applyWhen)
 import Agda.Utils.List
 import Agda.Utils.Maybe
 import Agda.Utils.Monad
+import Agda.Utils.Null
 import Agda.Utils.Size
 import Agda.Utils.Tuple
 import Agda.Syntax.Common.Pretty (prettyShow)
 
-import qualified Agda.Interaction.Options.ProfileOptions as Profile
+import Agda.Interaction.Options.ProfileOptions qualified as Profile
 import Agda.Utils.WithDefault (lensCollapseDefault)
 import Agda.Utils.Impossible
 
 import Agda.TypeChecking.DiscrimTree
+import Agda.TypeChecking.DiscrimTree.Types (DiscrimTree(..))
 
 -- | Compute a list of instance candidates.
 --   'Nothing' if target type or any context type is a meta, error if
@@ -206,7 +216,7 @@ initialInstanceCandidates blockOverlap instTy = do
 
     -- Compute whether we should block this instance constraint at the
     -- discrimination tree stage.
-    shouldBlockOverlap :: Blocker -> Set.Set QName -> TCM Bool
+    shouldBlockOverlap :: Blocker -> Set QName -> TCM Bool
     shouldBlockOverlap bs cands = do
       let
         recursive = useTC stConsideringInstance
@@ -448,51 +458,66 @@ getInstanceCandidates m = wrapper where
 -- Only the final return type of the instances is considered: the
 -- presence of unsolvable instance arguments in the types of @c1@ or
 -- @c2@ does not affect the results of 'doesCandidateSpecialise'.
-doesCandidateSpecialise :: Candidate -> Candidate -> TCM Bool
-doesCandidateSpecialise c1@Candidate{candidateType = t1} c2@Candidate{candidateType = t2} = do
+doesCandidateSpecialise
+  :: Candidate  -- ^ Candidate whose target type is held rigid.
+  -> Candidate  -- ^ Candidate whose arguments can be instantiated.
+  -> TCM Bool
+doesCandidateSpecialise c1 c2 = do
   whenProfile Profile.Instances $ tick "doesCandidateSpecialise"
 
-  -- We compare
-  --    c1 : ∀ {Γ} → T
-  -- against
-  --    c2 : ∀ {Δ} → S
-  -- by moving to the context Γ ⊢, so that any variables in T's type are
-  -- "rigid", but *instantiating* S[?/Δ], so its variables are
-  -- "flexible"; then calling the conversion checker.
-
-  let
-    handle e = do
-      reportSDoc "tc.instance.sort" 30 $ nest 2 "=> NOT specialisation"
-      reportSDoc "tc.instance.sort" 40 $ prettyTCM e
-      pure False
-
-    wrap = flip catchError handle
-        -- Turn failures into returning false
-        . localTCState
-        -- Discard any changes to the TC state (metas from
-        -- instantiating t2, recursive instance constraints, etc)
-        . locallyTCState stPostponeInstanceSearch (const True)
-        -- Don't spend any time looking for instances in the contexts
-        . nowConsideringInstance
-        -- Don't execute tactics either
-
-  TelV tel t1 <- telView t1
-  addContext tel $ wrap $ do
-    -- Amy, 2025-02-28: Have to raise the type of the other candidate to
-    -- live in t1's context!
-    (args, t2) <- implicitArgs (-1) (\h -> notVisible h) (raise (length tel) t2)
-
-    reportSDoc "tc.instance.sort" 30 $ "Does" <+> prettyTCM (raise (length tel) c1) <+> "specialise" <+> (prettyTCM (raise (length tel) c2) <> "?")
+  result <- specialises False (candidateType c1) (candidateType c2) \ n core1 core2 -> do
+    reportSDoc "tc.instance.sort" 30 $ "Does" <+> prettyTCM (raise n c1) <+> "specialise" <+> (prettyTCM (raise n c2) <> "?")
     reportSDoc "tc.instance.sort" 60 $ vcat
       [ "Comparing candidate"
-      , nest 2 (prettyTCM c1 <+> colon <+> prettyTCM t1)
+      , nest 2 (prettyTCM c1 <+> colon <+> prettyTCM core1)
       , "vs"
-      , nest 2 (prettyTCM c2 <+> colon <+> prettyTCM t2)
+      , nest 2 (prettyTCM c2 <+> colon <+> prettyTCM core2)
       ]
 
-    leqType t2 t1
-    reportSDoc "tc.instance.sort" 30 $ nest 2 "=> IS specialisation"
-    pure True
+  case result of
+    Left err -> do
+      reportSDoc "tc.instance.sort" 30 $ nest 2 "=> is NOT specialisation"
+      reportSDoc "tc.instance.sort" 40 $ prettyTCM err
+      pure False
+    Right () -> do
+      reportSDoc "tc.instance.sort" 30 $ nest 2 "=> IS specialisation"
+      pure True
+
+-- | Test directional specificity between two full instance types. Open the
+-- first telescope as rigid variables and instantiate the second with fresh
+-- metavariables. Discard changes to the type-checking state after conversion.
+specialises
+  :: Bool  -- ^ Require conversion to leave no constraints and existing metas fixed.
+  -> Type  -- ^ Type of the instance to test for specialization.
+  -> Type  -- ^ Type of the instance to instantiate.
+  -> (Int -> Type -> Type -> TCM ())
+           -- ^ Trace the rigid telescope size and both targets before conversion.
+  -> TCM (Either TCErr ())
+specialises requireDefinite t1 t2 traceComparison = do
+  -- Plan: We compare
+  --    t1 = ∀ {Γ} → core1
+  -- against
+  --    t2 = ∀ {Δ} → core2
+  -- by moving to the context Γ ⊢, so that any variables in type @core1@ are
+  -- "rigid".  We then instantiate @core2[?/Δ]@, so @core2@'s variables are
+  -- "flexible", and call the conversion checker.
+  TelV tel core1 <- telView t1
+  let n = length tel
+  addContext tel $
+    -- Catch error and return it
+    tryError $
+    -- Discard any changes to the TC state (metas from
+    -- instantiating t2, recursive instance constraints, etc)
+    localTCState $
+    -- Don't spend any time looking for instances in the contexts
+    locallyTCState stPostponeInstanceSearch (const True) $
+    -- Don't execute tactics either
+    nowConsideringInstance $
+    -- For the INCOHERENT pragma, check, require overlap without instantiation
+    applyWhen requireDefinite (nowSolvingConstraints . withFrozenMetas) do
+      (_, core2) <- implicitArgs (-1) notVisible (raise n t2)
+      traceComparison n core1 core2
+      applyWhen requireDefinite reallyNoConstraints $ leqType core2 core1
 
 -- | Checks whether an instance overlaps another. This involves a strict
 -- specificity check (the new instance should be more specific than the
@@ -506,6 +531,105 @@ doesCandidateOverlap new old = if isOverlapping new || isOverlappable old
   then andM [ doesCandidateSpecialise new old
             , fmap not (doesCandidateSpecialise old new) ]
   else pure False
+
+-- | Check an accepted @INCOHERENT@ pragma for equal specificity.
+-- The check is deferring until the mutual block is completed.
+checkIncoherentPragma
+  :: QName  -- ^ Instance marked by the accepted pragma.
+  -> TCM ()
+checkIncoherentPragma q = do
+  whenM (useTC $ stSingleWarning IncoherentInstanceOverlap_) do
+    viewTC eMutualBlock >>= \case
+      Nothing -> do
+        names <- registeredInstanceNames
+        warnIncoherentOverlap names (Set.singleton q) q
+      Just mid -> queueIncoherentCheck mid q
+
+-- | Run deferred @INCOHERENT@ checks in pragma order, using their saved
+-- scopes and the final instance types.
+checkMutualIncoherentOverlaps
+  :: MutualId  -- ^ Completed mutual block whose checks should run.
+  -> TCM ()
+checkMutualIncoherentOverlaps mid = do
+  unlessNullM (takeIncoherentChecks mid) \ checks -> do
+    names <- registeredInstanceNames
+    let pending = Set.fromList $ map clValue checks
+    void $ foldlM (check names) pending checks
+  where
+    check names pending pragma = enterClosure pragma \ q -> do
+      warnIncoherentOverlap names pending q
+      pure $ Set.delete q pending
+
+-- | Collect registered local and imported instance names for a batch of
+-- warning checks. Read the leaves because the tree's keys can distinguish
+-- definitionally equal heads.
+registeredInstanceNames :: TCM (Set QName)
+registeredInstanceNames = liftA2 Set.union
+  (names <$> useTC stInstanceTree)
+  (names <$> useTC (stImports . sigInstances . itableTree))
+  where
+    names EmptyDT = Set.empty
+    names (DoneDT qs) = qs
+    names (CaseDT _ branches rest) = foldMap names branches <> names rest
+
+-- | Warn about active @INCOHERENT@ instances of the same class that are
+-- equally specific in the current scope.
+warnIncoherentOverlap
+  :: Set QName  -- ^ Registered instance names to consider.
+  -> Set QName  -- ^ Instances to skip, including the current and later pragmas' targets.
+  -> QName      -- ^ Newly marked instance to compare with earlier ones.
+  -> TCM ()
+warnIncoherentOverlap names pending q = when (Set.member q names) $ do
+  scope <- getScope
+  qualified <- optQualifiedInstances <$> pragmaOptions
+  let
+    -- Exclude the current instance and the instances whose checks are pending.
+    non_pending_names :: Set QName
+    non_pending_names = names Set.\\ pending
+
+    -- Check visibility using the current instance qualification rules.
+    inScope :: QName -> Bool  -- Instance name to look up.
+    inScope r = isNameInScope r scope &&
+      (qualified || maybe False (not . isQualified)
+        (listToMaybe $ inverseScopeLookupName' AmbiguousAnything r scope))
+
+    -- Pass the class and context-instantiated type of an eligible incoherent
+    -- instance to the continuation.
+    instanceType
+      :: QName                     -- Instance to inspect.
+      -> (QName -> Bool)           -- Predicate on the instance's class.
+      -> (QName -> Type -> TCM ()) -- Action given the class and instance type.
+      -> TCM ()
+    instanceType r inClass continuation = when (inScope r) $
+      flip catchError ignoreMissing $ do
+        def <- getConstInfo r
+        for_ (defInstance def) \ info -> do
+          let cls = instanceClass info
+          when (isIncoherent (instanceOverlap info) && inClass cls) $ do
+            args <- freeVarsToApply r
+            let t = defType def `piApply` args
+            TelV tel _ <- telView t
+            -- A parameterised instance can have explicit arguments outside
+            -- the module where it was declared.
+            unless (any visible tel) $ continuation cls t
+
+    -- Allow names that are in scope but missing from the signature.
+    ignoreMissing :: TCErr -> TCM ()  -- Error raised while processing the instance.
+    ignoreMissing (TypeError _ _ (Closure {clValue = InternalError _})) = pure ()
+    ignoreMissing err = throwError err
+
+  instanceType q (const True) \ cls t ->
+    for_ non_pending_names \ r ->
+      instanceType r (== cls) \ _ u ->
+        whenM (moreSpecific t u `and2M` moreSpecific u t) $
+          warning $ IncoherentInstanceOverlap q r
+  where
+    -- Check directional specificity without constraining existing metavariables.
+    moreSpecific
+      :: Type  -- Full type of the instance whose telescope is held rigid.
+      -> Type  -- Full type of the instance whose arguments can be instantiated.
+      -> TCM Bool
+    moreSpecific t u = isRight <$> specialises True t u (\_ _ _ -> pure ())
 
 -- | Result says whether we need to add constraint, and if so, the set of
 --   remaining candidates and an eventual blocking metavariable.

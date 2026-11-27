@@ -575,6 +575,12 @@ An instance ``c1 : ∀ {Γ} → C xs`` is **more specific** than an instance
 ``c1`` is **strictly** more specific than ``c2`` if ``c1`` is more
 specific than ``c2`` and ``c2`` is *not* more specific than ``c1``.
 
+When an ``INCOHERENT`` pragma marks an instance, Agda issues
+:option:`IncoherentInstanceOverlap` if an active ``INCOHERENT`` instance
+is equally specific. The instances are equally specific if each is at
+least as specific as the other. For pragmas inside a mutual block, Agda
+compares the types after checking the block.
+
 Returning to the ``Pretty`` example, we can make the more specific
 instance(s) be selected by marking the ``pretty-show`` instance
 ``OVERLAPPABLE``::
@@ -586,11 +592,10 @@ instance(s) be selected by marking the ``pretty-show`` instance
 It would also have been possible to mark the ``pretty-list`` instance
 ``OVERLAPPING``.
 
-Overlap resolution considers *strict* specificity to keep Agda from
-making unforced choices. If multiple candidates have "the same
-specificity", then no matter whether they are both overlappable, the
-instance constraint still goes unsolved. An example is the following
-situation::
+Overlap resolution considers *strict* specificity. When two distinct
+candidates are equally specific or incomparable, overlappability alone
+cannot resolve the constraint. For example, the following instances
+are incomparable::
 
   postulate
     C   : Set → Set → Set

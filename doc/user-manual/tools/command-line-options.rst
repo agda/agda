@@ -1727,6 +1727,13 @@ The list containing any warning ``NAME`` can be produced by ``agda --help=warnin
 
      Illformed ``as``-clauses in ``import`` statements.
 
+.. option:: IncoherentInstanceOverlap
+
+     .. versionadded:: 2.10.0
+
+     An ``INCOHERENT`` pragma marks an instance that is equally specific
+     as another active ``INCOHERENT`` instance. See :ref:`overlapping-instances`.
+
 .. option:: InlineNoExactSplit
 
      .. versionadded:: 2.6.4

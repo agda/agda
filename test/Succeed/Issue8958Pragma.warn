@@ -1,0 +1,42 @@
+
+Issue8958Pragma.agda:16.5-32: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'inferred' conflicts with 'fixed'; they have equally specific types
+when checking the pragma INCOHERENT inferred
+
+Issue8958Pragma.agda:34.7-32: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'second' conflicts with 'first'; they have equally specific types
+when checking the pragma INCOHERENT second
+
+Issue8958Pragma.agda:50.3-45: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'equal' conflicts with 'left'; they have equally specific types
+when checking the pragma INCOHERENT equal
+
+Issue8958Pragma.agda:60.3-25: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'b' conflicts with 'a'; they have equally specific types
+when checking the pragma INCOHERENT b
+
+Issue8958Pragma.agda:79.1-29: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'duplicate' conflicts with 'Whatever-generic'; they have equally specific types
+when checking the pragma INCOHERENT duplicate
+
+———— All done; warnings encountered ————————————————————————
+
+Issue8958Pragma.agda:16.5-32: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'inferred' conflicts with 'fixed'; they have equally specific types
+when checking the pragma INCOHERENT inferred
+
+Issue8958Pragma.agda:34.7-32: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'second' conflicts with 'first'; they have equally specific types
+when checking the pragma INCOHERENT second
+
+Issue8958Pragma.agda:50.3-45: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'equal' conflicts with 'left'; they have equally specific types
+when checking the pragma INCOHERENT equal
+
+Issue8958Pragma.agda:60.3-25: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'b' conflicts with 'a'; they have equally specific types
+when checking the pragma INCOHERENT b
+
+Issue8958Pragma.agda:79.1-29: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'duplicate' conflicts with 'Whatever-generic'; they have equally specific types
+when checking the pragma INCOHERENT duplicate

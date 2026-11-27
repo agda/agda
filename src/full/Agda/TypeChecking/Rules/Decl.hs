@@ -312,6 +312,7 @@ mutualChecks mi d mid names = do
   -- more instances of injectivity can be recognized.
   checkInjectivity_        names
   checkProjectionLikeness_ names
+  checkMutualIncoherentOverlaps mid
 
 -- | Check if there is a inferred eta record type in the mutual block.
 --   If yes, repeat the record pattern translation for all function definitions
@@ -865,8 +866,9 @@ checkPragma r p = do
 
           def <- getConstInfo q
           case defInstance def of
-            Just i@InstanceInfo{ instanceOverlap = DefaultOverlap } ->
+            Just i@InstanceInfo{ instanceOverlap = DefaultOverlap } -> do
               modifyGlobalDefinition q \x -> x { defInstance = Just i{ instanceOverlap = new } }
+              when (isIncoherent new) $ checkIncoherentPragma q
             Just InstanceInfo{ instanceOverlap = old } -> typeError $ DuplicateOverlapPragma q old new
             Nothing -> uselessPragma =<< pretty new <+> "pragma can only be applied to instances"
 
