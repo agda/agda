@@ -86,6 +86,10 @@ GHC_RTS_OPTS := -M6G
 endif
 #
 endif
+# GHC_EXTRA_OPTS are added to the GHC options, e.g. GHC_EXTRA_OPTS=-j3.
+# Warning: with GHC 9.14, -jN can make the build of agda-tests fail with
+# "Dynamic hash doesn't match for ...".  See the step "Build Agda" in
+# src/github/workflows/test.yml.
 GHC_OPTS = "+RTS -A128M $(GHC_RTS_OPTS) -RTS$(if $(GHC_EXTRA_OPTS), $(GHC_EXTRA_OPTS))"
 
 # The following options are used in several invocations of cabal
