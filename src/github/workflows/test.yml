@@ -177,7 +177,24 @@ jobs:
       ## but printing stuff might not hurt here.
 
     - name: "Build Agda"
-      run: make install-bin GHC_EXTRA_OPTS=-j3
+      run: make install-bin
+      ## Do not add GHC_EXTRA_OPTS=-jN here (GHC's parallel module build).
+      ## With GHC 9.14, -j together with -dynamic-too sometimes writes a .hi
+      ## and a .dyn_hi file with different ABI hashes for the same module.
+      ## The Agda library is built with -dynamic-too.
+      ## Then the build of agda-tests (which uses Template Haskell, so it is
+      ## also built with -dynamic-too) fails with:
+      ##   Dynamic hash doesn't match for 'Agda.TypeChecking.Serialise.Instances.Errors'
+      ## Cause: GHC computes the ABI hash once for the .hi and once for the
+      ## .dyn_hi file.  It looks up orphan hashes of modules that are only
+      ## imported via hs-boot files (e.g. Agda.TypeChecking.Pretty) in the
+      ## shared home package table.  With -j, the real module can finish
+      ## between the two computations, so the second hash differs.
+      ## We used -j3 from 2026-11-22 to 2026-11-28.  In 6 of the 19 runs from
+      ## 2026-11-25 to 2026-11-28, the build failed with this error.
+      ## GHC bug: https://gitlab.haskell.org/ghc/ghc/-/issues/27264
+      ## (open fix: https://gitlab.haskell.org/ghc/ghc/-/merge_requests/16515).
+      ## We can try -j3 again with a GHC that has this fix.
 
       # Save products to use in the remaining jobs.
     - name: "Pack artifacts"
