@@ -25,6 +25,7 @@ import Agda.TypeChecking.Datatypes
 import Agda.TypeChecking.Level
 import Agda.TypeChecking.Monad
 import Agda.TypeChecking.Pretty
+import Agda.TypeChecking.Primitive.Cubical.SideConditions (SideCondition(..), cubicalSideCondition)
 import Agda.TypeChecking.ProjectionLike (elimView, LoneProjectionLikeToLambda(..))
 import Agda.TypeChecking.Records (shouldBeProjectible)
 import Agda.TypeChecking.Substitute
@@ -181,8 +182,10 @@ checkInternalTerm action v cmp t = verboseBracket "tc.check.internal" 20 "" $ do
         -- There is no "implicitely applied module telescope" at this stage, so no
         -- need to check it for modal errors, everything is covered by the
         -- variable rule!
-        a <- defType <$> getConstInfo f
-        checkSpine action a (Def f) es cmp t
+        def <- getConstInfo f
+        v' <- checkSpine action (defType def) (Def f) es cmp t
+        checkCubicalSideCondition def es
+        return v'
       MetaV x es -> noSort do -- we assume meta instantiations to be well-typed
         a <- metaType x
         reportSDoc "tc.check.internal" 30 $ "metavariable" <+> prettyTCM x <+> "has type" <+> prettyTCM a
@@ -208,11 +211,13 @@ checkInternalTerm action v cmp t = verboseBracket "tc.check.internal" 20 "" $ do
           body <- checkInternal' action (absBody vb) cmp (codomainUnderBinder b)
           pure $! FLam ai' (Abs (absName vb) body)
       ILam vb -> noSort do
-        (a, b) <- shouldBePath t
+        (a, b, endpoints) <- shouldBePath t
         let name = suggests [ Suggestion vb , Suggestion b ]
-        addContext (name, a) $ do
+        v' <- addContext (name, a) $ do
           body <- checkInternal' action (absBody vb) cmp (codomainUnderBinder b)
           pure $! ILam (Abs (absName vb) body)
+        whenJust endpoints $ checkPathLambdaEndpoints b vb
+        return v'
       Pi a b     -> do
         s <- shouldBeSort t
         reportSDoc "tc.check.internal" 30 $ "pi type should have sort" <+> prettyTCM s
@@ -340,8 +345,10 @@ infer u = do
       fst3 <$> inferSpine defaultAction a (Var i) es
     Def f es -> do
       whenJustM (isRelevantProjection f) $ \_ -> nonInferable
-      a <- defType <$> getConstInfo f
-      fst3 <$> inferSpine defaultAction a (Def f) es
+      def <- getConstInfo f
+      a <- fst3 <$> inferSpine defaultAction (defType def) (Def f) es
+      checkCubicalSideCondition def es
+      return a
     MetaV x es -> do -- we assume meta instantiations to be well-typed
       a <- metaType x
       fst3 <$> inferSpine defaultAction a (MetaV x) es
@@ -382,12 +389,18 @@ inferSpine action t hd es = loop t hd id hd es
         ]
       case e of
         IApply x y r -> do
-          (a, b) <- shouldBePath t
-          r' <- checkInternal' action r CmpLeq (unDom a)
+          (a, b, endpoints) <- shouldBePath t
           izero <- primIZero
           ione  <- primIOne
+          r' <- checkInternal' action r CmpLeq (unDom a)
           x' <- checkInternal' action x CmpLeq (b `absApp` izero)
           y' <- checkInternal' action y CmpLeq (b `absApp` ione)
+          -- Issue #8689: the endpoints stored in the elimination
+          -- have to be the endpoints of the head,
+          -- because @self i0@ reduces to @x@ and @self i1@ to @y@.
+          whenJust endpoints \ (x0, y0) -> do
+            equalTerm (b `absApp` izero) x x0
+            equalTerm (b `absApp` ione)  y y0
           let e' = IApply x' y' r'
           loop (b `absApp` r) (hd . (e:)) (accEs . (e':)) (accTm . (e':)) es
         Apply (Arg ai v) -> do
@@ -439,6 +452,55 @@ checkSpine action a hd es cmp t = do
     ]
   coerceSize cmp (hd es) t' t
   return v'
+
+-- * Cubical boundaries and side conditions (issue #8689)
+
+-- The following checks look at the subterms before the 'Action' changes
+-- them.  (They see the term after 'preAction' and 'elimViewAction' at
+-- the current node, but the recursive calls have not yet changed its
+-- subterms.)  The types of subterms come from these unchanged subterms
+-- too (see e.g. 'inferSpine').  Thus an 'Action' that replaces
+-- subterms, like the one of 'Agda.TypeChecking.Abstract.abstractTerm',
+-- does not make these checks fail.
+
+-- | @checkPathLambdaEndpoints b u (x, y)@ checks that the path lambda
+--   with body @u@ has the endpoints @x@ and @y@ of its type
+--   @PathP (λ i → b) x y@:
+--   @u[i0] = x : b[i0]@ and @u[i1] = y : b[i1]@.
+--
+--   The type checker checks the same in
+--   'Agda.TypeChecking.Rules.Term.checkPath'.
+checkPathLambdaEndpoints :: Abs Type -> Abs Term -> (Term, Term) -> TCM ()
+checkPathLambdaEndpoints b u (x, y) = do
+  izero <- primIZero
+  ione  <- primIOne
+  reportSDoc "tc.check.internal.cubical" 30 $ sep
+    [ "checking endpoints of path lambda"
+    , nest 2 $ prettyTCM (ILam u)
+    ]
+  equalTerm (b `absApp` izero) (u `absApp` izero) x
+  equalTerm (b `absApp` ione)  (u `absApp` ione)  y
+
+-- | Check the side condition of a cubical primitive applied to the
+--   eliminations, if the definition is one.
+--
+--   The arguments of the primitive are the 'Apply' eliminations at
+--   the start.  Other eliminations can follow them, for example a
+--   projection-like function that 'elimViewAction' put into postfix
+--   form.
+--
+--   The type checker checks these side conditions in
+--   'Agda.TypeChecking.Rules.Application.checkHeadApplication'.
+--   It rejects a primitive that is not applied to enough arguments.
+--   Here we skip the check in this case, as there is nothing to check.
+checkCubicalSideCondition :: Definition -> Elims -> TCM ()
+checkCubicalSideCondition def es = case theDef def of
+  Primitive{ primName } | Just side <- cubicalSideCondition primName ->
+    whenJustM (side $ fst $ splitApplyElims es) \ sc -> do
+      reportSDoc "tc.check.internal.cubical" 30 $
+        "checking side condition of" <+> prettyTCM (Def (defName def) es)
+      sideConditionCheck sc
+  _ -> return ()
 
 instance CheckInternal Sort where
   checkInternal' action s cmp _ = case s of
