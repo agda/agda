@@ -64,6 +64,17 @@ Changes to type checker and other components defining the Agda language.
   face contains an interval term that is neutral but not a variable,
   for example a postulate `i : I` or `h n` with `h : Nat → I`.
 
+* The conversion checker now compares elements of a `Glue` type, or of
+  an `hcomp` in the universe, on the face `φ` as well, not only their
+  `unglue` images
+  (see [#8974](https://github.com/agda/agda/issues/8974)).
+  Without this check Agda accepted a proof of the empty type under
+  `--cubical --safe`.
+
+  If `φ` contains a neutral interval term that is not a variable,
+  for example a postulate `i : I` or `h n` with `h : Nat → I`,
+  Agda now compares such elements without η.
+
 Builtins
 --------
 
