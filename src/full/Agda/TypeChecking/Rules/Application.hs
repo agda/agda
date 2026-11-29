@@ -83,12 +83,20 @@ import Agda.Utils.Singleton (singleton)
 -- | Ranges of checked arguments, where present.
 type ArgRanges = [Range]
 
-setACElims :: [Elim] -> ArgsCheckState a -> ArgsCheckState a
-setACElims es st = st{ acCheckedArgs = go es (acCheckedArgs st) }
+-- | Write arguments back into the checked eliminations, one per elimination.
+--   An 'IApply' stays an 'IApply' and keeps its endpoints (issue #3601).
+--
+--   Precondition: the eliminations contain no 'Proj'
+--   and are as many as the arguments.
+setACArgs :: Args -> ArgsCheckState a -> ArgsCheckState a
+setACArgs vs st = st{ acCheckedArgs = go vs (acCheckedArgs st) }
   where
     go [] [] = []
-    go (e : es) (ca : cas) = ca{ caElim = e } : go es cas
+    go (v : vs) (ca : cas) = ca{ caElim = setArg (caElim ca) v } : go vs cas
     go _ _ = __IMPOSSIBLE__
+    setArg Apply{}        v = Apply v
+    setArg (IApply x y _) v = IApply x y (unArg v)
+    setArg Proj{}         _ = __IMPOSSIBLE__
 
 -----------------------------------------------------------------------------
 -- * Applications
@@ -474,7 +482,7 @@ checkCubicalPrimitiveArgs mk st@(ACState cas _fun t1 _) = do
         vs <- allApplyElims $ map' caElim cas
         pure $ k (map' caRange cas) vs t1
   case check of
-    Just ck -> (`setACElims` st) . map' Apply <$> ck
+    Just ck -> (`setACArgs` st) <$> ck
     Nothing -> pure st
 
 -- Issue #3019 and #4170: Don't insert trailing implicits when checking arguments to existing
