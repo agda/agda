@@ -1,0 +1,9 @@
+Issue8974NeutralFace.agda:21.20-56: error: [UnequalTerms]
+The terms
+  s
+and
+  s′
+are not equal at type T
+when checking that the expression
+λ _ → prim^glue {φ = f i ∨ j} (λ _ → s) tt has type
+prim^glue (λ ._ → s) tt ≡ prim^glue (λ ._ → s′) tt
