@@ -45,6 +45,7 @@ module Agda.Utils.VarSet
   --
   -- $varSetType
     VarSet(..)
+  , varSetInvariant
   -- * Construction
   , empty
   , singleton
@@ -166,6 +167,13 @@ data VarSet
   | VS# Word#
   -- ^ A small variable set whose maximum entry is less than than 64.
 
+-- | Invariant for 'VarSet'.
+varSetInvariant :: VarSet -> Bool
+varSetInvariant (VS# _) = True
+varSetInvariant (VB# bs) =
+  let sz = bigNatSize# bs
+  in isTrue# (sz ># 1#) && isTrue# (indexWordArray# bs (sz -# 1#) `neWord#` 0##)
+
 -- | Convert a 'ByteArray#' to a variable set, upholding
 -- the invariant that all word-sized variable sets should use
 -- 'VS#'.
@@ -273,7 +281,7 @@ full :: Int -> VarSet
 full (I# n) =
   if isTrue# (n <=# 0#) then
     empty
-  else if isTrue# (n <# WORD_SIZE_IN_BITS#) then
+  else if isTrue# (n <=# WORD_SIZE_IN_BITS#) then
     VS# (uncheckedWordOnes# n)
   else
     VB# (byteArrayOnes# n)
@@ -445,7 +453,7 @@ intersectionSlow :: VarSet -> VarSet -> VarSet
 intersectionSlow (VS# w1) (VS# w2) = VS# (w1 `and#` w2)
 intersectionSlow (VS# w1) (VB# bs2) = VS# (w1 `and#` indexWordArray# bs2 0#)
 intersectionSlow (VB# bs1) (VS# w2) = VS# (indexWordArray# bs1 0# `and#` w2)
-intersectionSlow (VB# bs1) (VB# bs2) = VB# (bigNatAnd bs1 bs2)
+intersectionSlow (VB# bs1) (VB# bs2) = byteArrayToVarSet# (bigNatAnd bs1 bs2)
 {-# NOINLINE intersectionSlow #-}
 
 -- | Set difference of two variable sets.
@@ -614,7 +622,9 @@ strengthen (I# n) (VB# bs) =
 -- | Shift all indices in the variable set up by @n@.
 weaken :: Int -> VarSet -> VarSet
 weaken (I# n) (VS# w) =
-  if isTrue# (clz# w `geWord#` int2Word# n) then
+  if isTrue# (w `eqWord#` 0##) then
+    empty
+  else if isTrue# (clz# w `geWord#` int2Word# n) then
     VS# (w `uncheckedShiftL#` n)
   else
     VB# (bigNatShiftL# (bigNatFromWord# w) (int2Word# n))

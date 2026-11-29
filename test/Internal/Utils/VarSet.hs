@@ -30,26 +30,44 @@ pattern Vars ns <- (coerce @[Var] @[Int] -> ns)
 sameElems :: VarSet -> IntSet -> Property
 sameElems xs ys = VarSet.toAscList xs === IntSet.toAscList ys
 
+valid :: VarSet -> Property
+valid xs = property (VarSet.varSetInvariant xs)
+
 --------------------------------------------------------------------------------
 -- Construction
 
 prop_empty :: Property
 prop_empty = VarSet.empty `sameElems` IntSet.empty
 
+prop_empty_valid :: Property
+prop_empty_valid = valid VarSet.empty
+
 prop_singleton :: Var -> Property
 prop_singleton (Var n) = VarSet.singleton n `sameElems` IntSet.singleton n
+
+prop_singleton_valid :: Var -> Property
+prop_singleton_valid (Var n) = valid (VarSet.singleton n)
 
 prop_fromList :: [Var] -> Property
 prop_fromList (Vars ns) = VarSet.fromList ns `sameElems` IntSet.fromList ns
 
+prop_fromList_valid :: [Var] -> Property
+prop_fromList_valid (Vars ns) = valid (VarSet.fromList ns)
+
 prop_full :: Var -> Property
 prop_full (Var n) = VarSet.full n `sameElems` IntSet.fromList [0..n-1]
+
+prop_full_valid :: Var -> Property
+prop_full_valid (Var n) = valid (VarSet.full n)
 
 -- We only have 'IntSet.fromRange' for @containers >= 0.7@, which
 -- is not on stackage for GHC 9.6.7.
 prop_range :: Var -> Var -> Property
 prop_range (Var lo) (Var hi) =
   VarSet.range (lo - 1) (hi + 1) `sameElems` IntSet.fromList [lo..hi]
+
+prop_range_valid :: Var -> Var -> Property
+prop_range_valid (Var lo) (Var hi) = valid (VarSet.range lo hi)
 
 --------------------------------------------------------------------------------
 -- Insertion
@@ -58,12 +76,20 @@ prop_insert :: Var -> [Var] -> Property
 prop_insert (Var n) (Vars ns) =
   VarSet.insert n (VarSet.fromList ns) `sameElems` IntSet.insert n (IntSet.fromList ns)
 
+prop_insert_valid :: Var -> [Var] -> Property
+prop_insert_valid (Var n) (Vars ns) =
+  valid (VarSet.insert n (VarSet.fromList ns))
+
 --------------------------------------------------------------------------------
 -- Deletion
 
 prop_delete :: Var -> [Var] -> Property
 prop_delete (Var n) (Vars ns) =
   VarSet.delete n (VarSet.fromList ns) `sameElems` IntSet.delete n (IntSet.fromList ns)
+
+prop_delete_valid :: Var -> [Var] -> Property
+prop_delete_valid (Var n) (Vars ns) =
+  valid (VarSet.delete n (VarSet.fromList ns))
 
 --------------------------------------------------------------------------------
 -- Queries
@@ -106,21 +132,41 @@ prop_union :: [Var] -> [Var] -> Property
 prop_union (Vars ns1) (Vars ns2) =
     VarSet.union (VarSet.fromList ns1) (VarSet.fromList ns2) `sameElems` IntSet.union (IntSet.fromList ns1) (IntSet.fromList ns2)
 
+prop_union_valid :: [Var] -> [Var] -> Property
+prop_union_valid (Vars ns1) (Vars ns2) =
+  valid (VarSet.union (VarSet.fromList ns1) (VarSet.fromList ns2))
+
 prop_unions :: [[Var]] -> Property
 prop_unions nss =
   VarSet.unions (fmap (VarSet.fromList . coerce) nss) `sameElems` IntSet.unions (fmap (IntSet.fromList . coerce) nss)
+
+prop_unions_valid :: [[Var]] -> Property
+prop_unions_valid nss =
+  valid (VarSet.unions (fmap (VarSet.fromList . coerce) nss))
 
 prop_intersection :: [Var] -> [Var] -> Property
 prop_intersection (Vars ns1) (Vars ns2) =
     VarSet.intersection (VarSet.fromList ns1) (VarSet.fromList ns2) `sameElems` IntSet.intersection (IntSet.fromList ns1) (IntSet.fromList ns2)
 
+prop_intersection_valid :: [Var] -> [Var] -> Property
+prop_intersection_valid (Vars ns1) (Vars ns2) =
+  valid (VarSet.intersection (VarSet.fromList ns1) (VarSet.fromList ns2))
+
 prop_difference :: [Var] -> [Var] -> Property
 prop_difference (Vars ns1) (Vars ns2) =
     VarSet.difference (VarSet.fromList ns1) (VarSet.fromList ns2) `sameElems` IntSet.difference (IntSet.fromList ns1) (IntSet.fromList ns2)
 
+prop_difference_valid :: [Var] -> [Var] -> Property
+prop_difference_valid (Vars ns1) (Vars ns2) =
+  valid (VarSet.difference (VarSet.fromList ns1) (VarSet.fromList ns2))
+
 prop_complement :: Var -> [Var] -> Property
 prop_complement (Var n) (Vars ns) =
   VarSet.complement n (VarSet.fromList ns) `sameElems` (IntSet.fromList [0..n-1] IntSet.\\ IntSet.fromList ns)
+
+prop_complement_valid :: Var -> [Var] -> Property
+prop_complement_valid (Var n) (Vars ns) =
+  valid (VarSet.complement n (VarSet.fromList ns))
 
 --------------------------------------------------------------------------------
 -- Filters
@@ -131,6 +177,11 @@ prop_split (Var n) (Vars ns) =
         (is1, is2) = IntSet.split n (IntSet.fromList ns)
     in (vs1 `sameElems` is1) .&&. (vs2 `sameElems` is2)
 
+prop_split_valid :: Var -> [Var] -> Property
+prop_split_valid (Var n) (Vars ns) =
+  let (vs1, vs2) = VarSet.split n (VarSet.fromList ns)
+  in valid vs1 .&&. valid vs2
+
 --------------------------------------------------------------------------------
 -- Views
 
@@ -140,6 +191,12 @@ prop_minView (Vars ns) =
     (Just (v, vs), Just (i, is)) -> (v === i) .&&. (vs `sameElems` is)
     (Nothing, Nothing) -> property True
     (vs, is) -> counterexample (show vs <> " /= " <> show is) (property False)
+
+prop_minView_valid :: [Var] -> Property
+prop_minView_valid (Vars ns) =
+  case VarSet.minView (VarSet.fromList ns) of
+    Just (_, vs) -> valid vs
+    Nothing -> property True
 
 --------------------------------------------------------------------------------
 -- Folds
@@ -159,9 +216,17 @@ prop_strengthen :: Var -> [Var] -> Property
 prop_strengthen (Var n) (Vars ns) =
   VarSet.strengthen n (VarSet.fromList ns) `sameElems` IntSet.filter (>= 0) (IntSet.map (\x -> x - n) (IntSet.fromList ns))
 
+prop_strengthen_valid :: Var -> [Var] -> Property
+prop_strengthen_valid (Var n) (Vars ns) =
+  valid (VarSet.strengthen n (VarSet.fromList ns))
+
 prop_weaken :: Var -> [Var] -> Property
 prop_weaken (Var n) (Vars ns) =
   VarSet.weaken n (VarSet.fromList ns) `sameElems` IntSet.map (\x -> x + n) (IntSet.fromList ns)
+
+prop_weaken_valid :: Var -> [Var] -> Property
+prop_weaken_valid (Var n) (Vars ns) =
+  valid (VarSet.weaken n (VarSet.fromList ns))
 
 --------------------------------------------------------------------------------
 -- Conversions
@@ -184,6 +249,10 @@ prop_decode_encode (Vars ns) =
   let xs = VarSet.fromList ns
   in deserializePure @VarSet (serializePure xs) === xs
 
+prop_decode_encode_valid :: [Var] -> Property
+prop_decode_encode_valid (Vars ns) =
+  let xs = VarSet.fromList ns
+  in valid (deserializePure @VarSet (serializePure xs))
 
 ------------------------------------------------------------------------
 -- All tests
