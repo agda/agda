@@ -44,7 +44,7 @@ jobs:
     - uses: actions/checkout@v7
       with:
         submodules: recursive
-    - uses: cachix/install-nix-action@v31
+    - uses: cachix/install-nix-action@v32
     - name: Setup Cabal
       run: nix develop --command bash -c "wasm32-wasi-cabal update && cabal update"
     - name: Build Agda (WASM)
