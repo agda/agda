@@ -20,6 +20,21 @@ scope: module Bool
 UnusedImportedModules.lagda.md:178.3-10: warning: -W[no]UnusedImports
 Redundant opening of P2
 
+UnusedImportedModules.lagda.md:221.3-11: warning: -W[no]UnusedImports
+Opening Rec brings the following unused names into scope: R
+
+UnusedImportedModules.lagda.md:238.3-14: warning: -W[no]UnusedImports
+Opening Source brings the following unused names into scope:
+module R
+
+UnusedImportedModules.lagda.md:238.3-53: warning: -W[no]ClashesViaRenaming
+Module clashes introduced by 'renaming': R
+when scope checking the declaration
+  open Source using (R) renaming (module Other to R)
+
+UnusedImportedModules.lagda.md:254.3-14: warning: -W[no]UnusedImports
+Opening Source brings the following unused names into scope: R
+
 ———— All done; warnings encountered ————————————————————————
 
 UnusedImportedModules.lagda.md:18.1-34: warning: -W[no]UnusedImports
@@ -42,3 +57,18 @@ scope: module Bool
 
 UnusedImportedModules.lagda.md:178.3-10: warning: -W[no]UnusedImports
 Redundant opening of P2
+
+UnusedImportedModules.lagda.md:221.3-11: warning: -W[no]UnusedImports
+Opening Rec brings the following unused names into scope: R
+
+UnusedImportedModules.lagda.md:238.3-14: warning: -W[no]UnusedImports
+Opening Source brings the following unused names into scope:
+module R
+
+UnusedImportedModules.lagda.md:238.3-53: warning: -W[no]ClashesViaRenaming
+Module clashes introduced by 'renaming': R
+when scope checking the declaration
+  open Source using (R) renaming (module Other to R)
+
+UnusedImportedModules.lagda.md:254.3-14: warning: -W[no]UnusedImports
+Opening Source brings the following unused names into scope: R

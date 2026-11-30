@@ -457,19 +457,18 @@ data OpenedModule = OpenedModule
       --   The keys ('C.Name') of this map should be the concrete names of
       --   the opening directive, if such was given.
   , openedModuleScope :: ModulesInScope
-      -- ^ The modules imported by the @open@ statement.
+      -- ^ The independently imported modules.
       --   The keys ('C.Name') of this map should be the concrete names of
       --   the opening directive, if such was given.
-  , openedCompanions  :: Set C.Name
-      -- ^ Modules among 'openedModuleScope' that accompany a name
+  , openedCompanions  :: ModulesInScope
+      -- ^ Implicitly imported modules that accompany a name
       --   in 'openedNameScope' (e.g. the module of a data type or record type)
-      --   and are not mentioned explicitly in the opening directive.
-      --   These are not reported individually when unused.
+      --   and share its import entry.
   } deriving (Generic)
 
 instance Null OpenedModule where
   empty = OpenedModule empty empty empty empty empty empty empty
-  null (OpenedModule _ _ _ _ s ms _) = null s && null ms
+  null (OpenedModule _ _ _ _ s ms cs) = null s && null ms && null cs
 
 -- | Information gathered during scope checking for the unused-imports warning.
 data UnusedImportsState = UnusedImportsState
@@ -479,9 +478,9 @@ data UnusedImportsState = UnusedImportsState
       -- ^ Names that were ambiguously resolved from a concrete name in the source.
       --   They are stored with their position in the file
       --   that is matched with disambiguation information produced by the type checker.
-  , moduleLookups      :: ![AbstractModule]
-      -- ^ Modules that were resolved from a concrete name in the source,
-      --   either directly or as the qualifier of a qualified name.
+  , moduleLookups      :: ![(C.Name, AbstractModule)]
+      -- ^ Modules and the concrete names used to resolve them, either
+      --   directly or as the qualifier of a qualified name.
   , openedModules      :: !(IntMap OpenedModule)
       -- ^ Log of module @open@s with the names they brought into scope.
   } deriving (Generic)
@@ -496,7 +495,7 @@ lensUnambiguousLookups f s = f (unambiguousLookups s) <&> \ !x -> s { unambiguou
 lensAmbiguousLookups :: Lens' UnusedImportsState (IntMap (List2 AbstractName))
 lensAmbiguousLookups f s = f (ambiguousLookups s) <&> \ !x -> s { ambiguousLookups = x }
 
-lensModuleLookups :: Lens' UnusedImportsState [AbstractModule]
+lensModuleLookups :: Lens' UnusedImportsState [(C.Name, AbstractModule)]
 lensModuleLookups f s = f (moduleLookups s) <&> \ !x -> s { moduleLookups = x }
 
 lensOpenedModules :: Lens' UnusedImportsState (IntMap OpenedModule)

@@ -44,7 +44,7 @@ import Agda.Syntax.Abstract.Name qualified as A
 import Agda.Syntax.Common
   ( IsInstanceDef(isInstanceDef), KwRange
   , ImportDirective'(using, impRenaming, publicOpen)
-  , ImportedName'(ImportedName, ImportedModule), fromImportedName, Renaming'(renTo), Using'(Using, UseEverything)
+  , ImportedName'(ImportedName, ImportedModule), fromImportedName, Renaming'(Renaming), Using'(Using, UseEverything)
   )
 import Agda.Syntax.Common.Pretty (prettyShow, Pretty (pretty))
 import Agda.Syntax.Concrete qualified as C
@@ -111,7 +111,7 @@ lookedupModule ::
   -> AbstractModule  -- ^ The resolution of the module name.
   -> ScopeM ()
 lookedupModule x m = do
-  modifyTCLens stModuleLookups (m :)
+  modifyTCLens stModuleLookups ((C.unqualify x, m) :)
   lookedupQualifier x [m]
 
 -- | If the concrete name @x@ is qualified, i.e., of the form @M.y@,
@@ -119,9 +119,9 @@ lookedupModule x m = do
 lookedupQualifier :: InScope a => C.QName -> [a] -> ScopeM ()
 lookedupQualifier x ys = case x of
   C.QName{} -> pure ()
-  C.Qual{}  -> whenM unusedImportsEnabled do
+  C.Qual qualifier _ -> whenM unusedImportsEnabled do
     ms <- scopeLookupQualifier x ys <$> getScope
-    modifyTCLens stModuleLookups (ms ++)
+    modifyTCLens stModuleLookups (map (qualifier,) ms ++)
 
 -- | Is the 'UnusedImports' warning on?
 --   It is sufficient to check for 'UnusedImports_' since it is implied by 'UnusedImportsAll_'.
@@ -140,9 +140,10 @@ registerModuleOpening ::
   -> A.ModuleName        -- ^ Parent module: module into which we pour the opened module.
   -> C.QName             -- ^ Opened module.
   -> C.ImportDirective   -- ^ Directive restricting the scope of the opened module.
+  -> Scope               -- ^ Scope before applying the directive.
   -> Scope               -- ^ The scope resulting from applying the import directive.
   -> ScopeM ()
-registerModuleOpening kwr currentModule x dir (Scope m0 _parents ns imports _dataOrRec) = do
+registerModuleOpening kwr currentModule x dir source (Scope m0 _parents ns imports _dataOrRec) = do
   -- @imports@ have been removed by 'restrictPrivate'.
   unless (null imports) __IMPOSSIBLE__
 
@@ -162,9 +163,15 @@ registerModuleOpening kwr currentModule x dir (Scope m0 _parents ns imports _dat
       names   = mergeNamesMany $ map (nsNames . snd) ns
       modules :: ModulesInScope -- Map C.Name (List1 AbstractModule)
       modules = mergeNamesMany $ map (nsModules . snd) ns
-      -- The modules mentioned in the directive.
-      explicitModules = Set.fromList
-        [ y | ImportedModule y <- usingList ++ map renTo (impRenaming dir) ]
+      -- Keep the identities of explicit modules in case a renaming gives one
+      -- the same concrete name as an implicitly imported module.
+      explicitModules = Map.fromListWith Set.union
+        [ (target, Set.fromList $ map (amodName . fst) $ findNameInScope original exportedScope)
+        | (original, target) <- explicitImports
+        ]
+      exportedScope = restrictPrivate source
+      explicitImports = [(y, y) | ImportedModule y <- usingList] ++
+        [(y, z) | Renaming (ImportedModule y) (ImportedModule z) _ _ <- impRenaming dir]
       usingList = case using dir of
         UseEverything -> []
         Using ys      -> ys
@@ -172,14 +179,20 @@ registerModuleOpening kwr currentModule x dir (Scope m0 _parents ns imports _dat
       -- We recognize them either by their abstract name,
       -- or by their concrete name (needed for copies made by module application,
       -- since these get fresh abstract names).
-      companions = Map.keysSet (Map.filterWithKey isCompanion modules)
-      isCompanion y zs = Set.notMember y explicitModules &&
-        (Map.member y names || any ((`Set.member` nameModules) . amodName) zs)
+      byImportEntry = Map.mapWithKey (\ y -> partition (isCompanion y) . List1.toList) modules
+      companions = Map.mapMaybe (List1.nonEmpty . fst) byImportEntry
+      independent = Map.mapMaybe (List1.nonEmpty . snd) byImportEntry
+      -- Retain the written target's range if the merged scope took its key
+      -- from a competing implicit import.
+      independentWithRanges = Map.union
+        (Map.intersectionWith (const id) explicitModules independent) independent
+      isCompanion y z = Set.notMember (amodName z) (Map.findWithDefault Set.empty y explicitModules) &&
+        (Map.member y names || Set.member (amodName z) nameModules)
       nameModules = Set.fromList $ map (A.qnameToMName . anameName) $ concatMap List1.toList $ Map.elems names
       !k = fromMaybe __IMPOSSIBLE__ $ rangeToPosPos x
       hasDir = not (null (using dir)) || not (null (impRenaming dir))
     modifyTCLens stOpenedModules $
-      IntMap.insert k (OpenedModule kwr m currentModule hasDir names modules companions)
+      IntMap.insert k (OpenedModule kwr m currentModule hasDir names independentWithRanges companions)
 
 -- | Call this when a file has been checked to generate the unused-imports warnings for each opened module.
 --   Assumes that all names have been looked up via 'lookedupName'
@@ -213,14 +226,14 @@ warnUnusedImports = do
       -- Same for the 'AbstractModule's.
       lookups :: [Imported AbstractName]
       (unknowns, lookups) = partitionMaybe toImported allLookups
-      moduleLookups' :: [Imported AbstractModule]
-      moduleLookups' = mapMaybe toImported $ moduleLookups st
+      moduleLookups' :: [(C.Name, Imported AbstractModule)]
+      moduleLookups' = mapMaybe (traverse toImported) $ moduleLookups st
 
       isInst, isUsedName :: Imported AbstractName -> Bool
       isInst = isJust . isInstanceDef . iThing
       isUsedName = applyUnless qualifiedInstances (isInst ||) $ hasElem lookups
-      isUsedModule :: Imported AbstractModule -> Bool
-      isUsedModule = hasElem moduleLookups'
+      isUsedModule :: C.Name -> Imported AbstractModule -> Bool
+      isUsedModule = curry $ hasElem moduleLookups'
 
     reportSLn "warning.unusedImports" 60 $ "allLookups: " <> prettyShow allLookups
     reportSLn "warning.unusedImports" 60 $ "lookups: " <> prettyShow lookups
@@ -231,18 +244,20 @@ warnUnusedImports = do
 
       -- Partition the names and modules brought into scope by the open statement
       -- into used and unused ones.
-      (usedNames, unusedNames) <- partitionUsed isUsedName names
+      (usedNames, unusedNames) <- partitionUsed (const isUsedName) names
       (usedModules, unusedModules) <- partitionUsed isUsedModule modules
+      (usedCompanions, _) <- partitionUsed isUsedModule companions
 
       let
-        used = not (null usedNames && null usedModules)
+        used = not (null usedNames && null usedModules && null usedCompanions)
+        -- A name and the module it brings in implicitly share one import entry.
+        -- Count uses of the module under the same concrete name towards that entry.
+        companionUsed = hasElem usedCompanions
         -- Unused things to report individually, in alphabetical order.
-        -- We omit the modules of data and record types not mentioned explicitly,
-        -- since we report their names already.
         unused :: [C.ImportedName]
         unused = sortOn fromImportedName $ concat
-          [ map ImportedName unusedNames
-          , map ImportedModule $ filter (`Set.notMember` companions) unusedModules
+          [ map ImportedName $ filter (not . companionUsed) unusedNames
+          , map ImportedModule unusedModules
           ]
 
         -- Commands to issue the warnings:
@@ -265,14 +280,14 @@ warnUnusedImports = do
 --   into the used and unused ones.
 --   Returns the concrete names they are in scope under.
 partitionUsed :: forall a m. (Lineage a, MonadDebug m)
-  => (Imported a -> Bool)  -- ^ Was the thing used?
+  => (C.Name -> Imported a -> Bool) -- ^ Was the thing used under this name?
   -> ThingsInScope a       -- ^ The things brought into scope by the @open@.
   -> m ([C.Name], [C.Name])
 partitionUsed isUsed sc = do
   let
     imps, used, unused :: [(C.Name, List1 (Imported a))]
     (other, imps) = partitionMaybe (traverse $ traverse toImported) $ Map.toList sc
-    (used, unused) = partition (any isUsed . snd) imps
+    (used, unused) = partition (\ (name, imports) -> any (isUsed name) imports) imps
   reportSLn "warning.unusedImports" 60 $ "used: " <> prettyShow used
   reportSLn "warning.unusedImports" 60 $ "unused: " <> prettyShow unused
   unless (null other) $ __IMPOSSIBLE_VERBOSE__ (show other)
@@ -320,7 +335,7 @@ stUnambiguousLookups = stUnusedImportsState . lensUnambiguousLookups
 stAmbiguousLookups :: Lens' TCState (IntMap (List2 AbstractName))
 stAmbiguousLookups = stUnusedImportsState . lensAmbiguousLookups
 
-stModuleLookups :: Lens' TCState [AbstractModule]
+stModuleLookups :: Lens' TCState [(C.Name, AbstractModule)]
 stModuleLookups = stUnusedImportsState . lensModuleLookups
 
 stOpenedModules :: Lens' TCState (IntMap OpenedModule)
