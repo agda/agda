@@ -241,7 +241,7 @@ module WithClashingModule where
   g r = R.f r
 ```
 The qualifier in `R.f` resolves through the implicit record module.
-The explicitly renamed module is unused.
+The unused module warning points to the `R` in `module Other to R`.
 
 ## Using a different alias of the same module
 

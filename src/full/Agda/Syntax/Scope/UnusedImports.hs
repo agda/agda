@@ -261,9 +261,18 @@ warnUnusedImports = do
           ]
 
         -- Commands to issue the warnings:
-        warn = setCurrentRange (getRange (kwr, m)) . withCurrentModule parent . warning . UnusedImports m
+        warnAt range = setCurrentRange range . withCurrentModule parent . warning . UnusedImports m
+        warn = warnAt (getRange (kwr, m))
         warnModule = warn Nothing
-        warnEach = List1.unlessNull unused $ warn . Just
+        warnEach = do
+          -- Point to the explicit module entry when an implicit module shares
+          -- its spelling. The two entries can have different uses.
+          let sharesName = \case
+                ImportedModule name -> Map.member name companions
+                ImportedName{}      -> False
+              (shared, other) = partition sharesName unused
+          List1.unlessNull other $ warn . Just
+          forM_ shared \entry -> warnAt (getRange entry) (Just (entry :| []))
 
       -- Issue warning.
       -- If nothing was used, we warn about the whole import.
