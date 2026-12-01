@@ -1035,7 +1035,7 @@ metaHelperType norm ii rng s = withInteractionId ii do
       TelV atel _ <- telView a
       let arity = size atel
           (delta1, delta2, _, a', vtys') = splitTelForWith tel a vtys
-          nwithargs = countWithArgs (fmap (snd . unArg) vtys')
+          nwithargs = countWithArgs (IsPlainWith ()) (fmap (snd . unArg) vtys')
       a <- runInPrintingEnvironment $ do
         reify =<< cleanupType arity args =<< normalForm norm =<< withFunctionType delta1 vtys' nwithargs delta2 a' empty
       reportSDoc "interaction.helper" 10 do

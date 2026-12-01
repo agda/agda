@@ -582,9 +582,7 @@ data WithFunctionProblemData = WithFunctionProblemData
   -- ^ The let-bindings in scope of the parent (in the parent context).
   }
 
-data IsPlainWith a = IsSmartWith | IsPlainWith a
-
-type WithFunctionProblemExtras = IsPlainWith
+type WithFunctionProblemExtras = IsSmartWith'
   ( Telescope
     -- Types of arguments to the with function before the with expressions
     -- (needed vars).
@@ -605,14 +603,6 @@ pattern SmartWithFunctionData :: QName -> QName -> Type -> Telescope -> List1 (A
 pattern SmartWithFunctionData f aux t delta vtys t' ps npars perm cs argsS lets = WithFunctionProblemData IsSmartWith f aux t delta vtys t' ps npars perm cs argsS lets
 
 {-# COMPLETE PlainWithFunctionData, SmartWithFunctionData #-}
-
-isSmartWith :: WithFunctionProblemExtras -> Bool
-isSmartWith IsSmartWith   = True
-isSmartWith IsPlainWith{} = False
-
-isPlainWith :: WithFunctionProblemExtras -> Bool
-isPlainWith IsSmartWith   = False
-isPlainWith IsPlainWith{} = True
 
 checkSystemCoverage
   :: QName
@@ -1097,176 +1087,143 @@ checkRHS i x aps t lhsResult@(LHSResult _ delta ps absurdPat trhs _ _asb _ _) rh
         (singleton $ defaultArg (withExpr, withType)) (singleton cl)
 
 checkWithRHS ::
-     QName                             -- ^ Name of function.
-  -> QName                             -- ^ Name of the with-function.
-  -> Type                              -- ^ Type of function.
-  -> LHSResult                         -- ^ Result of type-checking patterns
-  -> List1 (Arg (Term, EqualityView))  -- ^ Expressions and types of with-expressions.
-  -> List1 A.Clause                    -- ^ With-clauses to check.
+     QName
+    -- ^ Name of function.
+  -> QName
+    -- ^ Name of the with-function.
+  -> Type
+    -- ^ Type of function.
+  -> LHSResult
+    -- ^ Result of type-checking patterns
+  -> List1 (Arg (Term, EqualityView))
+    -- ^ Expressions and types of with-expressions.
+  -> List1 A.Clause
+    -- ^ With-clauses to check.
   -> TCM (Maybe Term, WithFunctionProblem)
-                                -- Note: as-bindings already bound (in checkClause)
-checkWithRHS x qname t lhsResult vtys cs = ifM smartWithOption
-  {- else -} (checkSmartWithRHS x qname t lhsResult vtys cs)
-  {- then -} (checkPlainWithRHS x qname t lhsResult vtys cs)
+    -- Note: as-bindings already bound (in checkClause)
+checkWithRHS x qname t lhsResult vtys cs = do
+  smart <- smartWithOption
+  checkWithRHS' (if smart then IsSmartWith else IsPlainWith ())
+    x qname t lhsResult vtys cs
 
-checkPlainWithRHS
-  :: QName                             -- ^ Name of function.
-  -> QName                             -- ^ Name of the with-function.
-  -> Type                              -- ^ Type of function.
-  -> LHSResult                         -- ^ Result of type-checking patterns
-  -> List1 (Arg (Term, EqualityView))  -- ^ Expressions and types of with-expressions.
-  -> List1 A.Clause                    -- ^ With-clauses to check.
+checkWithRHS' ::
+     IsSmartWith
+  -> QName
+  -> QName
+  -> Type
+  -> LHSResult
+  -> List1 (Arg (Term, EqualityView))
+  -> List1 A.Clause
   -> TCM (Maybe Term, WithFunctionProblem)
-                                -- Note: as-bindings already bound (in checkClause)
-checkPlainWithRHS x aux t (LHSResult npars delta ps _absurdPat trhs _ _asb _ _) vtys0 cs =
-  verboseBracket "tc.with.top" 25 "checkWithRHS" $ do
-    Bench.billTo [Bench.Typing, Bench.With] $ do
-        withArgs <- withArguments vtys0
-        let perm = fromMaybe __IMPOSSIBLE__ $ dbPatPerm ps
+checkWithRHS' smart x aux t (LHSResult npars delta ps _absurdPat trhs _ _asb _ _) vtys0 cs = verboseBracket
+  "tc.with.top" 25 (if isSmartWith smart
+    then "checkWithRHS (--smart-with)"
+    else "checkWithRHS") $
+  Bench.billTo [Bench.Typing, Bench.With] $ do
+  withArgs <- withArguments smart vtys0
+  let perm = fromMaybe __IMPOSSIBLE__ $ dbPatPerm ps
 
-        reportSDoc "tc.with.top" 30 $ vcat $
-          -- declared locally because we do not want to use the unzip'd thing!
-          let (vs, as) = List1.unzipWith unArg vtys0 in
-          [ "vs (before normalization) =" <+> prettyTCM vs
-          , "as (before normalization) =" <+> prettyTCM as
-          ]
-        reportSDoc "tc.with.top" 45 $ vcat $
-          -- declared locally because we do not want to use the unzip'd thing!
-          let (vs, as) = List1.unzipWith unArg vtys0 in
-          [ "vs (before norm., raw) =" <+> pretty vs
-          ]
-        vtys0 <- normalise vtys0
 
-        -- Andreas, 2012-09-17: for printing delta,
-        -- we should remove it from the context first
-        reportSDoc "tc.with.top" 25 $ unsafeEscapeContext (size delta) $ vcat
-          [ "delta  =" <+> prettyTCM delta
-          ]
-        reportSDoc "tc.with.top" 25 $ vcat $
-          -- declared locally because we do not want to use the unzip'd thing!
-          let (vs, as) = List1.unzipWith unArg vtys0 in
-          [ "vs     =" <+> prettyTCM vs
-          , "as     =" <+> prettyTCM as
-          , "perm   =" <+> text (show perm)
-          ]
+  reportSDoc "tc.with.top" 30 $ vcat $
+    -- declared locally because we do not want to use the unzip'd thing!
+    let (vs, as) = List1.unzipWith unArg vtys0 in
+    [ "vs (before normalization) =" <+> prettyTCM vs
+    , "as (before normalization) =" <+> prettyTCM as
+    ]
+  reportSDoc "tc.with.top" 45 $ vcat $
+    -- declared locally because we do not want to use the unzip'd thing!
+    let (vs, as) = List1.unzipWith unArg vtys0 in
+    [ "vs (before norm., raw) =" <+> pretty vs
+    ]
+  vtys0 <- normalise vtys0
 
-        -- Split the telescope into the part needed to type the with arguments
-        -- and all the other stuff
-        let (delta1, delta2, perm', t', vtys) = splitTelForWith delta (unArg trhs) vtys0
-        let finalPerm = composeP perm' perm
+  -- Andreas, 2012-09-17: for printing delta,
+  -- we should remove it from the context first
+  reportSDoc "tc.with.top" 25 $ unsafeEscapeContext (size delta) $ vcat
+    [ "delta  =" <+> prettyTCM delta
+    ]
+  reportSDoc "tc.with.top" 25 $ vcat $
+    -- declared locally because we do not want to use the unzip'd thing!
+    let (vs, as) = List1.unzipWith unArg vtys0 in
+    [ "vs     =" <+> prettyTCM vs
+    , "as     =" <+> prettyTCM as
+    , "perm   =" <+> text (show perm)
+    ]
 
-        reportSLn "tc.with.top" 75 $ "delta  = " ++! show delta
+  -- Andreas, 2013-02-26 add with-name to signature for printing purposes
+  addConstant aux =<< do
+    lang <- getLanguage
+    useTerPragma =<<
+      defaultDefn defaultArgInfo aux __DUMMY_TYPE__ lang <$>
+        emptyFunction
 
-        -- Andreas, 2012-09-17: for printing delta,
-        -- we should remove it from the context first
-        reportSDoc "tc.with.top" 25 $ unsafeEscapeContext (size delta) $ vcat
-          [ "delta1 =" <+> prettyTCM delta1
-          , "delta2 =" <+> addContext delta1 (prettyTCM delta2)
-          ]
-        reportSDoc "tc.with.top" 25 $ vcat
-          [ "perm'  =" <+> text (show perm')
-          , "fPerm  =" <+> text (show finalPerm)
-          ]
+  -- Only inherit user-written let bindings from parent clauses. Others, like
+  -- @-patterns, should not be carried over.
+  lets <- Map.filter ((== UserWritten) . letOrigin) <$> (traverse getOpen =<< viewTC eLetBindings)
 
-        -- Create the body of the original function
+  -- All the context variables
+  us <- getContextTerms
 
-        -- All the context variables
-        us <- getContextTerms
-        let n = size us
-            m = size delta
-            -- First the variables bound outside this definition
-            (us0, us1') = splitAt' (n - m) us
-            -- Then permute the rest and grab those needed to for the with arguments
-            (us1, us2)  = splitAt' (size delta1) $ permute perm' us1'
-            -- Now stuff the with arguments in between and finish with the remaining variables
-            argsS = parallelS $ reverse $ us0 ++! us1 ++! map' unArg (List1.toList withArgs) ++! us2
-            v         = Nothing -- generated by checkWithFunction
-        -- Andreas, 2013-02-26 add with-name to signature for printing purposes
-        addConstant aux =<< do
-          lang <- getLanguage
-          useTerPragma =<<
-            defaultDefn defaultArgInfo aux __DUMMY_TYPE__ lang <$>
-              emptyFunction
+  withdata <- if isSmartWith smart then do
 
-        reportSDoc "tc.with.top" 20 $ vcat $
-          let (vs, as) = List1.unzipWith unArg vtys in
-          -- Andreas, 2025-04-07, escapeContext impossible Δ leads to crash if e.g. vs has metas defined in Δ.
-          -- Thus, we use unsafeEscapeContext instead.
-          -- 2026-08-30 See also issue #8582 whose OP triggers such crashes.
-          [ "    with arguments" <+> do unsafeEscapeContext (size delta) $ addContext delta1 $ prettyList (fmap prettyTCM vs)
-          , "             types" <+> do unsafeEscapeContext (size delta) $ addContext delta1 $ prettyList (fmap prettyTCM as)
-          , "           context" <+> (prettyTCM =<< getContextTelescope)
-          , "             delta" <+> do unsafeEscapeContext (size delta) $ prettyTCM delta
-          , "            delta1" <+> do unsafeEscapeContext (size delta) $ prettyTCM delta1
-          , "            delta2" <+> do unsafeEscapeContext (size delta) $ addContext delta1 $ prettyTCM delta2
-          ]
+    let t' = unArg trhs
 
-        -- Only inherit user-written let bindings from parent clauses. Others, like @-patterns,
-        -- should not be carried over.
-        lets <- Map.filter ((== UserWritten) . letOrigin) <$> (traverse getOpen =<< viewTC eLetBindings)
+    let argsS = parallelS $ reverse $
+          us ++! map' unArg (List1.toList withArgs)
 
-        return (v, WithFunction (PlainWithFunctionData x aux t delta delta1 delta2 vtys t' ps npars perm' perm finalPerm cs argsS lets))
+    return $ SmartWithFunctionData x aux t delta vtys0 t' ps npars perm cs argsS lets
 
-checkSmartWithRHS ::
-     QName                             -- ^ Name of function.
-  -> QName                             -- ^ Name of the with-function.
-  -> Type                              -- ^ Type of function.
-  -> LHSResult                         -- ^ Result of type-checking patterns
-  -> List1 (Arg (Term, EqualityView))  -- ^ Expressions and types of with-expressions.
-  -> List1 A.Clause                    -- ^ With-clauses to check.
-  -> TCM (Maybe Term, WithFunctionProblem)
-                                -- Note: as-bindings already bound (in checkClause)
-checkSmartWithRHS x aux t (LHSResult npars delta ps _absurdPat trhs _ _asb _ _) vtys0 cs =
-  verboseBracket "tc.with.top" 25 "checkSmartWithRHS" $ do
-    Bench.billTo [Bench.Typing, Bench.With] $ do
-        withArgs <- smartWithArguments vtys0
-        let perm = fromMaybe __IMPOSSIBLE__ $ dbPatPerm ps
+  else do
 
-        reportSDoc "tc.with.top" 30 $ vcat $
-          -- declared locally because we do not want to use the unzip'd thing!
-          let (vs, as) = List1.unzipWith unArg vtys0 in
-          [ "vs (before normalization) =" <+> prettyTCM vs
-          , "as (before normalization) =" <+> prettyTCM as
-          ]
-        reportSDoc "tc.with.top" 45 $ vcat $
-          -- declared locally because we do not want to use the unzip'd thing!
-          let (vs, as) = List1.unzipWith unArg vtys0 in
-          [ "vs (before norm., raw) =" <+> pretty vs
-          ]
-        vtys0 <- normalise vtys0
+    -- Split the telescope into the part needed to type the with arguments
+    -- and all the other stuff
+    let (delta1, delta2, perm', t', vtys) = splitTelForWith delta (unArg trhs) vtys0
+    let finalPerm = composeP perm' perm
 
-        -- Andreas, 2012-09-17: for printing delta,
-        -- we should remove it from the context first
-        reportSDoc "tc.with.top" 25 $ escapeContext impossible (size delta) $ vcat
-          [ "delta  =" <+> prettyTCM delta
-          ]
-        reportSDoc "tc.with.top" 25 $ vcat $
-          -- declared locally because we do not want to use the unzip'd thing!
-          let (vs, as) = List1.unzipWith unArg vtys0 in
-          [ "vs     =" <+> prettyTCM vs
-          , "as     =" <+> prettyTCM as
-          -- , "perm   =" <+> text (show perm)
-          ]
+    reportSLn "tc.with.top" 75 $ "delta  = " ++! show delta
 
-        let t' = unArg trhs
-            v  = Nothing -- generated by checkWithFunction
+    -- Andreas, 2012-09-17: for printing delta,
+    -- we should remove it from the context first
+    reportSDoc "tc.with.top" 25 $ unsafeEscapeContext (size delta) $ vcat
+      [ "delta1 =" <+> prettyTCM delta1
+      , "delta2 =" <+> addContext delta1 (prettyTCM delta2)
+      ]
+    reportSDoc "tc.with.top" 25 $ vcat
+      [ "perm'  =" <+> text (show perm')
+      , "fPerm  =" <+> text (show finalPerm)
+      ]
 
-        -- Andreas, 2013-02-26 add with-name to signature for printing purposes
-        addConstant aux =<< do
-          lang <- getLanguage
-          useTerPragma =<<
-            defaultDefn defaultArgInfo aux __DUMMY_TYPE__ lang <$>
-              emptyFunction
+    -- Create the body of the original function
 
-        -- Only inherit user-written let bindings from parent clauses. Others, like @-patterns,
-        -- should not be carried over.
-        lets <- Map.filter ((== UserWritten) . letOrigin) <$> (traverse getOpen =<< viewTC eLetBindings)
+    let n = size us
+        m = size delta
+        -- First the variables bound outside this definition
+        (us0, us1') = splitAt' (n - m) us
+        -- Then permute the rest and grab those needed to for the with arguments
+        (us1, us2)  = splitAt' (size delta1) $ permute perm' us1'
+        -- Now stuff the with arguments in between and finish with the remaining variables
+        argsS = parallelS $ reverse $ us0 ++! us1 ++! map' unArg (List1.toList withArgs) ++! us2
+        v         = Nothing -- generated by checkWithFunction
 
-        us <- getContextTerms
-        let argsS = parallelS $ reverse $
-              us ++! map' unArg (List1.toList withArgs)
 
-        return (v, WithFunction (SmartWithFunctionData x aux t delta vtys0 t' ps npars perm cs argsS lets))
+    reportSDoc "tc.with.top" 20 $ vcat $
+      let (vs, as) = List1.unzipWith unArg vtys in
+      -- Andreas, 2025-04-07, escapeContext impossible Δ leads to crash if e.g. vs has metas defined in Δ.
+      -- Thus, we use unsafeEscapeContext instead.
+      -- 2026-08-30 See also issue #8582 whose OP triggers such crashes.
+      [ "    with arguments" <+> do unsafeEscapeContext (size delta) $ addContext delta1 $ prettyList (fmap prettyTCM vs)
+      , "             types" <+> do unsafeEscapeContext (size delta) $ addContext delta1 $ prettyList (fmap prettyTCM as)
+      , "           context" <+> (prettyTCM =<< getContextTelescope)
+      , "             delta" <+> do unsafeEscapeContext (size delta) $ prettyTCM delta
+      , "            delta1" <+> do unsafeEscapeContext (size delta) $ prettyTCM delta1
+      , "            delta2" <+> do unsafeEscapeContext (size delta) $ addContext delta1 $ prettyTCM delta2
+      ]
+
+    return $ PlainWithFunctionData x aux t delta delta1 delta2 vtys t' ps npars perm' perm finalPerm cs argsS lets
+
+  let v = Nothing -- generated by checkWithFunction
+
+  return (v, WithFunction withdata)
 
 -- | Invoked in empty context.
 checkWithFunction :: [Name] -> WithFunctionProblem -> TCM (Maybe Term)
@@ -1274,12 +1231,8 @@ checkWithFunction _ NoWithFunction = return Nothing
 checkWithFunction cxtNames (WithFunction (WithFunctionProblemData extras f aux t delta vtys b qs npars perm cs argsS lets)) = do
 
   let (vs, as) = List1.unzipWith unArg vtys
-      nwithargs = if isPlainWith extras
-        then countWithArgs as
-        else countSmartWithArgs as
-      nwithpats = if isPlainWith extras
-        then countWithPats vtys
-        else countSmartWithPats vtys
+      nwithargs = countWithArgs extras as
+      nwithpats = countWithPats extras vtys
       -- Δ₁ ws Δ₂ ⊢ withSub : Δ′    (where Δ′ is the context of the parent lhs)
       withSub :: Substitution
       withSub = case extras of
@@ -1292,17 +1245,17 @@ checkWithFunction cxtNames (WithFunction (WithFunctionProblemData extras f aux t
     "checkWithFunction" :
     case extras of
       IsPlainWith (delta1, delta2, perm', fPerm) -> [nest 2 $ vcat $
-        [ "delta1 =" <+> prettyTCM delta1
-        , "delta2 =" <+> addContext delta1 (prettyTCM delta2)
-        , "perm'  =" <+> text (show perm')
-        , "fperm  =" <+> text (show fPerm)
-        , "as     =" <+> do addContext delta1 $ prettyTCM as
-        , "vs     =" <+> do addContext delta1 $ prettyTCM vs
-        , "b      =" <+> do addContext delta1 $ addContext delta2 $ prettyTCM b]]
+        [ "delta1  =" <+> prettyTCM delta1
+        , "delta2  =" <+> addContext delta1 (prettyTCM delta2)
+        , "perm'   =" <+> text (show perm')
+        , "fperm   =" <+> text (show fPerm)
+        , "as      =" <+> do addContext delta1 $ prettyTCM as
+        , "vs      =" <+> do addContext delta1 $ prettyTCM vs
+        , "b       =" <+> do addContext delta1 $ addContext delta2 $ prettyTCM b]]
       IsSmartWith  -> ["(--smart-with)", nest 2 $ vcat $
-        [ "as     =" <+> do addContext delta $ prettyTCM as
-        , "vs     =" <+> do addContext delta $ prettyTCM vs
-        , "b      =" <+> do addContext delta $ prettyTCM b
+        [ "as      =" <+> do addContext delta $ prettyTCM as
+        , "vs      =" <+> do addContext delta $ prettyTCM vs
+        , "b       =" <+> do addContext delta $ prettyTCM b
         ]]
     ++ [ nest 2 $ vcat $
       [ "delta   =" <+> prettyTCM delta

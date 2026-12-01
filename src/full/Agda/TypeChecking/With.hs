@@ -121,7 +121,6 @@ splitTelForWith delta t vtys = let
 -- | Abstract with-expressions @vs@ to generate type for with-helper function.
 --
 -- Each @EqualityType@, coming from a @rewrite@, will turn into 2 abstractions.
-
 withFunctionType ::
      Telescope
     -- ^ @Δ₁@ context for types of with-expressions.
@@ -175,6 +174,7 @@ withFunctionType delta1 vtys nwithargs delta2 b bndry = addContext delta1 $ do
 
   return d1wd2b
 
+-- | Construct type of --smart-with helper function
 smartWithFunctionType ::
      Telescope
     -- ^ context
@@ -199,80 +199,80 @@ smartWithFunctionType delta vtys nwithargs b bndry = do
 
   return b''
 
--- | Count the number of arguments introduced into the type of the with-function.
-countSmartWithArgs :: (Functor f, Foldable f) => f EqualityView -> Nat1
-countSmartWithArgs = sum . fmap countArgs
-  where
-    countArgs OtherType{}    = 2
-    countArgs IdiomType{}    = __IMPOSSIBLE__
-    countArgs EqualityType{} = 4
 
--- | Count the number of with-patterns in the smart with-clause
---   that need to be transformed to regular patterns
---   in the **current round** of with-abstraction
---   (important for nested with).
-countSmartWithPats :: (Functor f, Foldable f)
-  => f (Arg (Term, EqualityView)) -> Nat1
-countSmartWithPats = sum . fmap \case
-    Arg ai (_, OtherType   {}) -> if visible ai then 1 else 0
-    Arg ai (_, IdiomType   {}) -> __IMPOSSIBLE__
-    Arg ai (_, EqualityType{}) -> if visible ai then 2 else __IMPOSSIBLE__
+data IsSmartWith' a = IsSmartWith | IsPlainWith a
+  deriving Functor
+
+type IsSmartWith = IsSmartWith' ()
+
+
+isSmartWith :: IsSmartWith' a -> Bool
+isSmartWith IsSmartWith   = True
+isSmartWith IsPlainWith{} = False
+
+isPlainWith :: IsSmartWith' a -> Bool
+isPlainWith IsSmartWith   = False
+isPlainWith IsPlainWith{} = True
+
+assertPlainWith :: IsSmartWith' a -> b -> b
+assertPlainWith smart ret
+  | isPlainWith smart = ret
+  | otherwise         = __IMPOSSIBLE__
 
 -- | Count the number of arguments introduced into the type of the with-function.
-countWithArgs :: (Functor f, Foldable f) => f EqualityView -> Nat1
-countWithArgs = sum . fmap countArgs
+countWithArgs :: (Functor f, Foldable f)
+  => IsSmartWith' a -> f EqualityView -> Nat1
+countWithArgs smart = sum . fmap countArgs
   where
-    countArgs OtherType{}    = 1
-    countArgs IdiomType{}    = 2
-    countArgs EqualityType{} = 2
+    countArgs OtherType{}    = if isPlainWith smart then 1 else 2
+    countArgs IdiomType{}    = assertPlainWith smart 2
+    countArgs EqualityType{} = if isPlainWith smart then 2 else 4
 
 -- | Count the number of with-patterns in the with-clause
 --   that need to be transformed to regular patterns
 --   in the **current round** of with-abstraction
 --   (important for nested with).
-countWithPats :: (Functor f, Foldable f) => f (Arg (Term, EqualityView)) -> Nat1
-countWithPats = sum . fmap \case
+countWithPats :: (Functor f, Foldable f) =>
+  IsSmartWith' a -> f (Arg (Term, EqualityView)) -> Nat1
+countWithPats smart = sum . fmap \case
     -- Andreas, 2025-04-08, see issue #7788.
     Arg ai (_, OtherType   {}) -> if visible ai then 1 else 0
       -- A hidden @with@ (issue #500) does not have a with-pattern in the abstract syntax.
-    Arg ai (_, IdiomType   {}) -> if visible ai then 2 else 1
+    Arg ai (_, IdiomType   {}) -> assertPlainWith smart $
+      if visible ai then 2 else 1
       -- The hidden version of the inspect idiom has just one with-pattern in the abstract syntax.
     Arg ai (_, EqualityType{}) -> if visible ai then 2 else __IMPOSSIBLE__
       -- The desugaring of @rewrite@ produces two new with-patterns in the abstract syntax.
       -- They are always @NotHidden@.
 
-
 -- | From a list of @with@ and @rewrite@ expressions and their types,
---   compute the list of final @with@ expressions (after expanding the @rewrite@s).
-withArguments :: List1 (Arg (Term, EqualityView)) ->
-                 TCM (List1 (Arg Term))
-withArguments vtys = do
-  sconcat <$> do
-    forM vtys $ \ (Arg info ts) -> do
-      fmap (Arg info) <$> do
-        case ts of
-          (v, OtherType a) -> do
-            return $ singleton v
-          (prf, eqt@(EqualityType _r _s _eq _pars _t v _v')) -> do
-            return $ unArg v :| prf : []
-          (v, IdiomType t) -> do
-            mkRefl <- getRefl
-            return $ v :| mkRefl (defaultArg v) : []
+--   compute the list of final @with@ expressions (after expanding the
+--   @rewrite@s).
+withArguments ::
+  IsSmartWith -> List1 (Arg (Term, EqualityView)) -> TCM (List1 (Arg Term))
+withArguments smart vtys = do
+  -- Pair of argument and reflexivity
+  let reflPair (Arg info v) = do
+      mkRefl <- getRefl
+      return $ v :| mkRefl (Arg info v) : []
 
-smartWithArguments :: List1 (Arg (Term, EqualityView)) -> TCM (List1 (Arg Term))
-smartWithArguments vtys = do
-  refl <- getRefl
+  -- Plain with just takes the argument by itself, but --smart-with requires
+  -- passing both the argument and a reflexivity proof (to instantiate the
+  -- local rewrite rule)
+  let withArgs (Arg info v)
+        | isPlainWith smart = pure $! singleton v
+        | otherwise         = reflPair $ Arg info v
+
   sconcat <$> do
-    forM vtys $ \ (Arg info ts) -> do
+    forM vtys $ \ (Arg info ts) ->
       fmap (Arg info) <$> do
         case ts of
-          (v, OtherType a) -> do
-            return $ v :| refl (Arg info v) : []
-          (prf, eqt@(EqualityType _r _s _eq _pars _t v _v')) -> do
-            return $ unArg v :| refl v : prf : refl (Arg info prf) : []
-          -- TODO: For back-compat, it might be nice to just support this
-          -- in a very boring way...
-          (v, IdiomType t) -> typeError $ NotImplemented "Inspect idiom is redundant and unsupported with '--smart-with' enabled"
+          (v, OtherType a) -> withArgs (Arg info v)
+          (prf, eqt@(EqualityType _r _s _eq _pars _t v _v')) ->
+            liftA2 (<>) (withArgs v) (withArgs (Arg info prf))
+          (v, IdiomType t) -> if isPlainWith smart
+            then reflPair (defaultArg v)
+            else typeError $ NotImplemented "Inspect idiom is redundant and unsupported with '--smart-with' enabled"
 
 -- | Compute the clauses for the with-function given the original patterns.
 buildWithFunction
