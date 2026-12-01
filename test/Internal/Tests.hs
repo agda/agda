@@ -15,6 +15,7 @@ import qualified Internal.Interaction.Options
 import qualified Internal.Syntax.Common
 import qualified Internal.Syntax.Internal
 import qualified Internal.Syntax.Internal.Univ
+import qualified Internal.Syntax.Parser.Helpers
 import qualified Internal.Syntax.Position
 import qualified Internal.Termination.CallGraph
 import qualified Internal.Termination.CallMatrix
@@ -71,6 +72,7 @@ tests = testGroup "Internal" $
   Internal.Syntax.Common.tests :
   Internal.Syntax.Internal.tests :
   Internal.Syntax.Internal.Univ.tests :
+  Internal.Syntax.Parser.Helpers.tests :
   Internal.Syntax.Position.tests :
   Internal.Termination.CallGraph.tests :
   Internal.Termination.CallMatrix.tests :

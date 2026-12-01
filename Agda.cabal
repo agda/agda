@@ -1128,6 +1128,7 @@ executable agda-tests
       Internal.Syntax.Concrete.Name
       Internal.Syntax.Internal
       Internal.Syntax.Internal.Univ
+      Internal.Syntax.Parser.Helpers
       Internal.Syntax.Position
       Internal.Termination.CallGraph
       Internal.Termination.CallMatrix
@@ -1194,6 +1195,7 @@ executable agda-tests
     , base
     , bytestring
     , containers
+    , deepseq
     , directory
     , filepath
     , filemanip
