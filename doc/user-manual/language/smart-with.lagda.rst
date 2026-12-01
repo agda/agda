@@ -20,13 +20,13 @@ instead of :ref:`generalisation <generalisation>`. In this way, ``--smart-with``
 automatically "remembers" the equality between the with-abstracted term
 and the new argument.
 
-Because ``--smart-with`` extends conversion, it is a non-trivial
-extension to Agda's core theory.
-To retain nice typechecking properties (transitivity and decidability of
-conversion), a few
-:ref:`restrictions <restrictions>` are placed on ``--smart-with`` rewrites.
-Even under these restrictions, it is currently unknown whether ``--smart-with``
-is conservative ``--without-K``, or indeed is consistent with univalence.
+Because ``--smart-with`` extends conversion (with local rewrite rules), it is a
+non-trivial extension to Agda's core theory.
+To retain nice typechecking properties (e.g. subject reduction and
+decidability), a few :ref:`restrictions <restrictions>` are placed on
+``--smart-with`` rewrites. Even under these restrictions, it is currently
+unknown whether ``--smart-with`` is conservative ``--without-K``, or indeed is
+consistent with univalence.
 
 ``--smart-with`` by example
 ---------------------------
@@ -62,15 +62,7 @@ is conservative ``--without-K``, or indeed is consistent with univalence.
   subst : ∀ {A : Set} {x y} (P : A → Set) → x ≡ y → P x → P y
   subst P refl d = d
 
-  not : Bool → Bool
-  not true  = false
-  not false = true
-
-  _∧_ : Bool → Bool → Bool
-  true  ∧ b = b
-  false ∧ b = false
-
-As with plain Agda, ``--smart-with`` allows defining functions but scrutinising
+As in plain Agda, ``--smart-with`` allows defining functions by scrutinising
 the results of intermediary computations. For example, we can implement
 ``filter`` by with-abstracting over the result of applying the predicate to each
 element of the list.
@@ -102,9 +94,8 @@ In the ``true`` branch, the inner ``filter p (x ∷ xs)`` on the left-hand side
 reduces to ``x ∷ filter p xs``, but the outer ``filter`` remains stuck on
 ``p x``. With-abstraction "forgets" that ``p x`` is equal to ``true``!
 
-``--smart-with`` "remembers" the connection between ``p x`` and ``true``
-in the form of a local rewrite rule, enabling a simple ``filter-filter``
-proof.
+``--smart-with`` "remembers" that ``p x`` is equal ``true`` (in the form of a
+local rewrite rule) enabling a simple ``filter-filter`` proof.
 
 ::
 
@@ -128,6 +119,10 @@ conatural numbers.
 
 ::
 
+    not : Bool → Bool
+    not true  = false
+    not false = true
+
     T : Bool → Set
     T true  = ⊤
     T false = ⊥
@@ -149,6 +144,10 @@ enables simply passing ``tt`` here.
 
 ::
 
+    _∧_ : Bool → Bool → Bool
+    true  ∧ b = b
+    false ∧ b = false
+
     _+_ : Conat → Conat → Conat
     (n + m) .zero? = n .zero? ∧ m .zero?
     (n + m) .pred p with n .zero?
@@ -162,7 +161,7 @@ For example, consider concatenation of length-indexed vectors.
 ..
   ::
 
-  module Ve,cExample where
+  module VecExample where
     open import Agda.Builtin.Nat
 
     variable
@@ -206,18 +205,23 @@ produces an ill-typed context).
 Restrictions
 ------------
 
-To retain nice typechecking properties (transitivity and decidability of
-definitional equality), we place some restrictions on
-``--smart-with`` rewrite rules. Specifically, they must satisfy the below
-criteria:
+To retain nice typechecking properties (e.g. subject reduction and
+decidability), we place some restrictions on ``--smart-with`` rewrite rules.
+Specifically, they must satisfy the following criteria:
 
 - The left-hand side must be neutral (not constructor-headed or underapplied).
 
 - Right-hand side must not contain closures (i.e. lambdas or underapplied
-  functions, not underneath a stuck application).
+  functions, unless they are "guarded" underneath a stuck application).
 
 - The left-hand side may not occur in the right-hand side or any previous
   ``--smart-with`` rewrite.
 
 `Typechecking Local Equality Reflection <https://codeberg.org/NathanielB/reflection-paper/src/branch/main/paper.pdf>`_
 proves decidability of conversion under these restrictions.
+
+These restrictions mean that ``--smart-with`` is not backwards compatible
+with ordinary with-abstraction. If you find examples of with-abstractions
+which cannot be easily adapted to work under ``--smart-with``, please open
+an issue on the `Agda GitHub page <https://github.com/agda/agda>`_.
+

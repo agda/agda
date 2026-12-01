@@ -54,7 +54,16 @@ Here is a list of the features :option:`--safe` is incompatible with:
   and projection of irrelevant record fields, respectively).
 
 * :option:`--rewriting`; turns any equation into one that holds
-  definitionally.  It can at the very least break convergence.
+  definitionally. This is not conservative :option:`--without-K`. Furthermore,
+  rewrite rules are not checked for termination or (by default) confluence.
+
+* :option:`--local-rewriting`; allows parameterising modules over arbitrary
+  definitional equations. These rewrite rules are not checked for termination
+  or confluence.
+
+* :option:`--smart-with`; enables experimental, improved versions of
+  with-abstraction and the rewrite constuct. It is currently unknown whether
+  this feature is conservative :option:`--without-K`.
 
 * :option:`--cubical=compatible` together with :option:`--with-K`;
   the univalence axiom is provable using cubical constructions,
