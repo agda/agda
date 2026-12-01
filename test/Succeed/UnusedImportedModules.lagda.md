@@ -194,3 +194,66 @@ module Mod9 where
   r = record{}
 ```
 No warning: the module `R` comes along with the name `R`.
+
+# New tests in connection with issue 8953 (ii)
+
+## Using only an implicitly imported record module
+
+```agda
+module ImplicitRecordModule where
+  open Rec using (R)                    -- no warning!
+
+  module Fields (r : Rec.R) where
+    open R r public
+
+module RenamedRecordModule where
+  open Rec renaming (R to S)            -- no warning!
+
+  g : Rec.R → Set
+  g r = S.f r
+```
+No warnings expected.
+
+## Using only an explicitly imported record module
+
+```agda
+module ExplicitRecordModule where
+  open Rec using (R; module R)          -- warn about type R but not module R
+
+  g : Rec.R → Set
+  g r = R.f r
+```
+Warn about unused record type `R`.
+
+## A renaming that shares the record module's concrete name
+
+```agda
+module WithClashingModule where
+  module Source where
+    open Rec public
+
+    module Other where
+      postulate A : Set
+
+  open Source using (R) renaming (module Other to R)
+
+  g : Rec.R → Set
+  g r = R.f r
+```
+The qualifier in `R.f` resolves through the implicit record module.
+The unused module warning points to the `R` in `module Other to R`.
+
+## Using a different alias of the same module
+
+```agda
+module WithModuleAlias where
+  module Source where
+    open Rec public using (R)
+    open Rec public using () renaming (module R to Alias)
+
+  open Source using (R; module Alias)
+
+  g : Rec.R → Set
+  g r = Alias.f r
+```
+The entry `R` is unused. The lookup goes through `Alias`.

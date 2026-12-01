@@ -1141,10 +1141,10 @@ openModule kwr kind mam cm dir = do
           | otherwise                     = ImportedNS
 
   -- Get the scope exported by module to be opened.
-  (adir, s') <- applyImportDirectiveM cm dir . inScopeBecause (Opened cm) .
-                dropRecordConstructorPseudoName .
-                noGeneralizedVarsIfLetOpen kind =<< getNamedScope m
-  registerModuleOpening kwr current cm dir s' -- For the unused import warning
+  source <- inScopeBecause (Opened cm) . dropRecordConstructorPseudoName .
+              noGeneralizedVarsIfLetOpen kind <$> getNamedScope m
+  (adir, s') <- applyImportDirectiveM cm dir source
+  registerModuleOpening kwr current cm dir source s' -- For the unused import warning
   let s  = setScopeAccess acc s'
   let ns = scopeNameSpace acc s
   modifyCurrentScope \current -> recomputeNameParts $ mergeScope current s
