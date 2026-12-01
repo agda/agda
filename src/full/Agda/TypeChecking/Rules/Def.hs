@@ -553,37 +553,66 @@ insertPatternsLHSCore pats = \case
 type WithFunctionProblem = IsWithFunction WithFunctionProblemData
 
 data WithFunctionProblemData = WithFunctionProblemData
-    { wfParentName   :: QName                            -- ^ Parent function name.
-    , wfName         :: QName                            -- ^ With function name.
-    , wfParentType   :: Type                             -- ^ Type of the parent function.
-    , wfParentTel    :: Telescope                        -- ^ Context of the parent patterns.
-    , wfBeforeTel    :: Telescope                        -- ^ Types of arguments to the with function before the with expressions (needed vars).
-    , wfAfterTel     :: Telescope                        -- ^ Types of arguments to the with function after the with expressions (unneeded vars).
-    , wfExprs        :: List1 (Arg (Term, EqualityView)) -- ^ With and rewrite expressions and their types.
-    , wfRHSType      :: Type                             -- ^ Type of the right hand side.
-    , wfParentPats   :: [NamedArg DeBruijnPattern]       -- ^ Parent patterns.
-    , wfParentParams :: Nat                              -- ^ Number of module parameters in parent patterns
-    , wfPermSplit    :: Permutation                      -- ^ Permutation resulting from splitting the telescope into needed and unneeded vars.
-    , wfPermParent   :: Permutation                      -- ^ Permutation reordering the variables in the parent pattern.
-    , wfPermFinal    :: Permutation                      -- ^ Final permutation (including permutation for the parent clause).
-    , wfClauses      :: List1 A.Clause                   -- ^ The given clauses for the with function
-    , wfCallSubst    :: Substitution                     -- ^ Substitution to generate call for the parent.
-    , wfLetBindings  :: Map Name LetBinding              -- ^ The let-bindings in scope of the parent (in the parent context).
-    }
-  | SmartWithFunctionProblemData
-    { wfParentName   :: QName                            -- ^ Parent function name.
-    , wfName         :: QName                            -- ^ With function name.
-    , wfParentType   :: Type                             -- ^ Type of the parent function.
-    , wfParentTel    :: Telescope                        -- ^ Context of the parent patterns.
-    , wfExprs        :: List1 (Arg (Term, EqualityView)) -- ^ With and rewrite expressions and their types.
-    , wfRHSType      :: Type                             -- ^ Type of the right hand side.
-    , wfParentPats   :: [NamedArg DeBruijnPattern]       -- ^ Parent patterns.
-    , wfParentParams :: Nat                              -- ^ Number of module parameters in parent patterns
-    , wfPermParent   :: Permutation                      -- ^ Permutation reordering variables in the parent pattern
-    , wfClauses      :: List1 A.Clause                   -- ^ The given clauses for the with function
-    , wfCallSubst    :: Substitution                     -- ^ Substitution to generate call for the parent.
-    , wfLetBindings  :: Map Name LetBinding              -- ^ The let-bindings in scope of the parent (in the parent context).
-    }
+  { wfExtras       :: WithFunctionProblemExtras
+  -- ^ Extra with function data, including whether it is "smart", (in the
+  --   sense of '--smart-with')
+  , wfParentName   :: QName
+  -- ^ Parent function name.
+  , wfName         :: QName
+  -- ^ With function name.
+  , wfParentType   :: Type
+  -- ^ Type of the parent function.
+  , wfParentTel    :: Telescope
+  -- ^ Context of the parent patterns.
+  , wfExprs        :: List1 (Arg (Term, EqualityView))
+  -- ^ With and rewrite expressions and their types.
+  , wfRHSType      :: Type
+  -- ^ Type of the right hand side.
+  , wfParentPats   :: [NamedArg DeBruijnPattern]
+  -- ^ Parent patterns.
+  , wfParentParams :: Nat
+  -- ^ Number of module parameters in parent patterns
+  , wfPermParent   :: Permutation
+  -- ^ Permutation reordering the variables in the parent pattern.
+  , wfClauses      :: List1 A.Clause
+  -- ^ The given clauses for the with function
+  , wfCallSubst    :: Substitution
+  -- ^ Substitution to generate call for the parent.
+  , wfLetBindings  :: Map Name LetBinding
+  -- ^ The let-bindings in scope of the parent (in the parent context).
+  }
+
+data IsPlainWith a = IsSmartWith | IsPlainWith a
+
+type WithFunctionProblemExtras = IsPlainWith
+  ( Telescope
+    -- Types of arguments to the with function before the with expressions
+    -- (needed vars).
+  , Telescope
+    -- Types of arguments to the with function after the with expressions
+    -- (unneeded vars).
+  , Permutation
+    -- Permutation resulting from splitting the telescope into needed and
+    -- unneeded vars.
+  , Permutation
+    -- Final permutation (including permutation for the parent clause).
+  )
+
+pattern PlainWithFunctionData :: QName -> QName -> Type -> Telescope -> Telescope -> Telescope -> List1 (Arg (Term, EqualityView)) -> Type -> [NamedArg DeBruijnPattern] -> Nat -> Permutation -> Permutation -> Permutation -> List1 A.Clause -> Substitution -> Map Name LetBinding -> WithFunctionProblemData
+pattern PlainWithFunctionData f aux t delta delta1 delta2 vtys t' ps npars perm' perm finalPerm cs argsS lets = WithFunctionProblemData (IsPlainWith (delta1, delta2, perm', finalPerm)) f aux t delta vtys t' ps npars perm cs argsS lets
+
+pattern SmartWithFunctionData :: QName -> QName -> Type -> Telescope -> List1 (Arg (Term, EqualityView)) -> Type -> [NamedArg DeBruijnPattern] -> Nat -> Permutation -> List1 A.Clause -> Substitution -> Map Name LetBinding -> WithFunctionProblemData
+pattern SmartWithFunctionData f aux t delta vtys t' ps npars perm cs argsS lets = WithFunctionProblemData IsSmartWith f aux t delta vtys t' ps npars perm cs argsS lets
+
+{-# COMPLETE PlainWithFunctionData, SmartWithFunctionData #-}
+
+isSmartWith :: WithFunctionProblemExtras -> Bool
+isSmartWith IsSmartWith   = True
+isSmartWith IsPlainWith{} = False
+
+isPlainWith :: WithFunctionProblemExtras -> Bool
+isPlainWith IsSmartWith   = False
+isPlainWith IsPlainWith{} = True
 
 checkSystemCoverage
   :: QName
@@ -1078,9 +1107,9 @@ checkWithRHS ::
                                 -- Note: as-bindings already bound (in checkClause)
 checkWithRHS x qname t lhsResult vtys cs = ifM smartWithOption
   {- else -} (checkSmartWithRHS x qname t lhsResult vtys cs)
-  {- then -} (checkDumbWithRHS x qname t lhsResult vtys cs)
+  {- then -} (checkPlainWithRHS x qname t lhsResult vtys cs)
 
-checkDumbWithRHS
+checkPlainWithRHS
   :: QName                             -- ^ Name of function.
   -> QName                             -- ^ Name of the with-function.
   -> Type                              -- ^ Type of function.
@@ -1089,7 +1118,7 @@ checkDumbWithRHS
   -> List1 A.Clause                    -- ^ With-clauses to check.
   -> TCM (Maybe Term, WithFunctionProblem)
                                 -- Note: as-bindings already bound (in checkClause)
-checkDumbWithRHS x aux t (LHSResult npars delta ps _absurdPat trhs _ _asb _ _) vtys0 cs =
+checkPlainWithRHS x aux t (LHSResult npars delta ps _absurdPat trhs _ _asb _ _) vtys0 cs =
   verboseBracket "tc.with.top" 25 "checkWithRHS" $ do
     Bench.billTo [Bench.Typing, Bench.With] $ do
         withArgs <- withArguments vtys0
@@ -1176,7 +1205,7 @@ checkDumbWithRHS x aux t (LHSResult npars delta ps _absurdPat trhs _ _asb _ _) v
         -- should not be carried over.
         lets <- Map.filter ((== UserWritten) . letOrigin) <$> (traverse getOpen =<< viewTC eLetBindings)
 
-        return (v, WithFunction (WithFunctionProblemData x aux t delta delta1 delta2 vtys t' ps npars perm' perm finalPerm cs argsS lets))
+        return (v, WithFunction (PlainWithFunctionData x aux t delta delta1 delta2 vtys t' ps npars perm' perm finalPerm cs argsS lets))
 
 checkSmartWithRHS ::
      QName                             -- ^ Name of function.
@@ -1237,135 +1266,99 @@ checkSmartWithRHS x aux t (LHSResult npars delta ps _absurdPat trhs _ _asb _ _) 
         let argsS = parallelS $ reverse $
               us ++! map' unArg (List1.toList withArgs)
 
-        return (v, WithFunction (SmartWithFunctionProblemData x aux t delta vtys0 t' ps npars perm cs argsS lets))
+        return (v, WithFunction (SmartWithFunctionData x aux t delta vtys0 t' ps npars perm cs argsS lets))
 
 -- | Invoked in empty context.
 checkWithFunction :: [Name] -> WithFunctionProblem -> TCM (Maybe Term)
 checkWithFunction _ NoWithFunction = return Nothing
-checkWithFunction cxtNames (WithFunction (SmartWithFunctionProblemData f aux t delta vtys b qs npars perm cs argsS lets)) = do
-  reportSDoc "tc.with.top" 10 $ vcat
-    [ "checkWithFunction (smart)"
-    , nest 2 $ vcat $
-      let (vs, as) = List1.unzipWith unArg vtys in
-      [ "delta  =" <+> prettyTCM delta
-      , "t      =" <+> prettyTCM t
-      , "as     =" <+> do addContext delta $ prettyTCM as
-      , "vs     =" <+> do addContext delta $ prettyTCM vs
-      , "b      =" <+> do addContext delta $ prettyTCM b
-      , "qs     =" <+> do addContext delta $ prettyTCMPatternList qs
-      , "perm   =" <+> text (show perm)
-      ]
-    ]
+checkWithFunction cxtNames (WithFunction (WithFunctionProblemData extras f aux t delta vtys b qs npars perm cs argsS lets)) = do
 
-  -- TODO: Should we flush instance constraints (#7882)?
-
-
-  reportSDoc "tc.with.bndry" 40 $ addContext delta
-                                $ text "ps =" <+> pretty qs
-  bndry <- recoverBoundary f qs
-  reportSDoc "tc.with.bndry" 40 $ addContext delta
-                                $ text "bndry =" <+> pretty bndry
-
-  (withFunType, (nwithargs, nwithpats))
-    <- smartWithFunctionType delta vtys b bndry
-
-  reportSDoc "tc.with.type" 10 $ sep [ "with-function type:", nest 2 $ prettyTCM withFunType ]
-  reportSDoc "tc.with.type" 50 $ sep [ "with-function type:", nest 2 $ pretty withFunType ]
-
-  -- Δ, ws ⊢ withSub : Δ
-  let withSub :: Substitution
-      withSub = let as = fmap (snd . unArg) vtys in
-                wkS (countSmartWithArgs as) idS
-
-  call_in_parent <- do
-    (TelV tel _,bs) <- telViewUpToPathBoundary' (nwithargs + size delta) withFunType
-    return $ argsS `applySubst` Def aux (teleElims tel bs)
-
-  reportSDoc "tc.with.top" 20 $ addContext delta $ "with function call" <+> prettyTCM call_in_parent
-
-  -- TODO: Display forms
-  -- df <- inTopContext $ makeOpen =<< withDisplayForm f aux delta1 delta2 nwithargs qs perm' perm
-
-  addConstant aux =<< do
-    lang <- getLanguage
-    fun  <- emptyFunction
-    useTerPragma $
-      (defaultDefn defaultArgInfo aux withFunType lang fun)
-        { defDisplay = [] }
-
-
-  -- Construct the body for the with function
-  cs <- return $ fmap (A.lhsToSpine) cs
-  cs <- buildWithFunction cxtNames f aux t delta qs npars withSub perm (size delta) nwithpats cs
-  cs <- return $ fmap (A.spineToLhs) cs
-
-  -- #4833: inherit abstract mode from parent
-  abstr <- defAbstract <$> ignoreAbstractMode (getConstInfo f)
-
-  -- Check the with function
-  let info = Info.mkDefInfo (nameConcrete $ qnameName aux) noFixity' PublicAccess abstr (getRange cs)
-  ai <- defArgInfo <$> getConstInfo f
-  checkFunDefS withFunType ai Nothing (WithFunction (f, withSub, lets)) info aux $ List1.toList cs
-  return $ Just $ call_in_parent
-
-checkWithFunction cxtNames (WithFunction (WithFunctionProblemData f aux t delta delta1 delta2 vtys b qs npars perm' perm finalPerm cs argsS lets)) = do
-  let -- Δ₁ ws Δ₂ ⊢ withSub : Δ′    (where Δ′ is the context of the parent lhs)
+  let (vs, as) = List1.unzipWith unArg vtys
+      nwithargs = if isPlainWith extras
+        then countWithArgs as
+        else countSmartWithArgs as
+      nwithpats = if isPlainWith extras
+        then countWithPats vtys
+        else countSmartWithPats vtys
+      -- Δ₁ ws Δ₂ ⊢ withSub : Δ′    (where Δ′ is the context of the parent lhs)
       withSub :: Substitution
-      withSub = let as = fmap (snd . unArg) vtys in
-                liftS (size delta2) (wkS (countWithArgs as) idS)
-                `composeS` renaming impossible (reverseP perm')
+      withSub = case extras of
+        IsPlainWith (_delta1, delta2, perm', _fPerm) ->
+          liftS (size delta2) (wkS nwithargs idS)
+            `composeS` renaming impossible (reverseP perm')
+        IsSmartWith -> wkS nwithargs idS
 
-  reportSDoc "tc.with.top" 10 $ vcat
-    [ "checkWithFunction"
-    , nest 2 $ vcat $
-      let (vs, as) = List1.unzipWith unArg vtys in
-      [ "delta1 =" <+> prettyTCM delta1
-      , "delta2 =" <+> addContext delta1 (prettyTCM delta2)
-      , "t      =" <+> prettyTCM t
-      , "as     =" <+> addContext delta1 (prettyTCM as)
-      , "vs     =" <+> do addContext delta1 $ prettyTCM vs
-      , "b      =" <+> do addContext delta1 $ addContext delta2 $ prettyTCM b
-      , "qs     =" <+> do addContext delta $ prettyTCMPatternList qs
-      , "perm'  =" <+> text (show perm')
-      , "perm   =" <+> text (show perm)
-      , "fperm  =" <+> text (show finalPerm)
-      , "withSub=" <+> text (show withSub)
+  reportSDoc "tc.with.top" 10 $ vcat $
+    "checkWithFunction" :
+    case extras of
+      IsPlainWith (delta1, delta2, perm', fPerm) -> [nest 2 $ vcat $
+        [ "delta1 =" <+> prettyTCM delta1
+        , "delta2 =" <+> addContext delta1 (prettyTCM delta2)
+        , "perm'  =" <+> text (show perm')
+        , "fperm  =" <+> text (show fPerm)
+        , "as     =" <+> do addContext delta1 $ prettyTCM as
+        , "vs     =" <+> do addContext delta1 $ prettyTCM vs
+        , "b      =" <+> do addContext delta1 $ addContext delta2 $ prettyTCM b]]
+      IsSmartWith  -> ["(--smart-with)", nest 2 $ vcat $
+        [ "as     =" <+> do addContext delta $ prettyTCM as
+        , "vs     =" <+> do addContext delta $ prettyTCM vs
+        , "b      =" <+> do addContext delta $ prettyTCM b
+        ]]
+    ++ [ nest 2 $ vcat $
+      [ "delta   =" <+> prettyTCM delta
+      , "t       =" <+> prettyTCM t
+      , "qs      =" <+> do addContext delta  $ prettyTCMPatternList qs
+      , "perm    =" <+> text (show perm)
+      , "withSub =" <+> text (show withSub)
       ]
     ]
-
-  -- Add the type of the auxiliary function to the signature
 
   -- Jesper, 2020-04-05: Currently variable generalization inserts
   -- dummy terms, we have to reduce projections to get rid of them.
   -- (see also #1332).
-  let reds = SmallSet.fromList [ProjectionReductions]
-  delta1 <- modifyAllowedReductions (const reds) $ normalise delta1
+  extras <- case extras of
+    IsPlainWith (delta1, delta2, perm', fPerm) -> do
+      let reds = SmallSet.fromList [ProjectionReductions]
+      delta1 <- modifyAllowedReductions (const reds) $ normalise delta1
+      pure $! IsPlainWith (delta1, delta2, perm', fPerm)
+    IsSmartWith -> pure IsSmartWith
 
   -- Amy, 2025-05-14: (InstanceHack) we have to flush instances that may
   -- come from previous clauses, see #7882.
-  flushInstanceConstraints
+  -- TODO: Do we need to do this for "--smart-with" as well?
+  when (isPlainWith extras) flushInstanceConstraints
+
+  let ps = case extras of
+        IsPlainWith (_delta1, _delta2, perm', _fPerm) ->
+          renaming impossible (reverseP perm') `applySubst` qs
+        IsSmartWith -> qs
+  reportSDoc "tc.with.bndry" 40 $ addContext delta
+                                $ text "ps =" <+> pretty ps
+  bndry <- recoverBoundary f ps
+  reportSDoc "tc.with.bndry" 40 $ addContext delta
+                                $ text "bndry =" <+> pretty bndry
 
   -- Generate the type of the with function
-  (withFunType, (nwithargs, nwithpats)) <- do
-    let ps = renaming impossible (reverseP perm') `applySubst` qs
-    reportSDoc "tc.with.bndry" 40 $ addContext delta1 $ addContext delta2
-                                  $ text "ps =" <+> pretty ps
-    bndry <- recoverBoundary f ps
-    reportSDoc "tc.with.bndry" 40 $ addContext delta1 $ addContext delta2
-                                  $ text "bndry =" <+> pretty bndry
-    withFunctionType delta1 vtys delta2 b bndry
+  withFunType <- case extras of
+    IsPlainWith (delta1, delta2, _perm', _fPerm) ->
+      withFunctionType delta1 vtys nwithargs delta2 b bndry
+    IsSmartWith ->
+      smartWithFunctionType delta vtys nwithargs b bndry
   reportSDoc "tc.with.type" 10 $ sep [ "with-function type:", nest 2 $ prettyTCM withFunType ]
   reportSDoc "tc.with.type" 50 $ sep [ "with-function type:", nest 2 $ pretty withFunType ]
 
   call_in_parent <- do
-    (TelV tel _,bs) <- telViewUpToPathBoundary' (nwithargs + size delta) withFunType
+    (TelV tel _,bs) <- telViewUpToPathBoundary' (nwithargs + size delta)
+      withFunType
     return $ argsS `applySubst` Def aux (teleElims tel bs)
 
   reportSDoc "tc.with.top" 20 $ addContext delta $ "with function call" <+> prettyTCM call_in_parent
 
+  -- Nathaniel, 2026-12-01
+  -- We do not need to double-check --smart-with's type (only plain with)
   -- Andreas, 2013-10-21
   -- Check generated type directly in internal syntax.
-  setCurrentRange cs $
+  when (isPlainWith extras) $ setCurrentRange cs $
     traceCall NoHighlighting $   -- To avoid flicker.
     traceCall (CheckWithFunctionType withFunType) $
     -- Jesper, 2024-07-10, issue #6841:
@@ -1376,8 +1369,12 @@ checkWithFunction cxtNames (WithFunction (WithFunctionProblemData f aux t delta 
   reportSLn "tc.with.top" 20 "creating with display form..."
 
   -- With display forms are closed
-  df <- inTopContext $ makeOpen =<< withDisplayForm f aux delta1 delta2 nwithargs qs perm' perm
-
+  df <- inTopContext $ makeOpen =<< case extras of
+    IsPlainWith (delta1, delta2, perm', _fPerm) ->
+      withDisplayForm f aux delta1 delta2 nwithpats qs perm' perm
+    IsSmartWith ->
+      withDisplayForm f aux delta EmptyTel nwithpats qs
+          (idP (size delta)) perm
   reportSLn "tc.with.top" 20 "created with display form"
 
   case dget df of
@@ -1387,6 +1384,8 @@ checkWithFunction cxtNames (WithFunction (WithFunctionProblemData f aux t delta 
         , prettyList $ map' prettyTCM ts
         , prettyTCM dt
         ]
+
+  -- Add the type of the auxiliary function to the signature
   addConstant aux =<< do
     lang <- getLanguage
     fun  <- emptyFunction
@@ -1404,10 +1403,13 @@ checkWithFunction cxtNames (WithFunction (WithFunctionProblemData f aux t delta 
     [ nest 2 $ text $ "raw with func. type = " ++! show withFunType
     ]
 
-
   -- Construct the body for the with function
   cs <- return $! fmap (A.lhsToSpine) cs
-  cs <- buildWithFunction cxtNames f aux t delta qs npars withSub finalPerm (size delta1) nwithpats cs
+  cs <- case extras of
+    IsPlainWith (delta1, _delta2, _perm', fPerm) ->
+      buildWithFunction cxtNames f aux t delta qs npars withSub fPerm (size delta1) nwithpats cs
+    IsSmartWith ->
+      buildWithFunction cxtNames f aux t delta qs npars withSub perm (size delta) nwithpats cs
   cs <- return $! fmap (A.spineToLhs) cs
 
   -- #4833: inherit abstract mode from parent

@@ -122,19 +122,26 @@ splitTelForWith delta t vtys = let
 --
 -- Each @EqualityType@, coming from a @rewrite@, will turn into 2 abstractions.
 
-withFunctionType
-  :: Telescope                          -- ^ @Δ₁@                        context for types of with-expressions.
-  -> List1 (Arg (Term, EqualityView))   -- ^ @Δ₁,Δ₂ ⊢ vs : raise Δ₂ as@  with and rewrite-expressions and their type.
-  -> Telescope                          -- ^ @Δ₁ ⊢ Δ₂@                   context extension to type with-expressions.
-  -> Type                               -- ^ @Δ₁,Δ₂ ⊢ b@                 type of rhs.
-  -> Boundary                           -- ^ @Δ₁,Δ₂ ⊢ [(i,(u0,u1))] : b@ boundary of rhs.
-  -> TCM (Type, (Nat1, Nat))
+withFunctionType ::
+     Telescope
+    -- ^ @Δ₁@ context for types of with-expressions.
+  -> List1 (Arg (Term, EqualityView))
+    -- ^ @Δ₁,Δ₂ ⊢ vs : raise Δ₂ as@  with and rewrite-expressions and their
+    --   type.
+  -> Int
+    -- ^ number of with args.
+  -> Telescope
+    -- ^ @Δ₁ ⊢ Δ₂@ context extension to type with-expressions.
+  -> Type
+    -- ^ @Δ₁,Δ₂ ⊢ b@ type of rhs.
+  -> Boundary
+    -- ^ @Δ₁,Δ₂ ⊢ [(i,(u0,u1))] : b@ boundary of rhs.
+  -> TCM Type
     -- ^ @Δ₁ → wtel → Δ₂′ → b′@ such that
-    --     @[vs/wtel]wtel = as@ and
-    --     @[vs/wtel]Δ₂′ = Δ₂@ and
-    --     @[vs/wtel]b′ = b@.
-    -- Plus the final number of with-arguments and the number of visible ones.
-withFunctionType delta1 vtys delta2 b bndry = addContext delta1 $ do
+    --   @[vs/wtel]wtel = as@ and
+    --   @[vs/wtel]Δ₂′ = Δ₂@ and
+    --   @[vs/wtel]b′ = b@.
+withFunctionType delta1 vtys nwithargs delta2 b bndry = addContext delta1 $ do
 
   reportSLn "tc.with.abstract" 20 $ "preparing for with-abstraction"
 
@@ -155,9 +162,6 @@ withFunctionType delta1 vtys delta2 b bndry = addContext delta1 $ do
   wd2b <- foldrM piAbstract d2b vtys
   dbg 30 "wΓ → Δ₂ → B" wd2b
 
-  let nwithargs = countWithArgs $ fmap (snd . unArg) vtys
-  let nwithpats = countWithPats vtys
-
   TelV wtel _ <- telViewUpTo nwithargs wd2b
 
   -- select the boundary for "Δ₁" abstracting over "wΓ.Δ₂"
@@ -169,19 +173,22 @@ withFunctionType delta1 vtys delta2 b bndry = addContext delta1 $ do
 
   dbg 30 "Δ₁ → wΓ → Δ₂ → B" d1wd2b
 
-  return (d1wd2b, (nwithargs, nwithpats))
+  return d1wd2b
 
 smartWithFunctionType ::
-     Telescope                          -- ^ context
-  -> List1 (Arg (Term, EqualityView))   -- ^ with and rewrite-expressions and their type.
-  -> Type                               -- ^ type of rhs.
-  -> Boundary                           -- ^ boundary of rhs.
-  -> TCM (Type, (Nat1, Nat))
-smartWithFunctionType delta vtys b bndry = do
+     Telescope
+    -- ^ context
+  -> List1 (Arg (Term, EqualityView))
+    -- ^ with and rewrite-expressions and their type.
+  -> Int
+    -- ^ number of with args.
+  -> Type
+    -- ^ type of rhs.
+  -> Boundary
+    -- ^ boundary of rhs.
+  -> TCM Type
+smartWithFunctionType delta vtys nwithargs b bndry = do
   b' <- addContext delta $ foldrM piSmartAbstract b vtys
-
-  let nwithargs = countSmartWithArgs $ fmap (snd . unArg) vtys
-  let nwithpats = countSmartWithPats vtys
 
   TelV wtel _ <- telViewUpTo nwithargs b'
 
@@ -190,7 +197,7 @@ smartWithFunctionType delta vtys b bndry = do
 
   b'' <- telePiPath_ delta b' bndry'
 
-  return (b'', (nwithargs, nwithpats))
+  return b''
 
 -- | Count the number of arguments introduced into the type of the with-function.
 countSmartWithArgs :: (Functor f, Foldable f) => f EqualityView -> Nat1
@@ -200,6 +207,10 @@ countSmartWithArgs = sum . fmap countArgs
     countArgs IdiomType{}    = __IMPOSSIBLE__
     countArgs EqualityType{} = 4
 
+-- | Count the number of with-patterns in the smart with-clause
+--   that need to be transformed to regular patterns
+--   in the **current round** of with-abstraction
+--   (important for nested with).
 countSmartWithPats :: (Functor f, Foldable f)
   => f (Arg (Term, EqualityView)) -> Nat1
 countSmartWithPats = sum . fmap \case
