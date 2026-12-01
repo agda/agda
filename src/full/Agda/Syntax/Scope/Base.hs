@@ -457,13 +457,14 @@ data OpenedModule = OpenedModule
       --   The keys ('C.Name') of this map should be the concrete names of
       --   the opening directive, if such was given.
   , openedModuleScope :: ModulesInScope
-      -- ^ The modules imported directly by the @open@ statement.
+      -- ^ Modules eligible for individual unused-import warnings.
       --   The keys ('C.Name') of this map should be the concrete names of
       --   the opening directive, if such was given.
   , openedCompanions  :: ModulesInScope
-      -- ^ Indirectly imported modules that accompany a name
+      -- ^ Imported modules that accompany a name
       --   in 'openedNameScope' (e.g. the module of a data type or record type)
-      --   and are not mentioned explicitly in the opening directive.
+      --   and are not mentioned explicitly (i.e. with a @module@ qualifier)
+      --   in the @open@ directive.
       --   These are not reported individually when unused.
   } deriving (Generic)
 
