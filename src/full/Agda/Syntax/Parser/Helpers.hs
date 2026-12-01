@@ -152,7 +152,7 @@ mkValidName constructor' r s = do
               TokKeyword{}  -> "a keyword"
               TokLiteral{}  -> "a literal"
               TokSymbol s _ -> case s of
-                SymDot                 -> __IMPOSSIBLE__ -- "reserved"
+                SymDot                 -> "reserved"
                 SymSemi                -> "used to separate declarations"
                 SymVirtualSemi         -> __IMPOSSIBLE__
                 SymBar                 -> "used for with-arguments"
