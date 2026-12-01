@@ -163,6 +163,7 @@ registerModuleOpening kwr currentModule x dir source (Scope m0 _parents ns impor
       names   = mergeNamesMany $ map (nsNames . snd) ns
       modules :: ModulesInScope -- Map C.Name (List1 AbstractModule)
       modules = mergeNamesMany $ map (nsModules . snd) ns
+      -- The modules mentioned in the directive.
       -- Keep the identities of explicit modules in case a renaming gives one
       -- the same concrete name as an implicitly imported module.
       explicitModules = Map.fromListWith Set.union
@@ -184,6 +185,7 @@ registerModuleOpening kwr currentModule x dir source (Scope m0 _parents ns impor
       independent = Map.mapMaybe (List1.nonEmpty . snd) byImportEntry
       -- Retain the written target's range if the merged scope took its key
       -- from a competing implicit import.
+      -- E.g. @open M using (R) renaming (module N to R)@.
       independentWithRanges = Map.union
         (Map.intersectionWith (const id) explicitModules independent) independent
       isCompanion y z = Set.notMember (amodName z) (Map.findWithDefault Set.empty y explicitModules) &&
