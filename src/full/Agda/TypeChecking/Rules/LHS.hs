@@ -91,12 +91,13 @@ import qualified Agda.Syntax.Common.Pretty as P
 import Agda.Syntax.Common.Pretty (prettyShow)
 import Agda.Utils.Singleton
 import Agda.Utils.Size
-import Agda.Utils.Tuple
 import Agda.Utils.StrictReader
 import Agda.Utils.StrictWriter
+import Agda.Utils.Tuple
+import qualified Agda.Utils.VarSet as VarSet
 
 import Agda.Utils.Impossible
-import Agda.TypeChecking.Free (anyFreeVar, freeIn)
+import Agda.TypeChecking.Free (anyFreeVar, freeIn, inRewVars)
 
 -- | Are we checking the LHS of a let-pattern binding or a function clause?
 data LetOrClause
@@ -832,7 +833,10 @@ checkLeftHandSide call lhsRng f ps a withSub' strippedPats =
 
         newCxt <- computeLHSContext vars delta
 
-        updateContext paramSub (const newCxt) $ do
+        -- TODO: We should avoid refreshing rewrite rules when we don't need to
+        -- (LHS unification computes this anyway so we might as well take
+        -- advantage)
+        updateContext' RewsInvalid paramSub (const newCxt) $ do
 
           reportSDoc "tc.lhs.top" 10 $ "bound pattern variables"
           reportSDoc "tc.lhs.top" 60 $ nest 2 $ "context = " <+> (pretty =<< getContextTelescope)
@@ -1064,6 +1068,8 @@ checkLHS mf = updateModality checkLHS_ where
       i <- liftTCM $ addContext tel $ ifJustM (isEtaVar v a) return $
              softTypeError $ SplitOnNonVariable v a
 
+      rv <- validRewVarSplit i tel
+
       let pos = size tel - (i + 1)
           (delta1, tel'@(ExtendTel dom adelta2)) = splitTelescopeAt pos tel -- TODO:: tel' defined but not used
 
@@ -1078,9 +1084,9 @@ checkLHS mf = updateModality checkLHS_ where
             -- We are checking a clause which allows any kind of pattern.
             ClauseLHS{} -> cont
       let splitOnPat = \case
-            (A.LitP _ l)      -> notRecPat $ splitLit delta1 dom adelta2 l
-            p@A.RecP{}        -> splitCon delta1 dom adelta2 p Nothing
-            p@(A.ConP _ c ps) -> splitCon delta1 dom adelta2 p $ Just c
+            (A.LitP _ l)      -> notRecPat $ splitLit rv delta1 dom adelta2 l
+            p@A.RecP{}        -> splitCon rv delta1 dom adelta2 p Nothing
+            p@(A.ConP _ c ps) -> splitCon rv delta1 dom adelta2 p $ Just c
             p@(A.EqualP _ ts) -> notRecPat $ splitPartial delta1 dom adelta2 ts
             A.AsP _ _ p       -> splitOnPat p
 
@@ -1294,15 +1300,23 @@ checkLHS mf = updateModality checkLHS_ where
       liftTCM $ updateLHSState (LHSState delta' ip' problem' target' (psplit ++! [Just o_n]) ixsplit prio)
 
 
-    splitLit :: Telescope      -- The types of arguments before the one we split on
-             -> Dom Type       -- The type of the literal we split on
-             -> Abs Telescope  -- The types of arguments after the one we split on
-             -> Literal        -- The literal written by the user
-             -> ExceptT TCErr CheckLHSM (LHSState a)
-    splitLit delta1 dom@(unDom -> a) adelta2 lit = do
+    splitLit ::
+         RewsValid
+        -- Does the split invalidate local rewrite rules?
+      -> Telescope
+        -- The types of arguments before the one we split on
+      -> Dom Type
+        -- The type of the literal we split on
+      -> Abs Telescope
+        -- The types of arguments after the one we split on
+      -> Literal
+        -- The literal written by the user
+      -> ExceptT TCErr CheckLHSM (LHSState a)
+    splitLit rv delta1 dom@(unDom -> a) adelta2 lit = do
       let info = dom ^. dInfo
-      let delta2 = absApp adelta2 (Lit lit)
-          delta' = abstract delta1 delta2
+      delta2 <- addContext delta1 $ liftTCM $ recheckLocalRewrites rv $!
+        absApp adelta2 (Lit lit)
+      let delta' = abstract delta1 delta2
           rho    = singletonS (size delta2) (litP lit)
           -- Andreas, 2015-06-13 Literals are closed, so no need to raise them!
           -- rho    = liftS (size delta2) $ singletonS 0 (Lit lit)
@@ -1337,14 +1351,22 @@ checkLHS mf = updateModality checkLHS_ where
       liftTCM $ updateLHSState (LHSState delta' ip' problem' target' psplit ixsplit prio)
 
 
-    splitCon :: Telescope      -- The types of arguments before the one we split on
-             -> Dom Type       -- The type of the constructor we split on
-             -> Abs Telescope  -- The types of arguments after the one we split on
-             -> A.Pattern      -- The pattern written by the user
-             -> Maybe AmbiguousQName  -- @Just c@ for a (possibly ambiguous) constructor @c@, or
-                                      -- @Nothing@ for a record pattern
-             -> ExceptT TCErr CheckLHSM (LHSState a)
-    splitCon delta1 dom@(unDom -> a) adelta2 focusPat ambC = do
+    splitCon ::
+         RewsValid
+        -- Does the split invalidate local rewrite rules?
+      -> Telescope
+        -- The types of arguments before the one we split on
+      -> Dom Type
+        -- The type of the constructor we split on
+      -> Abs Telescope
+        -- The types of arguments after the one we split on
+      -> A.Pattern
+        -- The pattern written by the user
+      -> Maybe AmbiguousQName
+        -- @Just c@ for a (possibly ambiguous) constructor @c@, or
+        -- @Nothing@ for a record pattern
+      -> ExceptT TCErr CheckLHSM (LHSState a)
+    splitCon rv delta1 dom@(unDom -> a) adelta2 focusPat ambC = do
       let info = dom ^. dInfo
       let delta2 = absBody adelta2
 
@@ -1528,7 +1550,7 @@ checkLHS mf = updateModality checkLHS_ where
         UnifyStuck errs -> stuck Nothing errs
 
         -- Success.
-        Unifies (delta1',rho0,es) -> do
+        Unifies (delta1',rv',rho0,es) -> do
 
           reportSDoc "tc.lhs.top" 15 $ "unification successful"
           reportSDoc "tc.lhs.top" 20 $ nest 2 $ vcat
@@ -1561,9 +1583,12 @@ checkLHS mf = updateModality checkLHS_ where
           -- compute final context and substitution
           let crho    = ConP c cpi $ applySubst rho0 $ (telePatterns gamma0 boundary)
               rho3    = consS crho rho1
-              delta2' = applyPatSubst rho3 delta2
-              delta'  = delta1' `abstract` delta2'
               rho     = liftS (size delta2) rho3
+
+          delta2' <- addContext delta1' $ liftTCM $
+            substTelRecheck (rv <> rv') rho3 delta2
+
+          let delta'  = delta1' `abstract` delta2'
 
           reportSDoc "tc.lhs.top" 20 $ addContext delta1' $ nest 2 $ vcat
             [ "crho    =" <+> prettyTCM crho

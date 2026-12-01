@@ -776,6 +776,19 @@ Experimental features
 
      Default, opposite of :option:`--local-rewriting`.
 
+.. option:: --smart-with
+
+     .. versionadded:: 2.10.0
+
+     Enable experimental, improved versions of with-abstraction and the
+     rewrite construct, implemented using local rewrite rules.
+
+.. option:: --no-smart-with
+
+     .. versionadded:: 2.10.0
+
+     Default, opposite of :option:`--smart-with`.
+
 .. option:: --two-level
 
      .. versionadded:: 2.6.2
@@ -2105,6 +2118,12 @@ The list containing any warning ``NAME`` can be produced by ``agda --help=warnin
      .. versionadded:: 2.7.0
 
      Mutually declaration with the rewrite rule is not yet defined.
+
+.. option:: RewriteContainsIntervalVariables
+
+     .. versionadded:: 2.10.0
+
+     Local rewrite rule contains interval variables.
 
 .. option:: RewritesNothing
 

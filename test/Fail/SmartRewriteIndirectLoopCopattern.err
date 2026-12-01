@@ -1,0 +1,8 @@
+SmartRewriteIndirectLoopCopattern.agda:18.1-10: error: [IllegalSmartWithRewriteRule]
+Illegal --smart-with rewrite rule:
+
+  _ : f x ≡ wah f  is not a legal rewrite rule, since the
+  right-hand side contains closures (lambdas or underapplied
+  functions)
+
+when checking that the pattern refl has type f x ≡ wah f

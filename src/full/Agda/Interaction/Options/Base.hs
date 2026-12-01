@@ -82,6 +82,7 @@ module Agda.Interaction.Options.Base
     , lensOptEraseRecordParameters
     , lensOptRewriting
     , lensOptLocalRewriting
+    , lensOptSmartWith
     , lensOptCubical
     , lensOptGuarded
     , lensOptFirstOrder
@@ -148,6 +149,7 @@ module Agda.Interaction.Options.Base
     , optEraseRecordParameters
     , optRewriting
     , optLocalRewriting
+    , optSmartWith
     , optGuarded
     , optFirstOrder
     , optRequireUniqueMetaSolutions
@@ -334,6 +336,7 @@ optErasure                   :: PragmaOptions -> Bool
 optEraseRecordParameters     :: PragmaOptions -> Bool
 optRewriting                 :: PragmaOptions -> Bool
 optLocalRewriting            :: PragmaOptions -> Bool
+optSmartWith                 :: PragmaOptions -> Bool
 optGuarded                   :: PragmaOptions -> Bool
 optFirstOrder                :: PragmaOptions -> Bool
 optRequireUniqueMetaSolutions :: PragmaOptions -> Bool
@@ -409,6 +412,7 @@ optErasure                   = collapseDefault . _optErasure ||
 optEraseRecordParameters     = collapseDefault . _optEraseRecordParameters
 optRewriting                 = collapseDefault . _optRewriting
 optLocalRewriting            = collapseDefault . _optLocalRewriting
+optSmartWith                 = collapseDefault . _optSmartWith
 optGuarded                   = collapseDefault . _optGuarded
 optFirstOrder                = collapseDefault . _optFirstOrder
 optRequireUniqueMetaSolutions = collapseDefault . _optRequireUniqueMetaSolutions && not . optFirstOrder
@@ -608,6 +612,9 @@ lensOptRewriting f o = f (_optRewriting o) <&> \ i -> o{ _optRewriting = i }
 lensOptLocalRewriting :: Lens' PragmaOptions _
 lensOptLocalRewriting f o = f (_optLocalRewriting o) <&> \ i -> o{ _optLocalRewriting = i }
 
+lensOptSmartWith :: Lens' PragmaOptions _
+lensOptSmartWith f o = f (_optSmartWith o) <&> \ i -> o { _optSmartWith = i }
+
 lensOptCubical :: Lens' PragmaOptions _
 lensOptCubical f o = f (_optCubical o) <&> \ i -> o{ _optCubical = i }
 
@@ -779,9 +786,9 @@ instance Pretty OptionWarning where
 
 optionWarningName :: OptionWarning -> WarningName
 optionWarningName = \case
-  OptionRenamed{} -> OptionRenamed_
-  WarningProblem{} -> WarningProblem_
-  LocalRewritingConfluenceCheck -> LocalRewritingConfluenceCheck_
+  OptionRenamed{}                 -> OptionRenamed_
+  WarningProblem{}                -> WarningProblem_
+  LocalRewritingConfluenceCheck{} -> LocalRewritingConfluenceCheck_
 
 -- | Checks that the given options are consistent.
 --   Also makes adjustments (e.g. when one option implies another).
@@ -883,8 +890,8 @@ unsafePragmaOptions opts =
   [ "--irrelevant-projections"          | optIrrelevantProjections opts                     ] ++
   [ "--experimental-irrelevance"        | optExperimentalIrrelevance opts                   ] ++
   [ "--rewriting"                       | optRewriting opts                                 ] ++
-  [ "--local-rewriting"                 | optLocalRewriting opts                            ]
-  ++
+  [ "--local-rewriting"                 | optLocalRewriting opts                            ] ++
+  [ "--smart-with"                      | optSmartWith opts                                 ] ++
   [ "--cubical=compatible and --with-K" | optCubicalCompatible opts, not (optWithoutK opts) ] ++
   [ "--without-K and --flat-split"      | optWithoutK opts, optFlatSplit opts               ] ++
   [ "--without-K and --erased-matches=unrestricted"
@@ -1012,6 +1019,7 @@ infectiveCoinfectiveOptions =
   , infectiveOption optTwoLevel               "--two-level"
   , infectiveOption optRewriting              "--rewriting"
   , infectiveOption optLocalRewriting         "--local-rewriting"
+
   , infectiveOption optSizedTypes             "--sized-types"
   , infectiveOption optGuardedness            "--guardedness"
   , infectiveOption optFlatSplit              "--flat-split"
@@ -1749,6 +1757,9 @@ rewritingPragmaOptions = ("Rewriting and confluence",) $ concat
   , pragmaFlag      "local-rewriting" lensOptLocalRewriting
                     "enable declaring local rewrite rules with the @rewrite annotation" ""
                     $ Just "disable local rewrite rules"
+  , pragmaFlag      "smart-with" lensOptSmartWith
+                    "elaborate with-abstractions using local rewrite rules" ""
+                    $ Just "elaborate with-abstractions using generalisation"
   ]
 
 equalityCheckingPragmaOptions :: (String, [OptDescr (Flag PragmaOptions)])

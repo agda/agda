@@ -1,0 +1,12 @@
+SmartWithInterval.agda:33.1-35.52: error: [IllegalSmartWithRewriteRule]
+Illegal --smart-with rewrite rule:
+
+  _ : p i Agda.Builtin.Equality.≡ w  is not a legal rewrite rule,
+  since the following interval variable is present:
+    i
+
+when checking that the clause
++inj₁ {x = x} {y = y} p i with p i
+... | inl z = z
+... | inr z = absurd (+disj λ j → p (primIMin i j))
+has type {A B : Set} {x y : A} → inl x ≡ inl y → x ≡ y

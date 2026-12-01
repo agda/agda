@@ -1,0 +1,16 @@
+SmartWithBadEq.agda:9.1-13.18: error: [IllegalSmartWithRewriteRule]
+Illegal --smart-with rewrite rule:
+
+  _ : true ≡ w  is not a legal rewrite rule, since the left-hand
+  side is headed by a constructor
+
+when checking that the clause
+f with true
+f | true = ?
+f | false = ?
+  where
+    mutual
+      syntax eq ...
+      postulate eq : true ≡ false
+      eq = refl
+has type Nat
