@@ -214,18 +214,13 @@ isPlainWith :: IsSmartWith' a -> Bool
 isPlainWith IsSmartWith   = False
 isPlainWith IsPlainWith{} = True
 
-assertPlainWith :: IsSmartWith' a -> b -> b
-assertPlainWith smart ret
-  | isPlainWith smart = ret
-  | otherwise         = __IMPOSSIBLE__
-
 -- | Count the number of arguments introduced into the type of the with-function.
 countWithArgs :: (Functor f, Foldable f)
   => IsSmartWith' a -> f EqualityView -> Nat1
 countWithArgs smart = sum . fmap countArgs
   where
     countArgs OtherType{}    = if isPlainWith smart then 1 else 2
-    countArgs IdiomType{}    = assertPlainWith smart 2
+    countArgs IdiomType{}    = 2
     countArgs EqualityType{} = if isPlainWith smart then 2 else 4
 
 -- | Count the number of with-patterns in the with-clause
@@ -238,8 +233,7 @@ countWithPats smart = sum . fmap \case
     -- Andreas, 2025-04-08, see issue #7788.
     Arg ai (_, OtherType   {}) -> if visible ai then 1 else 0
       -- A hidden @with@ (issue #500) does not have a with-pattern in the abstract syntax.
-    Arg ai (_, IdiomType   {}) -> assertPlainWith smart $
-      if visible ai then 2 else 1
+    Arg ai (_, IdiomType   {}) -> if visible ai then 2 else 1
       -- The hidden version of the inspect idiom has just one with-pattern in the abstract syntax.
     Arg ai (_, EqualityType{}) -> if visible ai then 2 else __IMPOSSIBLE__
       -- The desugaring of @rewrite@ produces two new with-patterns in the abstract syntax.
@@ -270,9 +264,9 @@ withArguments smart vtys = do
           (v, OtherType a) -> withArgs (Arg info v)
           (prf, eqt@(EqualityType _r _s _eq _pars _t v _v')) ->
             liftA2 (<>) (withArgs v) (withArgs (Arg info prf))
-          (v, IdiomType t) -> if isPlainWith smart
-            then reflPair (defaultArg v)
-            else typeError $ NotImplemented "Inspect idiom is redundant and unsupported with '--smart-with' enabled"
+          -- Both plain and --smart-with take a 'reflPair' when the inspect
+          -- idiom is used
+          (v, IdiomType t) -> reflPair (defaultArg v)
 
 -- | Compute the clauses for the with-function given the original patterns.
 buildWithFunction

@@ -467,6 +467,15 @@ prettyWarning = \case
       , fsep $ pwords "Local rewrite rules must be explicitly annotated (never inferred)."
       , fsep $ pwords "Please annotate all local rewrite rules explicitly." ]
 
+    SmartWithIdiom n -> vcat
+      [fsep $ pwords "Binding the with-abstraction equality"
+      , nest 2 $ prettyTCM n
+      , fsep $ concat
+        [ pwords "is unnecessary when using --smart-with"
+        , pwords "(this equality will be automatically applied by the"
+        , pwords "typechecker, as a local rewrite rule)."]
+      ]
+
     DuplicateRecordDirective dir ->
       "Ignoring duplicate record directive: " <+> pretty dir
 

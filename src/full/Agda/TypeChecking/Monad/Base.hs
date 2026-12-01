@@ -5324,6 +5324,9 @@ data Warning
   | InferredLocalRewrite MetaId Term
     -- ^ Inferred that some meta should be solved with an @rewrite function
     --   (We never infer local rewrite rules)
+  | SmartWithIdiom Name
+    -- ^ Inspect idiom ("with ... in ..." syntax) used with --smart-with
+    --   enabled
   | PragmaCompileDefined QName
     -- ^ @COMPILE@ pragma for a defined symbol.
   | PragmaCompileErased BackendName QName
@@ -5510,6 +5513,7 @@ warningName = \case
   RewriteAmbiguousRules{}      -> RewriteAmbiguousRules_
   RewriteMissingRule{}         -> RewriteMissingRule_
   InferredLocalRewrite{}       -> InferredLocalRewrite_
+  SmartWithIdiom{}             -> SmartWithIdiom_
   PragmaCompileErased{}        -> PragmaCompileErased_
   PragmaCompileList{}          -> PragmaCompileList_
   PragmaCompileMaybe{}         -> PragmaCompileMaybe_

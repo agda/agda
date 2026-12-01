@@ -127,11 +127,16 @@ piSmartAbstract (Arg info (v, OtherType a)) b = do
   let aDom = setArgInfo info $ defaultDom ("w", a)
 
   -- manufacture the rewrite @v ≡ w@
-
   eqDom <- buildRewToFreshDom "eq" v aDom
 
   pure $ mkPi aDom $ mkPi eqDom $ raise 2 b
-piSmartAbstract (Arg info (v, IdiomType a)) b = __IMPOSSIBLE__ -- TODO
+piSmartAbstract (Arg info (v, IdiomType a)) b = do
+  let aDom = setArgInfo info $ defaultDom ("w", a)
+
+  -- manufacture the rewrite @v ≡ w@
+  eqDom <- setHiding NotHidden <$> buildRewToFreshDom "eq" v aDom
+
+  pure $ mkPi aDom $ mkPi eqDom $ raise 2 b
 piSmartAbstract (Arg info (prf,
   EqualityViewType eqt@(EqualityTypeData r _ _ _ (Arg _ a) (Arg vInfo v) _))) b = do
   s <- sortOf a

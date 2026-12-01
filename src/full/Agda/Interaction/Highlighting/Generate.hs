@@ -537,6 +537,7 @@ warningHighlighting' b w = case tcWarning w of
     -> deadcodeHighlighting x
   NotARewriteRule x _        -> deadcodeHighlighting x
   InferredLocalRewrite _ _   -> mempty
+  SmartWithIdiom x           -> deadcodeHighlighting x
   PragmaCompileDefined{}     -> deadcodeHighlighting w
   PragmaCompileErased{}      -> deadcodeHighlighting w
   PragmaCompileList{}        -> deadcodeHighlighting w

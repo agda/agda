@@ -2430,6 +2430,12 @@ Such *error warnings* are always on, they cannot be toggled by :option:`-W`.
 
      Tried to solve a meta with an '@rewrite' function.
 
+.. option:: SmartWithIdiom
+
+     ..versionadded:: 2.10.0
+
+     Inspect idiom ('with ... in ...' syntax) used with --smart-with enabled.
+
 .. option:: InstanceNotInArgumentPosition
 
      .. versionadded:: 2.8.0

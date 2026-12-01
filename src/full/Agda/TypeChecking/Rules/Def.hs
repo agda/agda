@@ -902,6 +902,12 @@ checkRHS i x aps t lhsResult@(LHSResult _ delta ps absurdPat trhs _ _asb _ _) rh
     unless absurdPat $ typeError AbsentRHSRequiresAbsurdPattern
     return (Nothing, NoWithFunction)
 
+  -- Warn about the inspect idiom ("with ... in ..." syntax) being used with
+  -- --smart-with
+  smartWithIdiomWarn :: A.BindName -> TCM ()
+  smartWithIdiomWarn n = whenM smartWithOption $
+    warning $ SmartWithIdiom $ A.unBind n
+
   -- With case: @f xs with {a} in eqa | b in eqb | {{c}} | ...; ... | ps1 = rhs1; ... | ps2 = rhs2; ...@
   -- We need to modify the patterns `ps1, ps2, ...` in the user-provided clauses
   -- to insert the {eqb} names so that the equality proofs are available on the various RHS.
@@ -928,9 +934,9 @@ checkRHS i x aps t lhsResult@(LHSResult _ delta ps absurdPat trhs _ _asb _ _) rh
 
     vtys <- forM es $ \ (Named nm we) -> do
               (e, ty) <- inferExprForWith we
-              pure $ (<$ we) . (e,) $ case nm of
-                Nothing -> OtherType ty
-                Just{}  -> IdiomType ty
+              (<$ we) . (e,) <$> case nm of
+                Nothing -> pure $ OtherType ty
+                Just n  -> smartWithIdiomWarn n $> IdiomType ty
 
     let names = fmap (\ (Named nm e) -> nm <$ e) es
     cs <- pure $ for cs $ mapLHSCores (insertInspects names)
@@ -978,9 +984,9 @@ checkRHS i x aps t lhsResult@(LHSResult _ delta ps absurdPat trhs _ _asb _ _) rh
       -- Infer the types of the with expressions
       vtys <- forM es $ \ (Named nm we) -> do
         (e, ty) <- inferExprForWith (defaultArg we)
-        pure $ defaultArg . (e,) $ case nm of
-          Nothing -> OtherType ty
-          Just{}  -> IdiomType ty
+        defaultArg . (e,) <$> case nm of
+          Nothing -> pure $ OtherType ty
+          Just n  -> smartWithIdiomWarn n $> IdiomType ty
 
       let pats = fmap defaultArg $ sconcat $
             for npats $ \ (Named nm p) -> p :| maybe [] (\ n -> [A.VarP n]) nm
