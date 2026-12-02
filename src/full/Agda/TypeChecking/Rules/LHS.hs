@@ -1693,7 +1693,10 @@ isDataOrRecordType a0 = ifBlocked a0 blocked $ \case
         whenM (isInterval a) $ hardTypeError =<< notData
 
         let (pars, ixs) = splitAt' np $ mustAllApplyElims es
-        return (IsData, d, s, pars, ixs)
+        -- The sort depends on the parameters, so we need to apply a
+        -- substitution
+        let s' = applySubst (parallelS $ reverse $ map' unArg pars) s
+        return (IsData, d, s', pars, ixs)
 
       Record{ recInduction, recEtaEquality' } -> do
         let pars = mustAllApplyElims es
