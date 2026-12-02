@@ -761,9 +761,9 @@ data ControlStack s
       --   @es@ are the arguments that should be computed after the current focus.
       --   In case of built-in functions with corresponding Agda implementations,
       --   @cc@ contains the case tree.
-  | UpdateThunk [STPointer s] !(ControlStack s)
-      -- ^ @UpdateThunk ps@. Update the pointers @ps@ with the value of the
-      --   current focus.
+  | UpdateThunk [(STPointer s, Closure s)] !(ControlStack s)
+      -- ^ @UpdateThunk ps@. Update the pointers with the value of the current
+      --   focus, or restore their original closures if matching gets stuck.
   | ApplyK (Spine s) !(ControlStack s)
       -- ^ @ApplyK spine@. Apply the current focus to the eliminations in @spine@.
       --   This is used when a thunk needs to be updated with a partial
@@ -1233,9 +1233,18 @@ reduceTm rEnv bEnv !constInfo !localRewr normalisation = compileAndRun . traceDo
     runEval' (Eval _ (EraseK{})) =
       __IMPOSSIBLE__
 
-    -- Case: UpdateThunk. Write the value to the pointers in the UpdateThunk frame.
-    runEval' (Eval cl@(Closure Value{} _ _ _) (UpdateThunk ps ctrl)) =
-      mapM_ (`storePointer` cl) ps >> runEval (Eval cl ctrl)
+    -- Case: UpdateThunk. A stuck match returns the original function application,
+    -- but its arguments may have been partially reduced through shared pointers.
+    -- Keeping that result can duplicate these reductions when it is decoded.
+    -- Restore the original thunk instead; the current evaluation still returns
+    -- the value and blocking information it found. Successful reductions remain
+    -- shared. The restored thunk may be evaluated again if it is needed later.
+    runEval' (Eval cl@(Closure Value{} _ _ _) (UpdateThunk ps ctrl)) = do
+      let stuck = case isValue cl of
+            Value (NotBlocked StuckOn{} _) -> True
+            _ -> False
+      mapM_ (\(p, original) -> storePointer p (if stuck then original else cl)) ps
+      runEval (Eval cl ctrl)
 
     -- Case: ApplyK. Application after thunk update. Add the spine from the control frame to the
     -- closure.
@@ -1432,7 +1441,7 @@ reduceTm rEnv bEnv !constInfo !localRewr normalisation = compileAndRun . traceDo
       cl@(Closure Unevaled _ _ _) | callByNeed -> do
         blackHole p
         let !ctrl' = if not (null spine) then ApplyK spine ctrl else ctrl
-        runEval (Eval cl (updateThunkCtrl p ctrl'))
+        runEval (Eval cl (updateThunkCtrl p cl ctrl'))
       cl@(Closure _ _ _ _) -> runEval (Eval (clApply cl spine) ctrl)
 
     {-# INLINE evalIApplyAM #-}
@@ -1502,10 +1511,11 @@ reduceTm rEnv bEnv !constInfo !localRewr normalisation = compileAndRun . traceDo
     sucCtrl (NatSucK !n ctrl) = NatSucK (n + 1) ctrl
     sucCtrl             ctrl  = NatSucK 1 ctrl
 
-    -- Add a UpdateThunk frame to the control stack. Pack consecutive updates into a single frame.
-    updateThunkCtrl :: STPointer s -> ControlStack s -> ControlStack s
-    updateThunkCtrl p (UpdateThunk ps ctrl) = UpdateThunk (p : ps) ctrl
-    updateThunkCtrl p                 ctrl  = UpdateThunk [p] ctrl
+    -- Add an UpdateThunk frame, retaining the original closure for restoration.
+    -- Pack consecutive updates into a single frame.
+    updateThunkCtrl :: STPointer s -> Closure s -> ControlStack s -> ControlStack s
+    updateThunkCtrl p cl (UpdateThunk ps ctrl) = UpdateThunk ((p, cl) : ps) ctrl
+    updateThunkCtrl p cl              ctrl  = UpdateThunk [(p, cl)] ctrl
 
     -- When matching is stuck we return the closure from the 'MatchStack' with the appropriate
     -- 'IsValue' set.
