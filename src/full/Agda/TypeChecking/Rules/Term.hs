@@ -538,7 +538,8 @@ checkLambda' cmp r tac xps typ body target = do
     xs = fmap (updateNamedArg (A.unBind . A.binderName)) xps
     numbinds = length xps
     possiblePath = numbinds == 1 && isUnderscore (unScope typ)
-                   && isRelevant info && visible info
+                   && isDefaultArgInfo info
+                   -- Andreas, 2026-12-02: path-lambdas cannot have hiding or annotations.
     info = getArgInfo $ List1.head xs
 
     trySeeingIfPath = do

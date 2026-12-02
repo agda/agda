@@ -1189,10 +1189,10 @@ instance ExtractCalls Term where
       Def g es -> tryReduceNonRecursiveClause g es extract $ function g es
 
       -- Abstraction. Preserves guardedness.
-      Lam h b -> extract b
+      Lam _ b -> extract b
 
       -- Neutral term. Destroys guardedness.
-      Var i es -> terUnguarded $ extract es
+      Var _ es -> terUnguarded $ extract es
 
       -- Dependent function space.
       Pi a (Abs x b) ->
@@ -1206,7 +1206,7 @@ instance ExtractCalls Term where
         CallGraph.union <$> extract a <*> extract b
 
       -- Literal.
-      Lit l -> return empty
+      Lit _ -> return empty
 
       -- Sort.
       Sort s -> extract s
