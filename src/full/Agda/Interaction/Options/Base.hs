@@ -1011,6 +1011,7 @@ infectiveCoinfectiveOptions =
                                               "--no-universe-polymorphism"
   , coinfectiveOption (not . optCumulativity) "--no-cumulativity"
   , coinfectiveOption optLevelUniverse        "--level-universe"
+  , coinfectiveOption (not . optEtaSingleton) "--no-eta-singleton"
   , infectiveOption (isJust . optCubical)     "--cubical[={full,erased,no-glue}]"
   , cubicalWithoutGlue
   , infectiveOption optGuarded                "--guarded"

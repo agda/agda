@@ -899,9 +899,19 @@ Pattern matching and equality
      eta-equality in a file that uses this flag raises a warning, because the
      eta-equality has no effect in that file.
 
-     This option does not remove definitional singleton types coming from
-     :option:`--prop` or cubical ``Sub``; a warning is raised when it is
-     combined with these options.
+     This option is coinfective: if a module uses it, all modules it imports
+     must use it too. This is necessary to preserve subject reduction, since
+     otherwise a definition checked with eta-equality for a singleton type
+     could be imported into a module where eta-equality is disabled.
+
+     The Agda primitive and builtin modules are compiled with this flag, so a
+     module that uses it can import them. A warning is raised when the flag is
+     combined with cubical or :option:`--prop`, which still allow definitional
+     singleton types (the cubical builtin modules suppress this warning
+     themselves, since the flag has no effect on the singleton types they
+     provide). The option disables the
+     `RewriteVariablesBoundInSingleton` warning, since that warning is only
+     relevant in the presence of definitional singleton types.
 
      Because there are no definitional singleton types in modules that use
      this flag, some constraints that would otherwise be left unsolved (in the
@@ -2715,6 +2725,7 @@ be used in all modules that this module depends on. The following
 options are coinfective:
 
 * :option:`--level-universe`
+* :option:`--no-eta-singleton`
 * :option:`--no-guardedness`
 * :option:`--no-sized-types`
 * :option:`--no-universe-polymorphism`

@@ -1,0 +1,12 @@
+
+NoEtaSingletonCubical.agda:1.1-45: warning: -W[no]NoEtaSingletonWithDefinitionalSingletons
+--no-eta-singleton does not remove definitional singleton types
+coming from the following options:
+--cubical
+
+———— All done; warnings encountered ————————————————————————
+
+NoEtaSingletonCubical.agda:1.1-45: warning: -W[no]NoEtaSingletonWithDefinitionalSingletons
+--no-eta-singleton does not remove definitional singleton types
+coming from the following options:
+--cubical

@@ -1,5 +1,5 @@
 {-# OPTIONS --cubical-compatible --no-universe-polymorphism --sized-types
-            --no-guardedness --no-irrelevance --level-universe #-}
+            --no-guardedness --no-irrelevance --level-universe --no-eta-singleton #-}
 
 module Agda.Builtin.Size where
 

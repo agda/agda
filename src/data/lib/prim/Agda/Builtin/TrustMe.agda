@@ -1,4 +1,4 @@
-{-# OPTIONS --no-sized-types --no-guardedness --no-irrelevance --level-universe #-}
+{-# OPTIONS --no-sized-types --no-guardedness --no-irrelevance --level-universe --no-eta-singleton #-}
 
 module Agda.Builtin.TrustMe where
 

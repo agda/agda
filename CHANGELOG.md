@@ -21,9 +21,11 @@ Pragmas and options
   so modules that do not use this flag can use eta-equality for them.
   Defining such a record with eta-equality in a file that uses this flag
   raises a warning, because the eta-equality has no effect in that file.
-  `Agda.Builtin.Unit` is compiled with this flag. A warning is raised when it
-  is combined with `--prop` or cubical, which still allow definitional
-  singleton types (see [#6636](https://github.com/agda/agda/issues/6636)).
+  The option is coinfective and disables the
+  `RewriteVariablesBoundInSingleton` warning. All builtin modules are compiled
+  with this flag. A warning is raised when the flag is combined with `--prop`
+  or cubical, which still allow definitional singleton types
+  (see [#6636](https://github.com/agda/agda/issues/6636)).
 
 Errors
 ------

@@ -1,4 +1,4 @@
-{-# OPTIONS --cubical --safe --no-sized-types --no-guardedness --no-irrelevance #-}
+{-# OPTIONS --cubical --safe --no-sized-types --no-guardedness --no-irrelevance --no-eta-singleton -WnoNoEtaSingletonWithDefinitionalSingletons #-}
 
 module Agda.Builtin.Cubical.Glue where
 

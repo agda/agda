@@ -1,4 +1,4 @@
-{-# OPTIONS --cubical=no-glue --safe --no-sized-types --no-guardedness --no-irrelevance #-}
+{-# OPTIONS --cubical=no-glue --safe --no-sized-types --no-guardedness --no-irrelevance --no-eta-singleton -WnoNoEtaSingletonWithDefinitionalSingletons #-}
 
 module Agda.Builtin.Cubical.Path where
 
