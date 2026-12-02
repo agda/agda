@@ -604,7 +604,7 @@ flattenConversionError (ConversionError cmp tys lhs rhs (Floating ctx)) cont =
             FailAsTermsOf a b -> FailAsTermsOf
               (El (piSort (unEl <$> dom) (getSort dom) (getSort a <$ ty)) (Pi dom (a <$ ty)))
               (El (piSort (unEl <$> dom) (getSort dom) (getSort b <$ ty)) (Pi dom (b <$ ty)))
-        , Lam (PiLam (domInfo dom)) (mkAbs name lhs), Lam (PiLam (domInfo dom)) (mkAbs name rhs)
+        , FLam (domInfo dom) (mkAbs name lhs), FLam (domInfo dom) (mkAbs name rhs)
         )
 
     -- Entering the domain of a function type. Bolts the codomains onto

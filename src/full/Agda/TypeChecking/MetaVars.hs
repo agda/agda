@@ -1699,11 +1699,11 @@ instance ReduceAndEtaContract Term where
     case u of
       -- In case of lambda or record constructor, it makes sense to
       -- reduce further.
-      Lam (PiLam ai) bAbs -> underAbstraction_ bAbs $ \b ->
+      FLam ai bAbs -> underAbstraction_ bAbs \ b ->
         etaLam ai (absName bAbs) =<< reduceAndEtaContract b
-      ILam bAbs -> underAbstraction_ bAbs $ \b ->
+      ILam bAbs -> underAbstraction_ bAbs \ b ->
         ILam . mkAbs (absName bAbs) <$> reduceAndEtaContract b
-      Con c ci es -> etaCon c ci es $ \ r c ci args -> do
+      Con c ci es -> etaCon c ci es \ r c ci args -> do
         args <- reduceAndEtaContract args
         etaContractRecord r c ci args
       v -> return v

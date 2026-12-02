@@ -49,7 +49,7 @@ telePiPath = \ reAbs lams tel t (Boundary bs) -> do
             return $ El (Type l) $
               pathP `apply`
                 [ argH (Level l)
-                , argN (Lam (PiLam defaultArgInfo) (unEl <$> b))
+                , argN (FLam defaultArgInfo (unEl <$> b))
                 , argN $ lams names u0
                 , argN $ lams names u1
                 ]

@@ -1189,7 +1189,7 @@ reduceTm rEnv bEnv !constInfo !localRewr normalisation = compileAndRun . traceDo
           SApply _ k : spine' ->
             evalPointerAM k (elim : spine') ctrl
           [] -> -- Partial application of primForce to canonical argument, return λ k → k arg.
-            runEval (evalTrueValue (Lam (PiLam defaultArgInfo) $ Abs "k" $ Var 0 [Apply (Arg defaultArgInfo (Var 1 []))])
+            runEval (evalTrueValue (FLam defaultArgInfo $ Abs "k" $ Var 0 [Apply (Arg defaultArgInfo (Var 1 []))])
                                    (argPtr `extendEnv` emptyEnv) [] ctrl)
           _ -> __IMPOSSIBLE__
       | otherwise = rewriteEval (Eval stuck ctrl)

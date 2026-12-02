@@ -64,7 +64,7 @@ etaOnce = \case
   -- Andreas, 2012-11-18: this call to reportSDoc seems to cost me 2%
   -- performance on the std-lib
   -- reportSDoc "tc.eta" 70 $ "eta-contracting" <+> prettyTCM v
-  Lam (PiLam i) (Abs x b) -> etaLam i x b  -- NoAbs can't be eta'd
+  FLam i (Abs x b) -> etaLam i x b  -- NoAbs can't be eta'd
 
   -- Andreas, 2012-12-18:  Abstract definitions could contain
   -- abstract records whose constructors are not in scope.
@@ -92,14 +92,14 @@ etaCon c ci es cont = ignoreAbstractMode $ do
     cont r c ci args
 
 {-# INLINE etaLam #-}
--- | Try to contract a lambda-abstraction @Lam (PiLam i) (Abs x b)@.
+-- | Try to contract a lambda-abstraction @FLam i (Abs x b)@.
 etaLam :: (MonadTCEnv m, HasOptions m)
   => ArgInfo  -- ^ Info @i@ of the 'Lam'.
   -> ArgName  -- ^ Name @x@ of the abstraction.
   -> Term     -- ^ Body ('Term') @b@ of the 'Abs'.
-  -> m Term   -- ^ @Lam (PiLam i) (Abs x b)@, eta-contracted if possible.
+  -> m Term   -- ^ @FLam i (Abs x b)@, eta-contracted if possible.
 etaLam i x b = do
-    let fallback = return $ Lam (PiLam i) $ Abs x b
+    let fallback = return $ FLam i $ Abs x b
     case binAppView b of
       App u (Arg info v) -> do
         tyty <- typeInType

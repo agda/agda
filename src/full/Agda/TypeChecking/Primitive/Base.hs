@@ -98,7 +98,7 @@ elSSet :: Functor m => m Term -> m Type
 elSSet t = (El (SSet $ ClosedLevel 0) <$> t)
 
 nolam :: Term -> Term
-nolam = Lam (PiLam defaultArgInfo) . NoAbs "_"
+nolam = FLam defaultArgInfo . NoAbs "_"
 
 varM :: Applicative m => Int -> m Term
 varM = pure . var

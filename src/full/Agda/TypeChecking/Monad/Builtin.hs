@@ -729,7 +729,7 @@ pathView' = do
   case t of
     Def path' [ Apply level , Apply typ , Apply lhs , Apply rhs ]
       | Just path' == mpath, Just path <- mpathp -> PathType s path level (lam_i <$> typ) lhs rhs
-      where lam_i = Lam (PiLam defaultArgInfo) . NoAbs "_"
+      where lam_i = FLam defaultArgInfo . NoAbs "_"
     Def path' [ Apply level , Apply typ , Apply lhs , Apply rhs ]
       | Just path' == mpathp, Just path <- mpathp -> PathType s path level typ lhs rhs
     _ -> OType t0

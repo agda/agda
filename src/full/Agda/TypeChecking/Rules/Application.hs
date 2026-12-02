@@ -1764,7 +1764,7 @@ checkPrimComp c rs vs _ = do
       bAz <- el' (pure $ lz) (pure $ az)
       a0 <- blockArg bAz (rs !!! 4) a0 $ do
         equalTerm ty -- (El (getSort t1) (apply (unArg a) [iz]))
-          (Lam (PiLam defaultArgInfo) $ NoAbs "_" $ unArg a0)
+          (FLam defaultArgInfo $ NoAbs "_" $ unArg a0)
           (apply (unArg u) [iz])
       return $ l : a : phi : u : a0 : rest
     _ -> typeError $ CubicalPrimitiveNotFullyApplied c
@@ -1786,7 +1786,7 @@ checkPrimHComp c rs vs _ = do
       bA <- el' (pure $ unArg l) (pure $ unArg a)
       a0 <- blockArg bA (rs !!! 4) a0 $ do
         equalTerm ty -- (El (getSort t1) (apply (unArg a) [iz]))
-            (Lam (PiLam defaultArgInfo) $ NoAbs "_" $ unArg a0)
+            (FLam defaultArgInfo $ NoAbs "_" $ unArg a0)
             (apply (unArg u) [iz])
       return $ l : a : phi : u : a0 : rest
     _ -> typeError $ CubicalPrimitiveNotFullyApplied c
@@ -1811,7 +1811,7 @@ checkPrimTrans c rs vs _ = do
       a <- blockArg ty (rs !!! 1) a $ do
         equalTermOnFace (unArg phi) ty
           (unArg a)
-          (Lam (PiLam defaultArgInfo) $ NoAbs "_" $ apply (unArg a) [iz])
+          (FLam defaultArgInfo $ NoAbs "_" $ apply (unArg a) [iz])
       return $ l : a : phi : rest
     _ -> typeError $ CubicalPrimitiveNotFullyApplied c
 
@@ -1876,7 +1876,7 @@ check_glue c rs vs _ = do
             phi <- open . unArg $ phi
             bA  <- open . unArg $ bA
             el's lb $ cl primPartialP <#> lb <@> phi <@> glam defaultIrrelevantArgInfo "o" (\ _ -> bA)
-      let a' = Lam (PiLam defaultIrrelevantArgInfo) (NoAbs "o" $ unArg a)
+      let a' = FLam defaultIrrelevantArgInfo (NoAbs "o" $ unArg a)
       ta <- el' (pure $ unArg la) (pure $ unArg bA)
       a <- blockArg ta (rs !!! 7) a $ equalTerm ty a' v
       return $ la : lb : bA : phi : bT : e : t : a : rest
@@ -1907,7 +1907,7 @@ check_glueU c rs vs _ = do
             phi <- open . unArg $ phi
             bT  <- open . unArg $ bT
             pPi' "o" phi $ \ o -> el' la (bT <@> cl primIZero <..> o)
-      let a' = Lam (PiLam defaultIrrelevantArgInfo) (NoAbs "o" $ unArg a)
+      let a' = FLam defaultIrrelevantArgInfo (NoAbs "o" $ unArg a)
       ta <- runNamesT [] $ do
             la  <- open . unArg $ la
             phi <- open . unArg $ phi

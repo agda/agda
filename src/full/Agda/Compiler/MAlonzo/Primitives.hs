@@ -325,8 +325,8 @@ primBody s = maybe unimplemented (fromRight (hsVarUQ . HS.Ident) <$>) $ List.loo
   opty t = t ++ "->" ++ t ++ "->" ++ t
   unimplemented = typeError $ NotImplemented (getBuiltinId s)
 
-  hLam x t = Lam (PiLam (setHiding Hidden defaultArgInfo)) (Abs x t)
-  nLam x t = Lam (PiLam (setHiding NotHidden defaultArgInfo)) (Abs x t)
+  hLam x t = FLam (setHiding Hidden defaultArgInfo) (Abs x t)
+  nLam x t = FLam (setHiding NotHidden defaultArgInfo) (Abs x t)
 
 noCheckCover :: (HasBuiltins m, MonadReduce m) => QName -> m Bool
 noCheckCover q = (||) <$> isBuiltin q builtinNat <*> isBuiltin q builtinInteger

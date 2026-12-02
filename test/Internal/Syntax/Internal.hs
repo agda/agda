@@ -68,7 +68,7 @@ prop_lamView_preservesPathBinders :: Property
 prop_lamView_preservesPathBinders = once $
   uncurry unlamView (lamView term) === term
   where
-    term = Lam (PiLam defaultArgInfo) $ Abs "x" $ ILam $ Abs "i" $ var 1
+    term = FLam defaultArgInfo $ Abs "x" $ ILam $ Abs "i" $ var 1
 
 prop_compiledEtaExpansion_preservesPathBinder :: Property
 prop_compiledEtaExpansion_preservesPathBinder = once $

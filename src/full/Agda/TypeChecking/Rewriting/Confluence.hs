@@ -748,7 +748,7 @@ forceEtaExpansion a v (e:es) = case e of
     let body = raise 1 v `apply` [Arg i $ var 0]
 
     -- Continue with remaining eliminations
-    addContext dom $ fmap (ohAddBV "x" dom . fmap (Lam (PiLam i) . mkAbs "x")) <$>
+    addContext dom $ fmap (ohAddBV "x" dom . fmap (FLam i . mkAbs "x")) <$>
       forceEtaExpansion cod body es
 
   Proj o f -> do

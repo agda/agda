@@ -165,8 +165,8 @@ instance SynEq Term where
       (Def   f vs, Def   f' vs')  | f == f' -> ret $ Def f   <$$> synEq vs vs'
       (MetaV x vs, MetaV x' vs')  | x == x' -> ret $ MetaV x <$$> synEq vs vs'
       (Lit   l   , Lit   l'    )  | l == l' -> ret $ pure2 $ v
-      (Lam (PiLam h) b, Lam (PiLam h') b')  -> ret $ (Lam . PiLam) <$$> synEq h h' <**> synEq b b'
-      (ILam b, ILam b')                     -> ret $ ILam <$$> synEq b b'
+      (FLam  h b , FLam  h' b' )            -> ret $ FLam <$$> synEq h h' <**> synEq b b'
+      (ILam  b   , ILam  b'    )            -> ret $ ILam <$$> synEq b b'
       (Level l   , Level l'    )            -> ret $ levelTm <$$> synEq l l'
       (Sort  s   , Sort  s'    )            -> ret $ Sort    <$$> synEq s s'
       (Pi    a b , Pi    a' b' )            -> ret $ Pi      <$$> synEq a a' <**> synEq' b b'

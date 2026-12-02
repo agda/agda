@@ -401,11 +401,11 @@ coreBuiltins =
   , builtinAgdaTCMNoConstraints              |-> builtinPostulate (hPi "a" tlevel $ hPi "A" (tsetL 0) $ tTCM 1 (varM 0) --> tTCM 1 (varM 0))
   , builtinAgdaTCMWorkOnTypes                |-> builtinPostulate (hPi "a" tlevel $ hPi "A" (tsetL 0) $ tTCM 1 (varM 0) --> tTCM 1 (varM 0))
   , builtinAgdaTCMRunSpeculative             |-> builtinPostulate (hPi "a" tlevel $ hPi "A" (tsetL 0) $
-                                                                   tTCM 1 (primSigma <#> varM 1 <#> primLevelZero <@> varM 0 <@> (Lam (PiLam defaultArgInfo) . Abs "_" <$> primBool)) --> tTCM 1 (varM 0))
+                                                                   tTCM 1 (primSigma <#> varM 1 <#> primLevelZero <@> varM 0 <@> (FLam defaultArgInfo . Abs "_" <$> primBool)) --> tTCM 1 (varM 0))
   , builtinAgdaTCMExec                       |-> builtinPostulate (tstring --> tlist tstring --> tstring -->
                                                                    tTCM_ (primSigma <#> primLevelZero <#> primLevelZero <@> primNat <@>
-                                                                          (Lam (PiLam defaultArgInfo) . Abs "_" <$> (primSigma <#> primLevelZero <#> primLevelZero <@> primString <@>
-                                                                           (Lam (PiLam defaultArgInfo) . Abs "_" <$> primString)))))
+                                                                          (FLam defaultArgInfo . Abs "_" <$> (primSigma <#> primLevelZero <#> primLevelZero <@> primString <@>
+                                                                           (FLam defaultArgInfo . Abs "_" <$> primString)))))
   , builtinAgdaTCMCheckFromString            |-> builtinPostulate (tstring --> ttype --> tTCM_ primAgdaTerm)
   , builtinAgdaTCMGetInstances               |-> builtinPostulate (tmeta --> tTCM_ (list primAgdaTerm))
   , builtinAgdaTCMSolveInstances             |-> builtinPostulate (tTCM_ primUnit)
@@ -435,7 +435,7 @@ coreBuiltins =
                             <#> lx
                             <#> ly
                             <@> fmap unEl x
-                            <@> (Lam (PiLam defaultArgInfo) . NoAbs "_" <$> fmap unEl y)
+                            <@> (FLam defaultArgInfo . NoAbs "_" <$> fmap unEl y)
         targ x     = el (arg (fmap unEl x))
         tabs x     = el (primAbs <@> fmap unEl x)
         targs      = el (list (arg primAgdaTerm))

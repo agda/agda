@@ -412,6 +412,9 @@ data Term = Var' {-# UNPACK #-} !Int Elims -- ^ @x es@ neutral
             -- a dummy term incorrectly leaks into a relevant position.
   deriving Show
 
+pattern FLam :: ArgInfo -> Abs Term -> Term
+pattern FLam ai b = Lam (PiLam ai) b
+
 pattern ILam :: Abs Term -> Term
 pattern ILam b = Lam PathLam b
 
@@ -437,6 +440,7 @@ pattern Var i es <- Var' i es where
     _  -> Var' i es
 {-# INLINE Var #-}
 {-# COMPLETE Var, Lam, Lit, Def, Con, Pi, Sort, Level, MetaV, DontCare, Dummy #-}
+{-# COMPLETE Var, FLam, ILam, Lit, Def, Con, Pi, Sort, Level, MetaV, DontCare, Dummy #-}
 
 {-# INLINE varTableSize #-}
 varTableSize :: Int
