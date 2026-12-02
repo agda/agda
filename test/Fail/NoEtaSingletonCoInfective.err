@@ -1,0 +1,6 @@
+NoEtaSingletonCoInfective.agda:5.1-47: error: [CoInfectiveImport]
+Importing module
+NoEtaSingletonImportedModuleNoFlag (at ../NoEtaSingletonImportedModuleNoFlag.agda:1.1)
+not using the --no-eta-singleton flag from a module which does.
+when scope checking the declaration
+  open import NoEtaSingletonImportedModuleNoFlag

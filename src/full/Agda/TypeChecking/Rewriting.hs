@@ -389,7 +389,10 @@ checkRewriteRule' eq@(LocalEquation gamma1 lhs rhs b) s = do
     -- #5929: All variables occurring on the rhs should be bound in
     -- contexts that will never become definitionally singular (even after
     -- a substitution), otherwise we can lose subject reduction.
-    unlessNull (freeVarsRhs VarSet.\\ neverSingPatVars) warnUnsafeVars
+    -- With --no-eta-singleton there are no definitional singleton types,
+    -- so this warning does not apply.
+    whenM etaSingletonEnabled $
+      unlessNull (freeVarsRhs VarSet.\\ neverSingPatVars) warnUnsafeVars
 
     top <- fromMaybe __IMPOSSIBLE__ <$> currentTopLevelModule
     let rew = RewriteRule rewGamma f ps rhs b

@@ -4,7 +4,7 @@
 
 {-# OPTIONS --cubical-compatible --safe --no-sized-types
             --no-guardedness --level-universe
-            --erased-matches=restricted #-}
+            --erased-matches=restricted --no-eta-singleton #-}
 
 -- The flag --erased-matches=restricted turns on all kinds of erased
 -- matches for indexed data types, but only in certain builtin

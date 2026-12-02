@@ -4,7 +4,7 @@
 
 {-# OPTIONS --cubical-compatible --safe --no-sized-types
             --no-guardedness --level-universe
-            --erasure --erased-matches=none #-}
+            --erasure --erased-matches=none --no-eta-singleton #-}
 
 module Agda.Builtin.Erased.Erased where
 

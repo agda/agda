@@ -9,7 +9,7 @@
 
 {-# OPTIONS --cubical-compatible --safe --no-sized-types
             --no-guardedness --level-universe --erased-quotients
-            --erased-matches=none #-}
+            --erased-matches=none --no-eta-singleton #-}
 
 module Agda.Builtin.Erased.Quotient where
 
