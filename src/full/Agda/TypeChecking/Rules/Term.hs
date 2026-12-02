@@ -437,17 +437,17 @@ checkPath xp typ body ty = do
  case (A.extractPattern $ namedArg xp) of
   Just{}  -> setCurrentRange xp $ typeError PatternInPathLambda
   Nothing -> do
-    let x    = updateNamedArg (A.unBind . A.binderName) xp
-        info = getArgInfo x
+    let x = updateNamedArg (A.unBind . A.binderName) xp
+    unless (isDefaultArgInfo (getArgInfo x)) __IMPOSSIBLE__
     PathType s path level typ lhs rhs <- pathView ty
     interval <- primIntervalType
-    v <- addContext ([setArgInfo defaultArgInfo x], interval) $
+    v <- addContext ([x], interval) $
            checkExpr body (El (raise 1 s) (raise 1 (unArg typ) `apply` [argN $ var 0]))
     iZero <- primIZero
     iOne  <- primIOne
     let lhs' = subst 0 iZero v
         rhs' = subst 0 iOne  v
-    let t = mkPathLam info $ Abs (namedArgName x) v
+    let t = ILam $ Abs (namedArgName x) v
     let btyp i = El s (unArg typ `apply` [argN i])
     locallyTC eRange (const noRange) $ blockTerm ty $ setCurrentRange body $ do
       equalTerm (btyp iZero) lhs' (unArg lhs)

@@ -51,7 +51,7 @@ binAppView t = case t of
     appE f es0 | Just (es, Apply v) <- initLast' es0 = App (f es) v
     appE _ _ = noApp
 
--- | Contracts function and record eta-redexes without reducing.
+-- | Contracts all eta-redexes it sees without reducing.
 {-# SPECIALIZE etaContract :: TermLike a => a -> TCM a #-}
 {-# SPECIALIZE etaContract :: TermLike a => a -> ReduceM a #-}
 etaContract :: (HasConstInfo m, TermLike a) => a -> m a

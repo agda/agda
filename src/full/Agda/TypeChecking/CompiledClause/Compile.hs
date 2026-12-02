@@ -399,8 +399,7 @@ expandCatchalls single n cs =
             ci       = fromConPatternInfo mt
             m        = length qs'
             -- replace all direct subpatterns of q by _
-            -- The generated body still uses the existing mixed-spine support.
-            conPArgs = map' ((fmap . fmap) etaPattern) qs'
+            conPArgs = map' ((fmap . fmap) underscoreVarPattern) qs'
             conArgs  = zipWith' (\ q' i -> q' $> var i) qs' $ downFrom m
         LitP i l -> Cl no mr (ps0 ++! [q $> LitP i l] ++! ps1) (substBody n' 0 (Lit l) b)
         DefP o d qs' -> Cl no mr  (ps0 ++! [q $> DefP o d conPArgs] ++! ps1)
@@ -408,7 +407,7 @@ expandCatchalls single n cs =
           where
             m        = length qs'
             -- replace all direct subpatterns of q by _
-            conPArgs = map' ((fmap . fmap) etaPattern) qs'
+            conPArgs = map' ((fmap . fmap) underscoreVarPattern) qs'
             conArgs  = zipWith' (\ q' i -> q' $> var i) qs' $ downFrom m
         _ -> __IMPOSSIBLE__
       where
@@ -436,15 +435,15 @@ ensureNPatterns n template cl@(Cl no mr ps b)
   new  = drop k template
   -- m = Number of arguments to add
   m    = n - k
-  ps'  = map' (fmap etaPattern) new
+  ps'  = map' (fmap underscoreVarPattern) new
   args = zipWith' (\ i p -> var i <$ p) (downFrom m) new
 
 -- | Introduce an unnamed binder with the same kind as the original.
 -- Endpoint terms are unused by the clause compiler. They would be in the
 -- wrong context in the synthetic patterns, so retain only the binder kind.
-etaPattern :: Pattern' a -> Pattern' ArgName
-etaPattern IApplyP{} = IApplyP defaultPatternInfo __DUMMY_TERM__ __DUMMY_TERM__ "_"
-etaPattern _         = varP "_"
+underscoreVarPattern :: Pattern' a -> Pattern' ArgName
+underscoreVarPattern IApplyP{} = IApplyP defaultPatternInfo __DUMMY_TERM__ __DUMMY_TERM__ "_"
+underscoreVarPattern _         = varP "_"
 
 substBody :: Subst a => Int -> Int -> SubstArg a -> a -> a
 substBody n m v = applySubst $ liftS n $ v :# raiseS m

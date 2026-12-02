@@ -1746,7 +1746,7 @@ checkSharpApplication e t c args = do
 --   Preconditions: PathView is PathType, and t[i0] = x, t[i1] = y
 pathAbs :: PathView -> Abs Term -> TCM Term
 pathAbs (OType _) t = __IMPOSSIBLE__
-pathAbs PathType{} t = pure (ILam t)
+pathAbs (PathType _s _path _l _a _x _y) t = pure (ILam t)
 
 -- | @primComp : ∀ {ℓ} (A : (i : I) → Set (ℓ i)) (φ : I) (u : ∀ i → Partial φ (A i)) (a : A i0) → A i1@
 --

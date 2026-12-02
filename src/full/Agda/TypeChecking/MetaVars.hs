@@ -151,10 +151,13 @@ isEtaExpandable classes x = do
 --   should point to something 'Open' or a 'BlockedConst'.
 --   Further, the meta variable may not be 'Frozen'.
 assignTerm :: MetaId -> [Arg ArgName] -> Term -> TCM ()
-assignTerm x tel v = do
-     -- verify (new) invariants
+assignTerm x tel = assignTermWithBinders x (map' piLamBinder tel)
+
+-- | Assign a solution with the given binder kinds, after checking that the meta is unfrozen.
+assignTermWithBinders :: MetaId -> [LamBinder] -> Term -> TCM ()
+assignTermWithBinders x tel v = do
     whenM (isFrozen x) __IMPOSSIBLE__
-    assignTerm' x (map' piLamBinder tel) v
+    assignTerm' x tel v
 
 -- | Skip frozen check.  Used for eta expanding frozen metas.
 assignTermTCM' :: MetaId -> [LamBinder] -> Term -> TCM ()
@@ -1478,8 +1481,7 @@ assignMeta' m x t n ids v = do
     reportSDoc "tc.meta.assign" 10 $
       "solving" <+> prettyTCM x <+> ":=" <+> prettyTCM (abstract mTel v')
 
-    whenM (isFrozen x) __IMPOSSIBLE__
-    assignTerm' x (teleLamBinders mTel bs) v'
+    assignTermWithBinders x (teleLamBinders mTel bs) v'
   where
     blockOnBoundary :: TelView -> Boundary -> Term -> TCM Term
     blockOnBoundary telv         (Boundary []) v = return v
