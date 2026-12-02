@@ -689,8 +689,10 @@ isInstance x =
 sameHiding :: (LensHiding a, LensHiding b) => a -> b -> Bool
 sameHiding x y =
   case (getHiding x, getHiding y) of
-    (Instance{}, Instance{}) -> True
-    (hx, hy)                 -> hx == hy
+    (Instance _, Instance _) -> True
+    (Hidden    , Hidden    ) -> True
+    (NotHidden , NotHidden ) -> True
+    _ -> False
 
 -- | @prettyHiding info visible doc@ puts the correct braces
 --   around @doc@ according to info @info@ and returns
@@ -1063,6 +1065,7 @@ instance Pretty Q0Origin where
     Q0Inferred -> empty
     Q0{}       -> "@0"
     Q0Erased{} -> "@erased"
+
 -- *** Instances for 'Q1Origin'.
 
 -- | Right-biased composition, because the left quantity
@@ -1932,6 +1935,12 @@ instance HasRange Annotation where
 instance KillRange Annotation where
   killRange = id
 
+-- | Equality, ignoring origin information.
+sameAnnotation :: Annotation -> Annotation -> Bool
+sameAnnotation (Annotation l rew) (Annotation l' rew')
+  =  sameLock l l'
+  && sameRewriteAnn rew rew'
+
 defaultAnnotation :: Annotation
 defaultAnnotation = Annotation defaultLock defaultRewrite
 
@@ -1982,6 +1991,13 @@ data Lock
   -- ^ In the future there might be different kinds of them.
   --   For now we assume lock weakening.
   deriving (Show, Generic, Eq, Ord)
+
+-- | Ignore 'LockOrigin'.
+sameLock :: Lock -> Lock -> Bool
+sameLock = curry \case
+  (IsNotLock, IsNotLock) -> True
+  (IsLock _ , IsLock _ ) -> True
+  _ -> False
 
 defaultLock :: Lock
 defaultLock = IsNotLock
@@ -2039,6 +2055,13 @@ data RewriteAnn
 
 defaultRewrite :: RewriteAnn
 defaultRewrite = IsNotRewrite
+
+-- | Equality ignoring meta information ('Range').
+sameRewriteAnn :: RewriteAnn -> RewriteAnn -> Bool
+sameRewriteAnn = curry \case
+  (IsNotRewrite, IsNotRewrite) -> True
+  (IsRewrite _ , IsRewrite _ ) -> True
+  _ -> False
 
 instance HasRange RewriteAnn where
   getRange = \case
@@ -2844,6 +2867,16 @@ defaultArgInfo =  ArgInfo
 defaultIrrelevantArgInfo :: ArgInfo
 defaultIrrelevantArgInfo = setRelevance irrelevant defaultArgInfo
 
+-- | Compare 'ArgInfo', ignoring origin and cached information.
+sameArgInfo :: ArgInfo -> ArgInfo -> Bool
+sameArgInfo (ArgInfo h m _o _fv ann) (ArgInfo h' m' _ _ ann')
+  =  sameHiding h h'
+  && sameModality m m'
+  && sameAnnotation ann ann'
+
+-- | Like 'null', but ignoring meta-information (origin).
+isDefaultArgInfo :: ArgInfo -> Bool
+isDefaultArgInfo = sameArgInfo defaultArgInfo
 
 -- Accessing through ArgInfo
 
