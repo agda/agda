@@ -1514,8 +1514,8 @@ reduceTm rEnv bEnv !constInfo !localRewr normalisation = compileAndRun . traceDo
     sucCtrl (NatSucK !n ctrl) = NatSucK (n + 1) ctrl
     sucCtrl             ctrl  = NatSucK 1 ctrl
 
-    -- Retain the original only for a scrutinee of a case-tree match. Other
-    -- updates need not keep their original closures alive during evaluation.
+    -- Add a UpdateThunk frame to the control stack. Pack consecutive updates into a single frame.
+    -- Keep the original closure only for a case-tree scrutinee.
     updateThunkCtrl :: STPointer s -> Closure s -> ControlStack s -> ControlStack s
     updateThunkCtrl p cl ctrl@CaseK{} = UpdateCaseThunk p cl ctrl
     updateThunkCtrl p _ (UpdateThunk ps ctrl) = UpdateThunk (p : ps) ctrl
