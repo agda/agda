@@ -1019,6 +1019,7 @@ infectiveCoinfectiveOptions =
   , infectiveOption optTwoLevel               "--two-level"
   , infectiveOption optRewriting              "--rewriting"
   , infectiveOption optLocalRewriting         "--local-rewriting"
+  , infectiveOption optSmartWith              "--smart-with"
 
   , infectiveOption optSizedTypes             "--sized-types"
   , infectiveOption optGuardedness            "--guardedness"

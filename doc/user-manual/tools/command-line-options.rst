@@ -2677,6 +2677,7 @@ are infective:
 * :option:`--prop`
 * :option:`--rewriting`
 * :option:`--local-rewriting`
+* :option:`--smart-with`
 * :option:`--two-level`
 
 Furthermore, the Cubical options are *jointly infective*
