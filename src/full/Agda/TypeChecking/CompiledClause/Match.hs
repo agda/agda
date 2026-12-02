@@ -84,18 +84,17 @@ match' ((c, es, patch) : stack) = do
             reportSLn "tc.reduce.recursive" 80 $ "Aborting reduction of " <> prettyShow fun
             no (NotBlocked ReallyNotBlocked) es
         -- if the function was partially applied, return a lambda
-        | m < n     -> yes $ applySubst (toSubst es) $ foldr lam t (drop m xs)
+        | m < n     -> yes $ applySubst (toSubst es) $ unlamView (drop m xs) t
         -- otherwise, just apply instantiation to body
         -- apply the result to any extra arguments
         | otherwise -> yes $ applySubst (toSubst es0) t `applyE` map'' ignoreReduced es1
         where
           n              = length xs
           m              = length es
-          -- at least the first @n@ elims must be @Apply@s, so we can
-          -- turn them into a subsitution
+          -- The first @n@ eliminations supply the variables bound by
+          -- the clause, including the coordinates from @IApply@s.
           toSubst        = parallelS . reverse . map'' (unArg . fromMaybe __IMPOSSIBLE__ . isApplyElim . ignoreReduced)
           (es0, es1)     = splitAt' n es
-          lam x t        = Lam (argInfo x) (Abs (unArg x) t)
 
       -- splitting on an eta-record constructor
       Case (Arg _ n) Branches{etaBranch = Just (c, cc), catchallBranch = ca} ->

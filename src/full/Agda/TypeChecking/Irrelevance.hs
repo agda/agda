@@ -244,7 +244,7 @@ instance UsableModality Term where
               "more usable than the modality " ++ show mod ++ ".")
       return ok `and2M` usableMod mod vs
     Lit l    -> return True
-    Lam info v  -> usableModAbs info mod v
+    Lam info v  -> usableModAbs (lamArgInfo info) mod v
     -- Even if Pi contains Type, here we check it as a constructor for terms in the universe.
     Pi a b   -> usableMod domMod (unEl $ unDom a) `and2M` usableModAbs (getArgInfo a) mod (unEl <$> b)
       where

@@ -17,7 +17,7 @@ import Agda.TypeChecking.Monad.Base
 import Agda.TypeChecking.Monad.Pure
 
 import Agda.TypeChecking.Names
-  ( NamesT, runNamesT, runNames, cl, lam, open, ilam )
+  ( NamesT, runNamesT, runNames, cl, lam, open, ilam, pathLam )
 import Agda.TypeChecking.Primitive.Cubical.Base
 import Agda.TypeChecking.Reduce
   ( reduceB' )
@@ -232,8 +232,8 @@ doGlueKanOp (TranspOp psi u0) (IsFam (la, lb, bA, phi, bT, e)) tpos = do
       -- tEProof in t1'alpha below
       pe o = -- o : IsOne φ
         combineSys (max (la <@> pure io) (lb <@> pure io)) (fiberT o)
-          [ (psi       , ilam "o" $ \_ -> sigCon u0     (lam "_" $ \_ -> a1))
-          , (forallphi , ilam "o" $ \o -> sigCon (t1 o) (lam "_" $ \_ -> a1))
+          [ (psi       , ilam "o" $ \_ -> sigCon u0     (pathLam "_" $ \_ -> a1))
+          , (forallphi , ilam "o" $ \o -> sigCon (t1 o) (pathLam "_" $ \_ -> a1))
           ]
       -- pe is a partial fibre of the equivalence with extent (ψ ∨ ∀ i. φ)
       -- over a1

@@ -875,11 +875,11 @@ trimEnvironment (KnownFVs fvs) env
 --    * the left-over variable names (in case of partial application)
 --    * the environment
 --    * the remaining spine (in case of over-application)
-buildEnv :: [Arg String] -> Spine s -> ([Arg String], Env s, Spine s)
+buildEnv :: [LamBinder] -> Spine s -> ([LamBinder], Env s, Spine s)
 buildEnv xs spine = go xs spine emptyEnv
   where
     go [] !sp !env = ([], env, sp)
-    go xs0@(x : xs) sp env = case sp of
+    go xs0@(_ : xs) sp env = case sp of
       []                  -> (xs0, env, sp)
       SApply _ c     : sp -> go xs sp (c `extendEnv` env)
       SIApply x y r  : sp -> go xs sp (r `extendEnv` env)
@@ -1189,7 +1189,7 @@ reduceTm rEnv bEnv !constInfo !localRewr normalisation = compileAndRun . traceDo
           SApply _ k : spine' ->
             evalPointerAM k (elim : spine') ctrl
           [] -> -- Partial application of primForce to canonical argument, return λ k → k arg.
-            runEval (evalTrueValue (lam (defaultArg "k") $ Var 0 [Apply (Arg defaultArgInfo (Var 1 []))])
+            runEval (evalTrueValue (Lam (PiLam defaultArgInfo) $ Abs "k" $ Var 0 [Apply (Arg defaultArgInfo (Var 1 []))])
                                    (argPtr `extendEnv` emptyEnv) [] ctrl)
           _ -> __IMPOSSIBLE__
       | otherwise = rewriteEval (Eval stuck ctrl)
@@ -1531,11 +1531,8 @@ reduceTm rEnv bEnv !constInfo !localRewr normalisation = compileAndRun . traceDo
     mkValue b               = setIsValue (Value b)
 
     -- Building lambdas
-    lams :: [Arg String] -> Term -> Term
-    lams xs t = foldr' lam t xs
-
-    lam :: Arg String -> Term -> Term
-    lam x t = Lam (argInfo x) (Abs (unArg x) t)
+    lams :: [LamBinder] -> Term -> Term
+    lams xs t = foldr' mkLam t xs
 
 -- Pretty printing --------------------------------------------------------
 

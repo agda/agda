@@ -2,8 +2,24 @@
 
 module Internal.Syntax.Internal ( tests ) where
 
+import Control.Exception (evaluate, try)
+import Data.Either (isLeft)
+
+import Agda.Syntax.Common
 import Agda.Syntax.Internal
-import Agda.TypeChecking.Substitute ()
+import Agda.Syntax.Position (noRange)
+import Agda.TypeChecking.CompiledClause (pattern Done)
+import Agda.TypeChecking.CompiledClause.Compile (Cl(..), compile, ensureNPatterns)
+import Agda.TypeChecking.Monad
+  ( Comparison(CmpEq), Frozen(Instantiable), Instantiation(..), Judgement(HasType)
+  , MetaInstantiation(InstV), createMetaInfo, liftReduce, newMetaTCM'
+  , normalMetaPriority, runTCMTop
+  )
+import Agda.TypeChecking.Reduce (instantiate)
+import Agda.TypeChecking.Reduce.Fast (fastReduce)
+import Agda.TypeChecking.Substitute
+import Agda.Utils.Impossible (Impossible)
+import Agda.Utils.Permutation (idP)
 
 import Internal.Helpers
 import Internal.Syntax.Common ()
@@ -37,6 +53,46 @@ prop_monoid_NotBlocked = isMonoid
 -- | 'Blocked_' is a monoid.
 prop_monoid_Blocked_ :: Property3 Blocked_
 prop_monoid_Blocked_ = isMonoid
+
+prop_mkPathLam_checksArgInfo :: Property
+prop_mkPathLam_checksArgInfo = once $ ioProperty $ do
+  let body = Abs "i" (var 0)
+      explicitDefault = setQuantity (Quantityω (Qω noRange)) defaultArgInfo
+  result <- try (evaluate (mkPathLam defaultIrrelevantArgInfo body)) :: IO (Either Impossible Term)
+  pure $ conjoin
+    [ counterexample "non-default info was accepted" $ isLeft result
+    , mkPathLam explicitDefault body === ILam body
+    ]
+
+prop_lamView_preservesPathBinders :: Property
+prop_lamView_preservesPathBinders = once $
+  uncurry unlamView (lamView term) === term
+  where
+    term = Lam (PiLam defaultArgInfo) $ Abs "x" $ ILam $ Abs "i" $ var 1
+
+prop_compiledEtaExpansion_preservesPathBinder :: Property
+prop_compiledEtaExpansion_preservesPathBinder = once $
+  case compile [ensureNPatterns 1 [pathPattern] clause] of
+    Done _ _ binders body -> unlamView binders body === path
+    other -> counterexample (show other) False
+  where
+    path = ILam (Abs "i" (var 0))
+    pathPattern = defaultArg (IApplyP defaultPatternInfo (var 0) (var 0) "i")
+    clause = Cl 0 NotRecursive [] (Just path)
+
+prop_underappliedMeta_preservesPathBinder :: Property
+prop_underappliedMeta_preservesPathBinder = once $ ioProperty $ do
+  let solution = Instantiation [piLamBinder (defaultArg "x"), LamBinder PathLam "i"] (var 1)
+      path = ILam (Abs "i" (var 1))
+  result <- runTCMTop $ do
+    info <- createMetaInfo
+    meta <- newMetaTCM' (InstV solution) Instantiable info normalMetaPriority (idP 2)
+              (HasType () CmpEq (sort (mkType 0)))
+    let application = MetaV meta [Apply (defaultArg (var 0))]
+    (,) <$> instantiate application <*> (ignoreBlocking <$> liftReduce (fastReduce application))
+  pure $ case result of
+    Left err -> counterexample (show err) False
+    Right terms -> terms === (path, path)
 
 ------------------------------------------------------------------------
 -- * All tests

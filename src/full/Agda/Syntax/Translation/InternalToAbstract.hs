@@ -594,8 +594,9 @@ reifyTerm expandAnonDefs0 v0 = tryReifyAsLetBinding v0 $ do
                     _ -> apps h es
 
 --    I.Lam info b | isAbsurdBody b -> return $ A. AbsurdLam noExprInfo $ getHiding info
-    I.Lam info b    -> do
+    I.Lam lamInfo b -> do
       (x,e) <- reify b
+      let info = lamArgInfo lamInfo
       -- #4160: Hacky solution: if --show-implicit, treat all lambdas as user-written. This will
       -- prevent them from being dropped by AbstractToConcrete (where we don't have easy access to
       -- the --show-implicit flag.
@@ -631,7 +632,7 @@ reifyTerm expandAnonDefs0 v0 = tryReifyAsLetBinding v0 $ do
               pn <- fromMaybe __IMPOSSIBLE__ <$> getBuiltinName' builtinPartialP
               hd <- reify (I.Def pn [])
               apps hd =<< traverse reify
-                [ fm, defaultArg (I.Lam (setRelevance irrelevant defaultArgInfo) (Abs nm (unEl b'))) ]
+                [ fm, defaultArg (I.Lam (PiLam (setRelevance irrelevant defaultArgInfo)) (Abs nm (unEl b'))) ]
         mkPartial _ _ fallback = fallback
 
         mkPi b (Arg info a') = ifM (skipGeneralizedParameter info) (snd <$> reify b) $ do
@@ -1588,7 +1589,7 @@ instance Reify Sort where
           return $! A.Def intervalU
         I.PiSort c a s1 s2 -> do
           pis <- freshName_ ("piSort" :: String) -- TODO: hack
-          (e1,e2) <- reify (s1, I.Lam defaultArgInfo $ fmap Sort s2)
+          (e1,e2) <- reify (s1, I.Lam (PiLam defaultArgInfo) $ fmap Sort s2)
           let app x y = A.App defaultAppInfo_ x (defaultNamedArg y)
           return $! A.Var pis `app` e1 `app` e2
         I.FunSort s1 s2 -> do

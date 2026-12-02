@@ -534,7 +534,7 @@ tryLamAbs goal goalType branch =
         let argInf = domInfo dom -- TODO: is this the correct arg info?
             newAbs = Abs (absName abs') metaTerm
             -- look at mkLam
-            term = Lam argInf newAbs
+            term = Lam (PiLam argInf) newAbs
 
         assignMeta (goalMeta goal) term goalType
 

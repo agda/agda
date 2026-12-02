@@ -441,13 +441,13 @@ checkPath xp typ body ty = do
         info = getArgInfo x
     PathType s path level typ lhs rhs <- pathView ty
     interval <- primIntervalType
-    v <- addContext ([x], interval) $
+    v <- addContext ([setArgInfo defaultArgInfo x], interval) $
            checkExpr body (El (raise 1 s) (raise 1 (unArg typ) `apply` [argN $ var 0]))
     iZero <- primIZero
     iOne  <- primIOne
     let lhs' = subst 0 iZero v
         rhs' = subst 0 iOne  v
-    let t = Lam info $ Abs (namedArgName x) v
+    let t = mkPathLam info $ Abs (namedArgName x) v
     let btyp i = El s (unArg typ `apply` [argN i])
     locallyTC eRange (const noRange) $ blockTerm ty $ setCurrentRange body $ do
       equalTerm (btyp iZero) lhs' (unArg lhs)
@@ -646,7 +646,7 @@ checkLambda' cmp r tac xps typ body target = do
         -- Andreas, Issue 630: take name from function type if lambda name is "_"
         v <- lambdaAddContext (namedArg x) y (defaultArgDom info argT) $
                addTypedPatterns xps $ checkExpr' cmp body btyp
-        blockTermOnProblem target (Lam info $ Abs (namedArgName x) v) pid
+        blockTermOnProblem target (Lam (PiLam info) $ Abs (namedArgName x) v) pid
 
     useTargetType _ _ = __IMPOSSIBLE__
 
@@ -790,7 +790,7 @@ checkPostponedLambda cmp args@(Arg info (WithHiding h x :| xs, mt)) body target 
           maybe dom (dom $>) mt
     v <- lambdaAddContext x (absName b) dom'  $
       checkPostponedLambda0 cmp (Arg info (xs, mt)) body $ absBody b
-    let v' = Lam info' $ Abs (nameToArgName x) v
+    let v' = Lam (PiLam info') $ Abs (nameToArgName x) v
     maybe (return v') (blockTermOnProblem t v') mpid
 
 checkPostponedLambda0 :: Comparison -> Arg ([WithHiding Name], Maybe Type) -> A.Expr -> Type -> TCM Term
@@ -826,7 +826,7 @@ insertHiddenLambdas h target postpone ret = do
           if visible h' then typeError $ WrongHidingInLambda target else do
             -- Otherwise, we found a hidden argument that we can insert.
             let x    = absName b
-            Lam (setOrigin Inserted $ domInfo dom) . Abs x <$> do
+            Lam (PiLam (setOrigin Inserted $ domInfo dom)) . Abs x <$> do
               addContext (x, dom) $ insertHiddenLambdas h (absBody b) postpone ret
 
       _ -> typeError $ ShouldBePi target

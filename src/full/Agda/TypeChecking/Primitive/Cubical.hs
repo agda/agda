@@ -314,7 +314,7 @@ doPiKanOp cmd t ab = do
               (absBody b {- Γ , i : I , x : A[i] -})
 
             -- Compute B @0 v, in the right scope
-            tLam = Lam defaultArgInfo
+            tLam = Lam (PiLam defaultArgInfo)
 
           -- We know how to substitute v into B, but it's open in a
           -- variable, so we close over it here:
@@ -350,7 +350,7 @@ doPathPKanOp (HCompOp phi u u0) (IsNot l) (IsNot (bA,x,y)) = do
     -- hcomp in path spaces is simply hcomp in the underlying space, but
     -- fixing the endpoints at (j ∨ ~ j) in the new direction to those
     -- in the Path type.
-    lam "j" $ \ j ->
+    pathLam "j" $ \ j ->
       pure tHComp <#> l <#> (bA <@> j) <#> (phi `imax` (ineg j `imax` j))
         <@> lam "i'" (\i -> combineSys l (bA <@> i)
           [ (phi,    ilam "o" (\ o -> u <@> i <..> o <@@> (x, y, j)))
@@ -396,7 +396,7 @@ doPathPKanOp (TranspOp phi u0) (IsFam l) (IsFam (bA,x,y)) = do
     -- Γ ⊢ bA : (i : I) → Type (l i)
     -- Γ ⊢ x, y : (i : I) → bA i
 
-    lam "j" $ \ j ->
+    pathLam "j" $ \ j ->
       comp l (lam "i" $ \ i -> bA <@> i <@> j) (phi `imax` (ineg j `imax` j))
         (lam "i'" $ \i -> combineSys (l <@> i) (bA <@> i <@> j)
           [ (phi, ilam "o" (\o -> u0 <@@> (x <@> pure iz, y <@> pure iz, j)))
@@ -532,7 +532,7 @@ primTransHComp cmd ts nelims = do
           Def q es -> do
             info <- getConstInfo q
             let
-              lam_i = Lam defaultArgInfo . Abs "i"
+              lam_i = Lam (PiLam defaultArgInfo) . Abs "i"
 
               -- When should Kan operations on a record value reduce?
               doR r@Record{recEtaEquality' = eta} = case theEtaEquality eta of
@@ -586,7 +586,7 @@ primTransHComp cmd ts nelims = do
     allComponentsBack unview phi u p = do
             let
               boolToI b = if b then unview IOne else unview IZero
-              lamlam t = Lam defaultArgInfo (Abs "i" (Lam defaultIrrelevantArgInfo (Abs "o" t)))
+              lamlam t = Lam (PiLam defaultArgInfo) (Abs "i" (Lam (PiLam defaultIrrelevantArgInfo) (Abs "o" t)))
             as <- decomposeInterval phi
             (flags,t_alphas) <- fmap unzip . forM as $ \ (bs,ts) -> do
                  let u' = listS bs' `applySubst` u
@@ -680,7 +680,7 @@ primTransHComp cmd ts nelims = do
       let f = unArg . ignoreBlocking
           phi :: Term
           phi = f $ sphi
-      let lam_i = Lam defaultArgInfo . Abs "i"
+      let lam_i = Lam (PiLam defaultArgInfo) . Abs "i"
       redReturn $ Def trD [] `apply` (map (fmap lam_i) ps ++ map argN [phi,unArg a0])
 
     compData mtrD isHIT _ cmd@DoTransp (IsFam l) (IsFam ps) fsc sphi Nothing a0 = do
@@ -694,7 +694,7 @@ primTransHComp cmd ts nelims = do
           phi = f sphi
           a0 = f sa0
           noRed = return $ NoReduction [notReduced l,reduced sc, reduced sphi, reduced sa0]
-      let lam_i = Lam defaultArgInfo . Abs "i"
+      let lam_i = Lam (PiLam defaultArgInfo) . Abs "i"
       case constrForm a0 of
         Con h _ args -> do
           Constructor{ conComp = cm } <- theDef <$> getConstInfo (conName h)
@@ -811,7 +811,7 @@ primFaceForall' = do
         -- Turn a face mapping back into an interval expression:
         fm (i, b) = if b then var (i - 1) else unview (INeg (argN (var $ i - 1)))
         -- Apply ∀ to any indecomposable expressions we have encountered
-        ffr t = fr `apply` [argN $ Lam defaultArgInfo $ Abs "i" t]
+        ffr t = fr `apply` [argN $ Lam (PiLam defaultArgInfo) $ Abs "i" t]
 
         -- Unfold one step of the foldr to avoid generation of the last
         -- ∧ i1. Marginal savings at best but it's cleaner.
@@ -882,8 +882,8 @@ transpSysTel' flag delta us phi args = do
       lift . throwError =<< buildClosure t
     bapp :: forall m a. (Applicative m, Subst a) => m (Abs a) -> m (SubstArg a) -> m a
     bapp t u = lazyAbsApp <$> t <*> u
-    doGTransp l t us phi a | null us = pure tTransp <#> l <@> (Lam defaultArgInfo . fmap unEl <$> t) <@> phi <@> a
-                           | otherwise = pure tComp <#> l <@> (Lam defaultArgInfo . fmap unEl <$> t) <#> face <@> uphi <@> a
+    doGTransp l t us phi a | null us = pure tTransp <#> l <@> (Lam (PiLam defaultArgInfo) . fmap unEl <$> t) <@> phi <@> a
+                           | otherwise = pure tComp <#> l <@> (Lam (PiLam defaultArgInfo) . fmap unEl <$> t) <#> face <@> uphi <@> a
       where
         -- [phi -> a; us]
         face = foldr (\ x y -> pure imax <@> x <@> y) (pure iz) (phi : map fst us)
@@ -967,7 +967,7 @@ transpSysTel' flag delta us phi args = do
           DefS{}       -> noTranspError b'
           DummyS{}     -> noTranspError b'
 
-    lam_i = Lam defaultArgInfo . Abs "i"
+    lam_i = Lam (PiLam defaultArgInfo) . Abs "i"
     go :: Telescope -> [[(Term,Term)]] -> Term -> Args -> ExceptT (Closure (Abs Type)) m Args
     go EmptyTel            [] _  []       = return []
     go (ExtendTel t delta) (u:us) phi (a:args) = do
@@ -1055,7 +1055,7 @@ pathTelescope' tel lhs rhs = do
   go pathp (ExtendTel a tel) (u : lhs) (v : rhs) = do
     let t = unDom a
     l <- subst 0 __DUMMY_TERM__ <$> getLevel t
-    let a' = El (Type l) (apply pathp $ [argH $ Level l] ++ map argN [Lam defaultArgInfo (Abs "i" $ unEl t), unArg u, unArg v])
+    let a' = El (Type l) (apply pathp $ [argH $ Level l] ++ map argN [Lam (PiLam defaultArgInfo) (Abs "i" $ unEl t), unArg u, unArg v])
         -- Γ,eq : u ≡ v, i : I ⊢ m = eq i : t[i]
         -- m  = runNames [] $ do
         --        [u,v] <- mapM (open . unArg) [u,v]
@@ -1102,7 +1102,7 @@ transpPathPTel' ::
 transpPathPTel' theTel x y phi p = do
  let neg j = cl primINeg <@> j
  -- is the open overkill?
- qs <- (open =<<) $ fmap (fmap (\ (Abs n (Arg i t)) -> Arg i (Lam defaultArgInfo $ Abs n t)) . sequenceA)
+ qs <- (open =<<) $ fmap (fmap (\ (Abs n (Arg i t)) -> Arg i (Lam (PiLam defaultArgInfo) $ Abs n t)) . sequenceA)
                   $ bind "j" $ \ j -> do
    theTel <- absApp <$> theTel <*> j
    faces <- sequence [neg j, j]
@@ -1128,7 +1128,7 @@ transpPathTel' ::
 transpPathTel' theTel x y phi p = do
  let neg j = cl primINeg <@> j
  -- is the open overkill?
- qs <- (open =<<) $ fmap (fmap (\ (Abs n (Arg i t)) -> Arg i (Lam defaultArgInfo $ Abs n t)) . sequenceA)
+ qs <- (open =<<) $ fmap (fmap (\ (Abs n (Arg i t)) -> Arg i (Lam (PiLam defaultArgInfo) $ Abs n t)) . sequenceA)
                   $ bind "j" $ \ j -> do
    theTel <- theTel
    faces <- sequence $ [neg j, j]
@@ -1307,8 +1307,8 @@ transpSys ty sys phi u = do
       toLType ty >>= \case
         Just (LEl l ty) -> return (l,ty)
         Nothing -> return (__DUMMY_LEVEL__, unEl ty) -- TODO: properly support Setω
-  l <- open $ Lam defaultArgInfo . fmap (Level . fst) $ l_ty
-  ty <- open $ Lam defaultArgInfo . fmap snd $ l_ty
+  l <- open $ Lam (PiLam defaultArgInfo) . fmap (Level . fst) $ l_ty
+  ty <- open $ Lam (PiLam defaultArgInfo) . fmap snd $ l_ty
 
   if null sys then pure tTransp <#> l <@> ty <@> phi <@> u else do
 

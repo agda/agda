@@ -1108,7 +1108,7 @@ defineConClause trD' isHIT mtrX npars nixs xTel' telI sigma dT' cnames = do
                       let trD_f = trD `applyN` for delta (\ p -> lam "i" $ \ i -> p <@> (i `min` neg j))
                                       `applyN` for x_tr (\ p -> lam "i" $ \ i -> p <@> (i `min` neg j))
                                       `applyN` [(phi `min` phi') `max` j,t]
-                      let x_tr_f = fmap (fmap (\ (Abs n (Arg i t)) -> Arg i $ Lam defaultArgInfo (Abs n t)) . sequence) $
+                      let x_tr_f = fmap (fmap (\ (Abs n (Arg i t)) -> Arg i $ Lam (PiLam defaultArgInfo) (Abs n t)) . sequence) $
                            bind "i" $ \ i -> do
                             j <- j
                             map' (fmap (`apply` [argN j])) <$> trFillPathTel' telXdeltai symx' reflx1 phi' x (neg i)
@@ -1180,7 +1180,7 @@ defineConClause trD' isHIT mtrX npars nixs xTel' telI sigma dT' cnames = do
               bs <- bndry `applyN` ts
               xs <- mapM (\(phi,u) -> (,) <$> open phi <*> open u) $ do
                 (i,(l,r)) <- theBoundary bs
-                let pElem t = Lam defaultIrrelevantArgInfo $ NoAbs "o" t
+                let pElem t = Lam (PiLam defaultIrrelevantArgInfo) $ NoAbs "o" t
                 [(tINeg `apply` [argN i],pElem l),(i,pElem r)]
               combineSys' l ty xs
             (,) <$> open (fst <$> p) <*> open (snd <$> p)
@@ -1226,7 +1226,7 @@ defineConClause trD' isHIT mtrX npars nixs xTel' telI sigma dT' cnames = do
           let argApp a t = liftM2 (\ a t -> fmap (`apply` [argN t]) a) a t
           let
             argLam :: Monad m => String -> (Var m -> NamesT m (Arg Term)) -> NamesT m (Arg Term)
-            argLam n f = (\ (Abs n (Arg i t)) -> Arg i $ Lam defaultArgInfo $ Abs n t) <$> bind "n" f
+            argLam n f = (\ (Abs n (Arg i t)) -> Arg i $ Lam (PiLam defaultArgInfo) $ Abs n t) <$> bind "n" f
           let cas1 = applyN u $ map' (<@> pure io) delta ++! as1
 
           let base | Nothing <- mtrX = cas1
@@ -1419,7 +1419,7 @@ defineTranspForFields pathCons applyProj name params fsT fns rect = do
       -- Γ, i : I ⊢ Φ[δ i]
       fsT' = (liftS 1 (raiseS (size gamma - size deltaI)) `composeS` sub params)  `applySubst`
                fsT -- Δ ⊢ Φ
-      lam_i = Lam defaultArgInfo . Abs "i"
+      lam_i = Lam (PiLam defaultArgInfo) . Abs "i"
 
 
 
@@ -1478,7 +1478,7 @@ defineTranspForFields pathCons applyProj name params fsT fns rect = do
   let
         -- ' Ξ , i : I ⊢ τ = [(\ j → δ (i ∧ j)), φ ∨ ~ i, u] : Ξ
         tau = parallelS $ us ++! (phi `iMax` iNeg (var 0))
-                        : map' (\ d -> Lam defaultArgInfo $ Abs "i" $ raise 1 d `apply` [argN $ (iMin (var 0) (var 1))]) ds
+                        : map' (\ d -> Lam (PiLam defaultArgInfo) $ Abs "i" $ raise 1 d `apply` [argN $ (iMin (var 0) (var 1))]) ds
          where
           -- Ξ, i : I
           (us, phi:ds) = splitAt' (size tel - size gamma') $ reverse (raise 1 (map' unArg (teleArgs tel)))
@@ -1635,10 +1635,10 @@ defineHCompForFields applyProj name params fsT fns rect = do
       mkBody (fname, filled_ty') = do
         let
           proj t = (`applyProj` unArg fname) <$> t
-          filled_ty = Lam defaultArgInfo (Abs "i" $ (unEl . fromLType . unDom) filled_ty')
+          filled_ty = Lam (PiLam defaultArgInfo) (Abs "i" $ (unEl . fromLType . unDom) filled_ty')
           -- Γ ⊢ l : I -> Level of filled_ty
         l <- reduce $ lTypeLevel $ unDom filled_ty'
-        let lvl = Lam defaultArgInfo (Abs "i" $ Level l)
+        let lvl = Lam (PiLam defaultArgInfo) (Abs "i" $ Level l)
         return $ runNames [] $ do
              lvl       <- open lvl
              phi       <- open the_phi

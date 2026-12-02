@@ -154,17 +154,17 @@ assignTerm :: MetaId -> [Arg ArgName] -> Term -> TCM ()
 assignTerm x tel v = do
      -- verify (new) invariants
     whenM (isFrozen x) __IMPOSSIBLE__
-    assignTerm' x tel v
+    assignTerm' x (map' piLamBinder tel) v
 
 -- | Skip frozen check.  Used for eta expanding frozen metas.
-assignTermTCM' :: MetaId -> [Arg ArgName] -> Term -> TCM ()
-assignTermTCM' x tel v = do
-    let dummyFromArg (Arg i n) = defaultNamedArgDom i n __DUMMY_TYPE__
+assignTermTCM' :: MetaId -> [LamBinder] -> Term -> TCM ()
+assignTermTCM' x !tel v = do
+    let dummyFromArg (LamBinder info n) = defaultNamedArgDom (lamArgInfo info) n __DUMMY_TYPE__
 
     reportSDoc "tc.meta.assign" 70 $ vcat
       [ "assignTerm" <+> prettyTCM x <+> " := " <+>
         addContext (dummyFromArg <$> tel) (prettyTCM v)
-      , nest 2 $ "tel =" <+> prettyList_ (map' (text . unArg) tel)
+      , nest 2 $ "tel =" <+> prettyList_ (map' (\ (LamBinder _ name) -> text name) tel)
       ]
      -- verify (new) invariants
     whenM (not <$> viewTC eAssignMetas) __IMPOSSIBLE__
@@ -774,7 +774,7 @@ etaExpandMetaTCM kinds m =
                       -- Andreas, 2012-03-29: No need for occurrence check etc.
                       -- we directly assign the solution for the meta
                       -- 2012-05-23: We also bypass the check for frozen.
-                      noConstraints $ assignTerm' m (telToArgs tel) u  -- should never produce any constraints
+                      noConstraints $ assignTerm' m (map' piLamBinder (telToArgs tel)) u  -- should never produce any constraints
               if Records `elem` kinds then
                 expand
                else if (SingletonRecords `elem` kinds) then
@@ -1478,7 +1478,8 @@ assignMeta' m x t n ids v = do
     reportSDoc "tc.meta.assign" 10 $
       "solving" <+> prettyTCM x <+> ":=" <+> prettyTCM (abstract mTel v')
 
-    assignTerm x (telToArgs mTel) v'
+    whenM (isFrozen x) __IMPOSSIBLE__
+    assignTerm' x (teleLamBinders mTel bs) v'
   where
     blockOnBoundary :: TelView -> Boundary -> Term -> TCM Term
     blockOnBoundary telv         (Boundary []) v = return v
@@ -1698,8 +1699,10 @@ instance ReduceAndEtaContract Term where
     case u of
       -- In case of lambda or record constructor, it makes sense to
       -- reduce further.
-      Lam ai bAbs -> underAbstraction_ bAbs $ \b ->
+      Lam (PiLam ai) bAbs -> underAbstraction_ bAbs $ \b ->
         etaLam ai (absName bAbs) =<< reduceAndEtaContract b
+      ILam bAbs -> underAbstraction_ bAbs $ \b ->
+        ILam . mkAbs (absName bAbs) <$> reduceAndEtaContract b
       Con c ci es -> etaCon c ci es $ \ r c ci args -> do
         args <- reduceAndEtaContract args
         etaContractRecord r c ci args

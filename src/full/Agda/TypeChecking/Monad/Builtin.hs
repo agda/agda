@@ -636,7 +636,7 @@ infallibleSortKit = do
 
 getPrimName :: Term -> QName
 getPrimName ty = do
-  let lamV (Lam i b)  = first (getHiding i :) $ lamV (unAbs b)
+  let lamV (Lam i b)  = first (getHiding (lamArgInfo i) :) $ lamV (unAbs b)
       lamV (Pi _ b)   = lamV (unEl $ unAbs b)
       lamV v          = ([], v)
   case lamV ty of
@@ -729,7 +729,7 @@ pathView' = do
   case t of
     Def path' [ Apply level , Apply typ , Apply lhs , Apply rhs ]
       | Just path' == mpath, Just path <- mpathp -> PathType s path level (lam_i <$> typ) lhs rhs
-      where lam_i = Lam defaultArgInfo . NoAbs "_"
+      where lam_i = Lam (PiLam defaultArgInfo) . NoAbs "_"
     Def path' [ Apply level , Apply typ , Apply lhs , Apply rhs ]
       | Just path' == mpathp, Just path <- mpathp -> PathType s path level typ lhs rhs
     _ -> OType t0
@@ -766,7 +766,7 @@ primEqualityName = do
   -- 1. universe and type polymorphic
   -- 2. type polymorphic only
   -- 3. monomorphic.
-  let lamV (Lam i b)  = first (getHiding i :) $ lamV (unAbs b)
+  let lamV (Lam i b)  = first (getHiding (lamArgInfo i) :) $ lamV (unAbs b)
       lamV v          = ([], v)
   return $ case lamV eq of
     (_, Def equality _) -> equality

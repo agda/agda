@@ -370,16 +370,16 @@ instance Match NLPat Term where
                     match r gamma k (ct, Con c ci) ps' (map' Apply vs)
                   Nothing -> no ""
           v -> maybeBlock v
-      PLam i p' -> case unEl t of
-        Pi a b -> do
+      PLam info p' -> case (info, unEl t) of
+        (PiLam i, Pi a b) -> do
           let body = raise 1 v `apply` [Arg i (var 0)]
           k' <- extendContext k (absName b) a
           match r gamma k' (absBody b) (absBody p') body
-        _ | Left ((a,b),(x,y)) <- pview t -> do
+        (PathLam, _) | Left ((a,b),(x,y)) <- pview t -> do
           let body = raise 1 v `applyE` [ IApply (raise 1 x) (raise 1 y) $ var 0 ]
           k' <- extendContext k "i" a
           match r gamma k' (absBody b) (absBody p') body
-        v -> maybeBlock v
+        (_, v) -> maybeBlock v
       PPi pa pb -> case v of
         Pi a b -> do
           match r gamma k () pa a

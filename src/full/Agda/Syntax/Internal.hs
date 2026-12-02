@@ -336,6 +336,42 @@ data DummyTermKind
 instance IsString DummyTermKind where
   fromString = DummyNamed
 
+-- | The 'ArgInfo' for a lambda. Path binders have default argument info.
+data LamInfo = PiLam ArgInfo | PathLam
+  deriving (Eq, Ord, Show, Generic)
+
+instance NFData LamInfo
+
+instance KillRange LamInfo where
+  killRange (PiLam ai) = PiLam (killRange ai)
+  killRange PathLam    = PathLam
+
+lamArgInfo :: LamInfo -> ArgInfo
+lamArgInfo (PiLam ai) = ai
+lamArgInfo PathLam    = defaultArgInfo
+
+-- | Check the argument info before discarding it for a path binder.
+pathLamInfo :: HasCallStack => ArgInfo -> LamInfo
+pathLamInfo ai
+  | isDefaultArgInfo ai = PathLam
+  | otherwise           = __IMPOSSIBLE__
+
+data LamBinder = LamBinder !LamInfo ArgName
+  deriving (Show, Generic)
+
+instance NFData LamBinder
+
+instance KillRange LamBinder where
+  killRange (LamBinder info name) = LamBinder (killRange info) name
+
+instance Pretty LamBinder where
+  pretty (LamBinder info name) = pretty (Arg (lamArgInfo info) name)
+
+piLamBinder :: Arg ArgName -> LamBinder
+piLamBinder (Arg ai name) = LamBinder (PiLam ai) name
+
+-- * Terms
+
 -- | Raw values.
 --
 --   @Def@ is used for both defined and undefined constants.
@@ -344,7 +380,7 @@ instance IsString DummyTermKind where
 --     list of clauses.
 --
 data Term = Var' {-# UNPACK #-} !Int Elims -- ^ @x es@ neutral
-          | Lam ArgInfo (Abs Term)        -- ^ Terms are beta normal. Relevance is ignored
+          | Lam LamInfo (Abs Term)        -- ^ Terms are beta normal. Relevance is ignored
           | Lit Literal
           | Def QName Elims               -- ^ @f es@, possibly a delta/iota-redex
           | Con ConHead ConInfo Elims
@@ -375,6 +411,12 @@ data Term = Var' {-# UNPACK #-} !Int Elims -- ^ @x es@ neutral
             -- eliminators, which are only there to ease debugging when
             -- a dummy term incorrectly leaks into a relevant position.
   deriving Show
+
+pattern ILam :: Abs Term -> Term
+pattern ILam b = Lam PathLam b
+
+mkPathLam :: HasCallStack => ArgInfo -> Abs Term -> Term
+mkPathLam ai b = pathLamInfo ai `seq` ILam b
 
 -- Caching small variables
 --------------------------------------------------------------------------------
@@ -1475,7 +1517,7 @@ data NLPat
     --   the type of the variable itself)
   | PDef QName PElims
     -- ^ Matches @f es@
-  | PLam ArgInfo (Abs NLPat)
+  | PLam LamInfo (Abs NLPat)
     -- ^ Matches @λ x → t@
   | PPi (Dom NLPType) (Abs NLPType)
     -- ^ Matches @(x : A) → B@
@@ -1841,7 +1883,7 @@ instance Pretty Term where
       Var x els -> text ("@" ++! show x) `pApp` els
       Lam ai b   ->
         mparens (p > 0) $
-        sep [ "λ" <+> prettyHiding ai id (text . absName $ b) <+> "->"
+        sep [ "λ" <+> prettyHiding (lamArgInfo ai) id (text . absName $ b) <+> "->"
             , nest 2 $ pretty (unAbs b) ]
       Lit l                -> pretty l
       Def q els            -> pretty q `pApp` els

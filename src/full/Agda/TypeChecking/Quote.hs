@@ -258,7 +258,7 @@ quotingKit = do
           Var n es   ->
              let ts = fromMaybe __IMPOSSIBLE__ $ allApplyElims es
              in  var !@! Lit (LitNat $ fromIntegral n) @@ quoteArgs ts
-          Lam info t -> lam !@ quoteHiding (getHiding info) @@ quoteAbs quoteTerm t
+          Lam info t -> lam !@ quoteHiding (getHiding (lamArgInfo info)) @@ quoteAbs quoteTerm t
           Def x es   -> do
             defn <- getConstInfo x
             patlams <- viewTC ePrintingPatternLambdas

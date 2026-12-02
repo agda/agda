@@ -571,14 +571,14 @@ etaContractErased = trampoline etaErasedOnce
     case t of
 
       -- If the abstraction is void, we don't have to strengthen.
-      I.Lam _ (NoAbs _ v) ->
+      I.Lam I.PiLam{} (NoAbs _ v) ->
         case binAppView v of
           -- If the body is an application ending with an erased argument, eta-reduce!
           App u arg | not (usableModality arg) -> Right u
           _ -> done
 
       -- If the abstraction is non-void, only eta-contract if erased.
-      I.Lam ai (Abs _ v) | not (usableModality ai) ->
+      I.Lam (I.PiLam ai) (Abs _ v) | not (usableModality ai) ->
         case binAppView v of
           -- If the body is an application ending with an erased argument, eta-reduce!
           -- We need to strengthen the function part then.

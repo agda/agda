@@ -748,7 +748,7 @@ forceEtaExpansion a v (e:es) = case e of
     let body = raise 1 v `apply` [Arg i $ var 0]
 
     -- Continue with remaining eliminations
-    addContext dom $ fmap (ohAddBV "x" dom . fmap (Lam i . mkAbs "x")) <$>
+    addContext dom $ fmap (ohAddBV "x" dom . fmap (Lam (PiLam i) . mkAbs "x")) <$>
       forceEtaExpansion cod body es
 
   Proj o f -> do
@@ -835,9 +835,10 @@ instance AllHoles Term where
       Var i es       -> do
         ai <- typeOfBV i
         fmap (Var i) <$> allHoles (ai , Var i) es
-      Lam i u        -> do
-        ~(Pi b c) <- unEl <$> reduce a
-        fmap (Lam i) <$> allHoles (b,c) u
+      Lam info u     -> pathViewAsPi a >>= \case
+        Right (El _ (Pi b c)) | PiLam{} <- info -> fmap (Lam info) <$> allHoles (b,c) u
+        Left (b,c)            | PathLam <- info -> fmap ILam <$> allHoles (b,c) u
+        _                                       -> empty
       Lit l          -> empty
       v@(Def f es)   -> do
         fa <- defType <$> getConstInfo f

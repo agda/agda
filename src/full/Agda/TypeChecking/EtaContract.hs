@@ -51,7 +51,7 @@ binAppView t = case t of
     appE f es0 | Just (es, Apply v) <- initLast' es0 = App (f es) v
     appE _ _ = noApp
 
--- | Contracts all eta-redexes it sees without reducing.
+-- | Contracts function and record eta-redexes without reducing.
 {-# SPECIALIZE etaContract :: TermLike a => a -> TCM a #-}
 {-# SPECIALIZE etaContract :: TermLike a => a -> ReduceM a #-}
 etaContract :: (HasConstInfo m, TermLike a) => a -> m a
@@ -64,7 +64,7 @@ etaOnce = \case
   -- Andreas, 2012-11-18: this call to reportSDoc seems to cost me 2%
   -- performance on the std-lib
   -- reportSDoc "tc.eta" 70 $ "eta-contracting" <+> prettyTCM v
-  Lam i (Abs x b) -> etaLam i x b  -- NoAbs can't be eta'd
+  Lam (PiLam i) (Abs x b) -> etaLam i x b  -- NoAbs can't be eta'd
 
   -- Andreas, 2012-12-18:  Abstract definitions could contain
   -- abstract records whose constructors are not in scope.
@@ -92,14 +92,14 @@ etaCon c ci es cont = ignoreAbstractMode $ do
     cont r c ci args
 
 {-# INLINE etaLam #-}
--- | Try to contract a lambda-abstraction @Lam i (Abs x b)@.
+-- | Try to contract a lambda-abstraction @Lam (PiLam i) (Abs x b)@.
 etaLam :: (MonadTCEnv m, HasOptions m)
   => ArgInfo  -- ^ Info @i@ of the 'Lam'.
   -> ArgName  -- ^ Name @x@ of the abstraction.
   -> Term     -- ^ Body ('Term') @b@ of the 'Abs'.
-  -> m Term   -- ^ @Lam i (Abs x b)@, eta-contracted if possible.
+  -> m Term   -- ^ @Lam (PiLam i) (Abs x b)@, eta-contracted if possible.
 etaLam i x b = do
-    let fallback = return $ Lam i $ Abs x b
+    let fallback = return $ Lam (PiLam i) $ Abs x b
     case binAppView b of
       App u (Arg info v) -> do
         tyty <- typeInType

@@ -142,11 +142,12 @@ instance PatternFrom Term NLPat where
       (Pi a b , _) -> do
         let body = raise 1 v `apply` [ Arg (domInfo a) $ var 0 ]
         p <- addContext a (patternFrom r0 r1 (k0 + 1) (k1 + 1) (absBody b) body)
-        return $ PLam (domInfo a) $ Abs (absName b) p
+        return $ PLam (PiLam (domInfo a)) $ Abs (absName b) p
       _ | Left ((a,b),(x,y)) <- pview t -> do
         let body = raise 1 v `applyE` [ IApply (raise 1 $ x) (raise 1 $ y) $ var 0 ]
         p <- addContext a (patternFrom r0 r1 (k0 + 1) (k1 + 1) (absBody b) body)
-        return $ PLam (domInfo a) $ Abs (absName b) p
+        let !info = pathLamInfo (domInfo a)
+        return $ PLam info $ Abs (absName b) p
       (_ , Var i es)
        -- Variables before k0 are locally bound outside the rewrite telescope
        -- Variables after k1 are bound in higher order patterns
