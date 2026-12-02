@@ -835,10 +835,12 @@ instance AllHoles Term where
       Var i es       -> do
         ai <- typeOfBV i
         fmap (Var i) <$> allHoles (ai , Var i) es
-      Lam info u     -> pathViewAsPi a >>= \case
-        Right (El _ (Pi b c)) | PiLam{} <- info -> fmap (Lam info) <$> allHoles (b,c) u
-        Left (b,c)            | PathLam <- info -> fmap ILam <$> allHoles (b,c) u
-        _                                       -> empty
+      FLam i u       -> ifBlocked a (\ _ _ -> empty) {- else -} \ nb -> \case
+        El _ (Pi b c) -> fmap (FLam i) <$> allHoles (b,c) u
+        a             -> noLambdaType (NotBlocked nb a)
+      ILam u         -> ifPathB a
+        {- then -} (\ b c -> fmap ILam <$> allHoles (b,c) u)
+        {- else -} noLambdaType
       Lit l          -> empty
       v@(Def f es)   -> do
         fa <- defType <$> getConstInfo f
@@ -857,6 +859,10 @@ instance AllHoles Term where
       MetaV{}        -> __IMPOSSIBLE__
       DontCare{}     -> empty
       Dummy{}        -> empty
+    where
+      -- A definite mismatch violates the type of the checked pattern.
+      noLambdaType (NotBlocked ReallyNotBlocked _) = __IMPOSSIBLE__
+      noLambdaType _ = empty
 
 instance AllHoles Sort where
   allHoles _ = \case

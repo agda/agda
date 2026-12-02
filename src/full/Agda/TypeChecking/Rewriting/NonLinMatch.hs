@@ -379,7 +379,9 @@ instance Match NLPat Term where
           let body = raise 1 v `applyE` [ IApply (raise 1 x) (raise 1 y) $ var 0 ]
           k' <- extendContext k "i" a
           match r gamma k' (absBody b) (absBody p') body
-        (_, v) -> maybeBlock v
+        -- The scrutinee's type may still be blocked or have a different binder kind.
+        (_, MetaV m _) -> matchingBlocked $ blocked_ m
+        _ -> no "lambda pattern requires a matching binder type"
       PPi pa pb -> case v of
         Pi a b -> do
           match r gamma k () pa a
