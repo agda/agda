@@ -30,7 +30,6 @@ import Agda.Utils.ListT
 import Agda.Utils.Monad
 import Agda.Utils.Maybe
 import Agda.Utils.Singleton
-import Agda.Utils.Tuple
 import Agda.Utils.Update
 import Agda.Utils.Writer ( WriterT )
 
@@ -635,15 +634,13 @@ infallibleSortKit = do
 ------------------------------------------------------------------------
 
 getPrimName :: Term -> QName
-getPrimName ty = do
-  let lamV (Lam i b)  = first (getHiding (lamArgInfo i) :) $ lamV (unAbs b)
-      lamV (Pi _ b)   = lamV (unEl $ unAbs b)
-      lamV v          = ([], v)
-  case lamV ty of
-            (_, Def path _) -> path
-            (_, Con nm _ _)   -> conName nm
-            (_, Var 0 [Proj _ l]) -> l
-            (_, t)          -> __IMPOSSIBLE__
+getPrimName = \case
+  Lam _ b           -> getPrimName (unAbs b)
+  Pi _ b            -> getPrimName (unEl $ unAbs b)
+  Def x _           -> x
+  Con c _ _         -> conName c
+  Var 0 [Proj _ x]  -> x
+  _                 -> __IMPOSSIBLE__
 
 getBuiltinName' :: HasBuiltins m => BuiltinId -> m (Maybe QName)
 getBuiltinName' n = fmap getPrimName <$> getBuiltin' n
@@ -756,21 +753,11 @@ pathUnview (PathType s path l t lhs rhs) =
 
 -- | Get the name of the equality type.
 primEqualityName :: TCM QName
-primEqualityName = do
-  eq <- primEquality
-  -- Andreas, 2014-05-17 moved this here from TC.Rules.Def
-  -- Don't know why up to 2 hidden lambdas need to be stripped,
-  -- but I left the code in place.
-  -- Maybe it was intended that equality could be declared
-  -- in three different ways:
-  -- 1. universe and type polymorphic
-  -- 2. type polymorphic only
-  -- 3. monomorphic.
-  let lamV (Lam i b)  = first (getHiding (lamArgInfo i) :) $ lamV (unAbs b)
-      lamV v          = ([], v)
-  return $ case lamV eq of
-    (_, Def equality _) -> equality
-    _                   -> __IMPOSSIBLE__
+primEqualityName = getName <$> primEquality
+  where
+    getName (Lam _ b) = getName (unAbs b)
+    getName (Def f _) = f
+    getName _         = __IMPOSSIBLE__
 
 -- | Check whether the type is actually an equality (lhs ≡ rhs)
 --   and extract lhs, rhs, and their type.
