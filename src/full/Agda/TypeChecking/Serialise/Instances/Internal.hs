@@ -104,6 +104,19 @@ instance EmbPrj I.DummyTermKind where
     valu (N2 0 a) = valuN DummyBrave a
     valu _        = malformed
 
+instance EmbPrj LamInfo where
+  icod_ (PiLam ai) = icodeN' PiLam ai
+  icod_ PathLam    = icodeN' PathLam
+
+  value = vcase \case
+    N0   -> pure PathLam
+    N1 a -> valuN PiLam a
+    _    -> malformed
+
+instance EmbPrj LamBinder where
+  icod_ (LamBinder info name) = icodeN' LamBinder info name
+  value = valueN LamBinder
+
 instance EmbPrj I.Term where
   icod_ (Var     a []) = case cacheVar a of
                            Just a  -> pure a

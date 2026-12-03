@@ -176,7 +176,7 @@ elimView loneProjectionLikeToLambda v = do
     "elimView (projections reduced) of " <+> prettyTCM v
   projView v >>= \case
     LoneProjectionLike f ai -> case loneProjectionLikeToLambda of
-      LoneProjectionLikeToLambda -> return $ Lam ai $ Abs "r" $ Var 0 [Proj ProjPrefix f]
+      LoneProjectionLikeToLambda -> return $ FLam ai $ Abs "r" $ Var 0 [Proj ProjPrefix f]
       KeepLoneProjectionLike -> return v
     ProjectionView f a es -> (`applyE` (Proj ProjPrefix f : es)) <$> elimView loneProjectionLikeToLambda (unArg a)
     NoProjection{} -> return v

@@ -595,7 +595,7 @@ instance PrettyTCM NLPat where
     prettyTCM f <+> fsep (map prettyTCM es)
   prettyTCM (PLam i u)  = parens $ fsep
     [ "λ"
-    , prettyHiding i id <$> text (absName u)
+    , prettyHiding (lamArgInfo i) id <$> text (absName u)
     , "→"
     , addContext (absName u) $ prettyTCM $ absBody u
     ]

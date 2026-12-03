@@ -200,12 +200,19 @@ checkInternalTerm action v cmp t = verboseBracket "tc.check.internal" 20 "" $ do
         lt <- litType l
         compareType cmp lt t
         return $ Lit l
-      Lam ai vb  -> noSort do
-        (a, b) <- shouldBePiOrPath t
-        ai <- checkArgInfo action ai $ domInfo a
+      FLam ai vb -> noSort do
+        (a, b) <- shouldBePi t
+        ai' <- checkArgInfo action ai $ domInfo a
         let name = suggests [ Suggestion vb , Suggestion b ]
         addContext (name, a) $ do
-          Lam ai . Abs (absName vb) <$> checkInternal' action (absBody vb) cmp (codomainUnderBinder b)
+          body <- checkInternal' action (absBody vb) cmp (codomainUnderBinder b)
+          pure $! FLam ai' (Abs (absName vb) body)
+      ILam vb -> noSort do
+        (a, b) <- shouldBePath t
+        let name = suggests [ Suggestion vb , Suggestion b ]
+        addContext (name, a) $ do
+          body <- checkInternal' action (absBody vb) cmp (codomainUnderBinder b)
+          pure $! ILam (Abs (absName vb) body)
       Pi a b     -> do
         s <- shouldBeSort t
         reportSDoc "tc.check.internal" 30 $ "pi type should have sort" <+> prettyTCM s

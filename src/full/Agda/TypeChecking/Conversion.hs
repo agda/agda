@@ -454,7 +454,7 @@ compareTerm' !cmp !a !m !n =
               | Just q == mp -> compareTermOnFace cmp (unArg phi) asFn m n
           _                  -> equalFun s (unEl asFn) m n
 
-    equalFun _ (Pi dom@(view dInfo -> info) b) (Lam _ m) (Lam _ n) = do
+    equalFun _ (Pi dom@(view dInfo -> info) b) (FLam _ m) (FLam _ n) = do
       whenProfile Profile.Conversion $ tick "compare at function type"
       let name = suggests [ Suggestion b , Suggestion m , Suggestion n ]
       addConversionContext (ConvLam dom (void b) name)
@@ -918,9 +918,9 @@ antiUnify pid a u v = do
       let wa = wa0 <$ ua
       wb <- addContext wa $ antiUnifyType pid (absBody ub) (absBody vb)
       return $ Pi wa (mkAbs (absName ub) wb)
-    (Lam i u, Lam _ v) ->
+    (FLam ai u, FLam _ v) ->
       reduce (unEl a) >>= \case
-        Pi a b -> Lam i . (mkAbs (absName u)) <$> addContext a (antiUnify pid (absBody b) (absBody u) (absBody v))
+        Pi a b -> FLam ai . mkAbs (absName u) <$> addContext a (antiUnify pid (absBody b) (absBody u) (absBody v))
         _      -> fallback
     (Var i us, Var j vs) | i == j -> maybeGiveUp $ do
       a <- typeOfBV i

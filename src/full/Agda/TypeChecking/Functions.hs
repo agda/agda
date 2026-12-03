@@ -71,7 +71,7 @@ etaExpandClause clause = do
     peekLambdas :: Term -> [Arg ArgName]
     peekLambdas v =
       case v of
-        Lam info b -> (Arg info (absName b) :) $! peekLambdas (unAbs b)
+        Lam info b -> (Arg (lamArgInfo info) (absName b) :) $! peekLambdas (unAbs b)
         _ -> []
 
     -- Use the names of the first argument, and set the Origin all other

@@ -245,7 +245,7 @@ instance Instantiate Term where
       !tel = instTel i
       !arity = length tel
 
-      go :: Substitution -> [Arg ArgName] -> Elims -> Term
+      go :: Substitution -> [LamBinder] -> Elims -> Term
       go !rho args es = case (args, es) of
         (arg:args, (mustApplyElim -> Arg _ e):es) -> go (consS e rho) args es
         (args, es) -> applySubst rho (foldr' mkLam (instBody i) args) `applyE` es
@@ -889,7 +889,7 @@ reduceDefCopy f es = do
             -- appDefE_ cannot handle underapplied functions, so we eta-expand here if that's the
             -- case. We use this function to compute display forms from module applications and in
             -- that case we don't always have saturated applications.
-            (lam, es') = (unlamView xs, newes)
+            (lam, es') = (unlamView (map' piLamBinder xs), newes)
               where
                 etaArgs [] _ = []
                 etaArgs (p : ps) []

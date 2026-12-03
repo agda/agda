@@ -773,7 +773,7 @@ instance Abstract Clause where
 instance Abstract CompiledClauses where
   abstract tel cc = case cc of
       Fail xs         -> Fail (hs ++! xs)
-      Done no mr xs t -> Done no mr (hs ++! xs) t
+      Done no mr xs t -> Done no mr (map' piLamBinder hs ++! xs) t
       Case n bs       -> Case (n <&> \ i -> i + size tel) (abstract tel bs)
     where
       hs = map' (argFromDom . fmap fst) $ telToList tel
@@ -1417,14 +1417,14 @@ projDropParsApply (Projection prop d r _ lams) o rel args =
     Just (pars, Arg i y) ->
       let irr = isIrrelevant rel
           core
-            | proper && not irr = Lam i $ Abs y $ Var 0 [Proj o d]
-            | otherwise         = Lam i $ Abs y $ Def d [Apply $ Var 0 [] <$ r]
+            | proper && not irr = FLam i $ Abs y $ Var 0 [Proj o d]
+            | otherwise         = FLam i $ Abs y $ Def d [Apply $ Var 0 [] <$ r]
             -- Issue2226: get ArgInfo for principal argument from projFromType
       -- Now drop pars many args
           (pars', args') = dropCommon pars args
       -- We only have to abstract over the parameters that exceed the arguments.
       -- We only have to apply to the arguments that exceed the parameters.
-      in List.foldr (\ (Arg ai x) -> Lam ai . NoAbs x) (core `apply` args') pars'
+      in List.foldr (\ (Arg ai x) -> FLam ai . NoAbs x) (core `apply` args') pars'
   where proper = isJust prop
 
 ---------------------------------------------------------------------------
@@ -1507,15 +1507,15 @@ mkPi !dom b = el $ Pi a (mkAbs x b)
     a = snd <$> dom
     el = El $ mkPiSort a (Abs x b)
 
-mkLam :: Arg ArgName -> Term -> Term
-mkLam a v = Lam (argInfo a) (Abs (unArg a) v)
+mkLam :: LamBinder -> Term -> Term
+mkLam (LamBinder info name) v = Lam info (Abs name v)
 
-lamView :: Term -> ([Arg ArgName], Term)
-lamView (Lam h (Abs   x b)) = first (Arg h x :) $ lamView b
-lamView (Lam h (NoAbs x b)) = first (Arg h x :) $ lamView (raise 1 b)
+lamView :: Term -> ([LamBinder], Term)
+lamView (Lam h (Abs   x b)) = first (LamBinder h x :) $ lamView b
+lamView (Lam h (NoAbs x b)) = first (LamBinder h x :) $ lamView (raise 1 b)
 lamView t                   = ([], t)
 
-unlamView :: [Arg ArgName] -> Term -> Term
+unlamView :: [LamBinder] -> Term -> Term
 unlamView xs b = foldr mkLam b xs
 
 telePi' :: (Abs Type -> Abs Type) -> Telescope -> Type -> Type
@@ -1555,14 +1555,14 @@ telePiVisible (ExtendTel u tel) t
 --   The implementation is sound because 'Telescope' does not use 'NoAbs'.
 teleLam :: Telescope -> Term -> Term
 teleLam  EmptyTel         t = t
-teleLam (ExtendTel u tel) t = Lam (domInfo u) $ flip teleLam t <$> tel
+teleLam (ExtendTel u tel) t = FLam (domInfo u) $ flip teleLam t <$> tel
 
 -- | Performs void ('noAbs') abstraction over telescope.
 class TeleNoAbs a where
   teleNoAbs :: a -> Term -> Term
 
 instance TeleNoAbs ListTel where
-  teleNoAbs tel t = foldr (\ d -> Lam (d ^. dInfo) . NoAbs (fst (unDom d))) t tel
+  teleNoAbs tel t = foldr (\ d -> FLam (d ^. dInfo) . NoAbs (fst (unDom d))) t tel
 
 instance TeleNoAbs Telescope where
   teleNoAbs tel = teleNoAbs $ telToList tel

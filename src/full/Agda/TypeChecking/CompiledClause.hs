@@ -87,12 +87,12 @@ data CompiledClauses' a
 data CCDone a = CCDone
   { ccClauseNumber    :: !ClauseNumber
   , ccClauseRecursive :: !ClauseRecursive
-  , ccBoundVars       :: ![Arg ArgName]
+  , ccBoundVars       :: ![LamBinder]
   , ccBody            :: a
   }
   deriving (Functor, Traversable, Foldable, Show, Generic)
 
-pattern Done :: ClauseNumber -> ClauseRecursive -> [Arg ArgName] -> a -> CompiledClauses' a
+pattern Done :: ClauseNumber -> ClauseRecursive -> [LamBinder] -> a -> CompiledClauses' a
 pattern Done no mr xs b = Done_ (CCDone no mr xs b)
 
 litCase :: Literal -> c -> Case c

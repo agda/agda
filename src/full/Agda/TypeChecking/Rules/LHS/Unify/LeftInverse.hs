@@ -433,7 +433,7 @@ buildEquiv (DUnificationStep st step@(DSolution k ty fx tm side) output) next = 
         let rho0 = fromPatternSubstitution $ unifySubst output
         reportSDoc "tc.lhs.unify.inv" 20 $ addContext (varTel next) $ addContext (eqTel next) $
           "prf :" <+> prettyTCM (fromPatternSubstitution $ unifyProof output)
-        let c0 = Lam defaultArgInfo $ Abs "i" $ raise 1 $ lookupS (fromPatternSubstitution $ unifyProof output) (neqs - k - 1)
+        let c0 = ILam $ Abs "i" $ raise 1 $ lookupS (fromPatternSubstitution $ unifyProof output) (neqs - k - 1)
         let c = liftS (size $ eqTel next) (raiseS 1) `applySubst` c0
         reportSDoc "tc.lhs.unify.inv" 20 $
           addContext (varTel next) $ addContext ("φ" :: String, __DUMMY_DOM__) $ addContext (raise 1 $ eqTel next) $
