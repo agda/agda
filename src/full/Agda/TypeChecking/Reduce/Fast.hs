@@ -1011,7 +1011,7 @@ reduceTm rEnv bEnv !constInfo !localRewr normalisation = compileAndRun . traceDo
             CPrimOp n op cc | length spine == n,                      -- PrimOps can't be over-applied. They don't
                               Just# (v : vs) <- sAllApplyElims spine -> -- return functions or records.
               evalPointerAM v [] (PrimOpK f op [] vs cc ctrl)
-            CPrimOp{} -> runEval done  -- partially applied
+            CPrimOp{} -> runEval underapplied  -- partially applied
             COther    -> fallbackEval s
 
         -- Case: zero. Return value closure with literal 0.
@@ -1105,7 +1105,9 @@ reduceTm rEnv bEnv !constInfo !localRewr normalisation = compileAndRun . traceDo
         Sort{}     -> fallbackEval s
         Dummy{}    -> fallbackEval s
 
-      where done = Eval (mkValue (notBlocked ()) cl) ctrl
+      where done = done' ReallyNotBlocked
+            underapplied = done' Underapplied
+            done' nb = Eval (mkValue (NotBlocked nb ()) cl) ctrl
             shiftElims t env0 env es = do
               spine' <- elimsToSpine env es spine
               runEval (evalClosure t env0 spine' ctrl)
