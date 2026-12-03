@@ -3,6 +3,18 @@
 open import Agda.Builtin.Equality
 import Agda.Builtin.Equality.Rewrite
 
+{-
+Used to fail with:
+
+> error: [IlltypedRewriteRule]
+> Set should be a function type, but it isn't.
+> Do you have any non-confluent rewrite rules?
+> when checking the parameters of module _
+
+The problem was due to "patternFrom" not handing projection-like applications
+correctly.
+-}
+
 infix 4 _≡ᴾ_
 data _≡ᴾ_ {ℓ} {A : Set ℓ} (x : A) : A → Prop ℓ where
   refl : x ≡ᴾ x
