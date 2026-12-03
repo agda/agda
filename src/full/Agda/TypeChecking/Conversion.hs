@@ -34,7 +34,7 @@ import Agda.TypeChecking.Substitute
 import qualified Agda.TypeChecking.SyntacticEquality as SynEq
 import Agda.TypeChecking.Telescope
 import Agda.TypeChecking.Constraints
-import Agda.TypeChecking.Conversion.Pure (pureCompareAs, runPureConversion)
+import Agda.TypeChecking.Conversion.Pure (pureCompareAs, runPureConversion, pureConversion)
 import Agda.TypeChecking.Forcing (isForced, nextIsForced)
 import Agda.TypeChecking.Free
 import Agda.TypeChecking.Free.Reduce (forceNonDepSort, IsFree (..))
@@ -574,7 +574,30 @@ computeRewHeadType  telSize (RewVarHead x)  es  es' = typeOfBV $ x + telSize
 -- | Syntax directed equality on atomic values
 --
 compareAtom :: Comparison -> CompareAs -> Term -> Term -> TCM ()
-compareAtom cmp t m n =
+compareAtom cmp t m n = do
+  -- A successful invariant comparison of arguments proves congruence without
+  -- unfolding the function.  Wait until type-directed record and function
+  -- comparison has run, since it can avoid comparing large unused arguments.
+  -- Do not speculate inside pure conversion or with open metas: nested failed
+  -- attempts can multiply work, and pure comparison can skip irrelevant-meta
+  -- assignments that ordinary conversion would perform.
+  pureMode <- viewTC ePureConversion
+  success <- case (cmp, pureMode, m, n) of
+    (CmpEq, False, Def f es, Def g es') | f == g -> do
+      def <- getConstInfo f
+      case theDef def of
+        Function{} | not (isJust $ isRelevantProjection_ def) -> do
+          openMetas <- getOpenMetas
+          if not (null openMetas) then pure False else
+            pureConversion (pure False) (const $ pure False) (const $ pure True) $
+              compareElims [] [] (defType def) (Def f []) es es'
+        _ -> pure False
+    _ -> pure False
+  if success then whenProfile Profile.Conversion $ tick "compare pure congruence"
+             else compareAtomReduced cmp t m n
+
+compareAtomReduced :: Comparison -> CompareAs -> Term -> Term -> TCM ()
+compareAtomReduced cmp t m n =
   verboseBracket "tc.conv.atom" 20 "compareAtom" $
   -- if a PatternErr is thrown, rebuild constraint!
   (catchConstraint (ValueCmp cmp t m n) :: TCM () -> TCM ()) $ do
