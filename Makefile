@@ -715,9 +715,9 @@ latex-test-quick :
 .PHONY : std-lib-test ##
 std-lib-test :
 	@$(call decorate, "Standard library test", \
-		(cd std-lib && cabal run --project-dir=. GenerateEverything && \
+		(cd std-lib && cabal run --project-dir=. GenerateEverything -- --out-dir doc && \
 						time $(AGDA_BIN) $(AGDA_OPTS) --ignore-interfaces --no-default-libraries $(PROFILEOPTS) \
-														 -i. -isrc Everything.agda \
+														 -idoc -isrc doc/Everything.agda \
 														 +RTS -s))
 
 # Call goal 'check' directly: cubical's default goal 'build' ignores AGDA_FLAGS.
@@ -738,7 +738,7 @@ continue-cubical-test :
 .PHONY : continue-std-lib-test ##
 continue-std-lib-test :
 	@(cd std-lib && \
-          time $(AGDA_BIN) $(AGDA_OPTS) $(PROFILEOPTS) --no-default-libraries -i. -isrc Everything.agda +RTS -s)
+          time $(AGDA_BIN) $(AGDA_OPTS) $(PROFILEOPTS) --no-default-libraries -idoc -isrc doc/Everything.agda +RTS -s)
 
 .PHONY : cubical-succeed ##
 cubical-succeed :

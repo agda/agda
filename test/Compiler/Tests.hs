@@ -230,7 +230,7 @@ stdlibTests comp = do
       extraArgs =
         [ "-i" ++ testDir
         , "-i" ++ "std-lib" </> "src"
-        , "-istd-lib"
+        , "-i" ++ "std-lib" </> "doc"
         , "--warning=noUnsupportedIndexedMatch"
         ]
 
@@ -241,7 +241,7 @@ stdlibTests comp = do
         if finiteBitSize (undefined :: Int) == 32 then
           "-M2G"
         else
-          "-M4G"
+          "-M5G"
 
       rtsOptions :: [String]
       -- See Issue #3792.
