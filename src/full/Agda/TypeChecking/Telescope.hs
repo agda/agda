@@ -581,6 +581,17 @@ telViewUpToPathBoundary i a = do
    (telv@(TelV tel b), bs) <- telViewUpToPathBoundary' i a
    return (telv, fullBoundary tel bs)
 
+-- | Preserve the path positions of a flattened Pi/path telescope.
+-- Boundary indices are de Bruijn indices in the full telescope.
+teleLamBinders :: Telescope -> Boundary' Int a -> [LamBinder]
+teleLamBinders tel (Boundary []) = map' piLamBinder (telToArgs tel)
+teleLamBinders tel (Boundary bs) = zipWith' binder (downFrom (size tel)) (telToArgs tel)
+  where
+    paths = IntSet.fromList (map' fst bs)
+    binder i arg@(Arg ai name)
+      | IntSet.member i paths = LamBinder (pathLamInfo ai) name
+      | otherwise             = piLamBinder arg
+
 {-# INLINE telViewPathBoundary #-}
 telViewPathBoundary :: PureTCM m => Type -> m (TelView, Boundary)
 telViewPathBoundary = telViewUpToPathBoundary' (-1)

@@ -105,7 +105,7 @@ class ( MonadConstraint m
   -- | Directly instantiate the metavariable. Skip pattern check,
   -- occurs check and frozen check. Used for eta expanding frozen
   -- metas.
-  assignTerm' :: MetaId -> [Arg ArgName] -> Term -> m ()
+  assignTerm' :: MetaId -> [LamBinder] -> Term -> m ()
 
   -- | Eta-expand a local meta-variable, if it is of the specified
   -- class. Don't do anything if the meta-variable is a blocked term.

@@ -2012,7 +2012,7 @@ data MetaInstantiation
 -- | Meta-variable instantiations.
 
 data Instantiation = Instantiation
-  { instTel :: [Arg String]
+  { instTel :: [LamBinder]
     -- ^ The solution is abstracted over these free variables.
   , instBody :: Term
     -- ^ The body of the solution.
@@ -2800,11 +2800,11 @@ projDropPars (Projection Just{} d _ _ lams) o =
   case initLast $ getProjLams lams of
     Nothing -> Def d []
     Just (pars, Arg i y) ->
-      let core = Lam i $ Abs y $ Var 0 [Proj o d] in
-      List.foldr (\ (Arg ai x) -> Lam ai . NoAbs x) core pars
+      let core = FLam i $ Abs y $ Var 0 [Proj o d] in
+      List.foldr (\ (Arg ai x) -> FLam ai . NoAbs x) core pars
 -- Projection-like functions:
 projDropPars (Projection Nothing d _ _ lams) o =
-  List.foldr (\ (Arg ai x) -> Lam ai . NoAbs x) (Def d []) $
+  List.foldr (\ (Arg ai x) -> FLam ai . NoAbs x) (Def d []) $
     initWithDefault __IMPOSSIBLE__ $ getProjLams lams
 
 -- | The info of the principal (record) argument.

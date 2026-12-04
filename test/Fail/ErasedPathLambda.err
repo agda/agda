@@ -1,0 +1,6 @@
+ErasedPathLambda.agda:17.12-24: error: [UnequalTypes]
+The type
+  (@0 i : _9) → A
+is not a subtype of
+  a ≡ a
+when checking that the expression λ (@0 i) → a has type a ≡ a

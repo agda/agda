@@ -748,7 +748,7 @@ forceEtaExpansion a v (e:es) = case e of
     let body = raise 1 v `apply` [Arg i $ var 0]
 
     -- Continue with remaining eliminations
-    addContext dom $ fmap (ohAddBV "x" dom . fmap (Lam i . mkAbs "x")) <$>
+    addContext dom $ fmap (ohAddBV "x" dom . fmap (FLam i . mkAbs "x")) <$>
       forceEtaExpansion cod body es
 
   Proj o f -> do
@@ -835,9 +835,12 @@ instance AllHoles Term where
       Var i es       -> do
         ai <- typeOfBV i
         fmap (Var i) <$> allHoles (ai , Var i) es
-      Lam i u        -> do
-        ~(Pi b c) <- unEl <$> reduce a
-        fmap (Lam i) <$> allHoles (b,c) u
+      FLam i u       -> ifBlocked a (\ _ _ -> empty) {- else -} \ nb -> \case
+        El _ (Pi b c) -> fmap (FLam i) <$> allHoles (b,c) u
+        a             -> noLambdaType (NotBlocked nb a)
+      ILam u         -> ifPathB a
+        {- then -} (\ b c -> fmap ILam <$> allHoles (b,c) u)
+        {- else -} noLambdaType
       Lit l          -> empty
       v@(Def f es)   -> do
         fa <- defType <$> getConstInfo f
@@ -856,6 +859,10 @@ instance AllHoles Term where
       MetaV{}        -> __IMPOSSIBLE__
       DontCare{}     -> empty
       Dummy{}        -> empty
+    where
+      -- A definite mismatch violates the type of the checked pattern.
+      noLambdaType (NotBlocked ReallyNotBlocked _) = __IMPOSSIBLE__
+      noLambdaType _ = empty
 
 instance AllHoles Sort where
   allHoles _ = \case

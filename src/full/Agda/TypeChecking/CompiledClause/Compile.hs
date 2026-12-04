@@ -169,12 +169,13 @@ compile (c:cs) = case nextSplit c cs of
   Nothing ->
     -- It's possible to get more than one clause here due to catch-all expansion.
     case body of
-      Just t  -> Done no mr xs t
-      Nothing -> Fail xs
+      Just t  -> Done no mr (map' binder ps) t
+      Nothing -> Fail $ map' (fmap name) ps
     where
     -- If there are more than one clauses, take the first one.
     Cl no mr ps body = c
-    xs = map' (fmap name) ps
+    binder (Arg ai (IApplyP _ _ _ x)) = LamBinder (pathLamInfo ai) x
+    binder p = piLamBinder (name <$> p)
     name (VarP _ x) = x
     name (DotP _ _) = underscore
     name (ConP _ cpi _) | conPLazy cpi = underscore
@@ -398,8 +399,7 @@ expandCatchalls single n cs =
             ci       = fromConPatternInfo mt
             m        = length qs'
             -- replace all direct subpatterns of q by _
-            -- TODO Andrea: might need these to sometimes be IApply?
-            conPArgs = map' (fmap ($> varP "_")) qs'
+            conPArgs = map' ((fmap . fmap) underscoreVarPattern) qs'
             conArgs  = zipWith' (\ q' i -> q' $> var i) qs' $ downFrom m
         LitP i l -> Cl no mr (ps0 ++! [q $> LitP i l] ++! ps1) (substBody n' 0 (Lit l) b)
         DefP o d qs' -> Cl no mr  (ps0 ++! [q $> DefP o d conPArgs] ++! ps1)
@@ -407,14 +407,14 @@ expandCatchalls single n cs =
           where
             m        = length qs'
             -- replace all direct subpatterns of q by _
-            conPArgs = map' (fmap ($> varP "_")) qs'
+            conPArgs = map' ((fmap . fmap) underscoreVarPattern) qs'
             conArgs  = zipWith' (\ q' i -> q' $> var i) qs' $ downFrom m
         _ -> __IMPOSSIBLE__
       where
         -- Andreas, 2016-09-19 issue #2168
         -- Due to varying function arity, some clauses might be eta-contracted.
         -- Thus, we eta-expand them.
-        Cl no mr ps b = ensureNPatterns (n + 1) (map' getArgInfo $ qs ++! [q]) cl
+        Cl no mr ps b = ensureNPatterns (n + 1) (qs ++! [q]) cl
         -- The following pattern match cannot fail (by construction of @ps@).
         (ps0, _:ps1) = splitAt n ps
 
@@ -426,17 +426,24 @@ expandCatchalls single n cs =
 
 -- | Make sure (by eta-expansion) that clause has arity at least @n@
 --   where @n@ is also the length of the provided list.
-ensureNPatterns :: Int -> [ArgInfo] -> Cl -> Cl
-ensureNPatterns n ais0 cl@(Cl no mr ps b)
+ensureNPatterns :: Int -> [Arg Pattern] -> Cl -> Cl
+ensureNPatterns n template cl@(Cl no mr ps b)
   | m <= 0    = cl
   | otherwise = Cl no mr (ps ++! ps') (raise m b `apply` args)
   where
   k    = length ps
-  ais  = drop k ais0
+  new  = drop k template
   -- m = Number of arguments to add
   m    = n - k
-  ps'  = for ais $ \ ai -> Arg ai $ varP "_"
-  args = zipWith' (\ i ai -> Arg ai $ var i) (downFrom m) ais
+  ps'  = map' (fmap underscoreVarPattern) new
+  args = zipWith' (\ i p -> var i <$ p) (downFrom m) new
+
+-- | Introduce an unnamed binder with the same kind as the original.
+-- Endpoint terms are unused by the clause compiler. They would be in the
+-- wrong context in the synthetic patterns, so retain only the binder kind.
+underscoreVarPattern :: Pattern' a -> Pattern' ArgName
+underscoreVarPattern IApplyP{} = IApplyP defaultPatternInfo __DUMMY_TERM__ __DUMMY_TERM__ "_"
+underscoreVarPattern _         = varP "_"
 
 substBody :: Subst a => Int -> Int -> SubstArg a -> a -> a
 substBody n m v = applySubst $ liftS n $ v :# raiseS m

@@ -436,7 +436,7 @@ instance Reify Constraint where
   reify (ValueCmp cmp AsTypes u v) = CmpTypes cmp <$> reify u <*> reify v
   reify (ValueCmpOnFace cmp p t u v) = CmpInType cmp <$> (reify =<< ty) <*> reify (lam_o u) <*> reify (lam_o v)
     where
-      lam_o = I.Lam defaultIrrelevantArgInfo . NoAbs "_"
+      lam_o = I.FLam defaultIrrelevantArgInfo . NoAbs "_"
       ty = runNamesT [] $ do
         p <- open p
         t <- open t

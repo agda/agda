@@ -612,7 +612,8 @@ instance Occurs Term where
                       (strongly $ abort neverUnblock $ MetaCannotDependOn m (occRHS ctx) i)
                 -- is a singleton type with unique inhabitant sv
                 (Just sv) -> return $ sv `applyE` es
-          Lam h f     -> ret $ Lam h <$> occursInAbs (getModality h) f
+          FLam ai f   -> ret $ FLam ai <$> occursInAbs (getModality ai) f
+          ILam f      -> ret $ ILam <$> occursInAbs defaultModality f
           Level l     -> ret $ Level <$> occurs_ l
           Lit l       -> ret $ return v
           Dummy{}     -> ret $ return v

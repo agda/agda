@@ -444,7 +444,7 @@ computeGeneralization genRecMeta nameMap allmetas = postponeInstanceConstraints 
         -- properly it could be (#3666 and #3667). Fail hard instead of
         -- generating bogus types.
         whenM (isInstantiatedMeta m) __IMPOSSIBLE__
-        assignTerm' m (telToArgs cxtTel) $ Var 0 [Proj ProjSystem field]
+        assignTerm' m (map' piLamBinder (telToArgs cxtTel)) $ Var 0 [Proj ProjSystem field]
   zipWithM_ solve sortedMetas genRecFields
 
   -- Record the named variables in the telescope

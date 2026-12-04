@@ -412,7 +412,7 @@ addDisplayForms x = do
   where
 
     -- To get display forms for projections we need to unSpine here.
-    view :: Term -> ([Arg ArgName], Term)
+    view :: Term -> ([LamBinder], Term)
     view = second unSpine . lamView
 
     -- Given an unfolding `top = λ xs → y es` generate a display form
@@ -430,7 +430,7 @@ addDisplayForms x = do
           -- I think this @apply@ is safe (rather than @DTerm' top (map Apply args)@).
           where
             n    = length xs
-            args = zipWith (\ x i -> var i <$ x) xs (downFrom n)
+            args = zipWith (\ (LamBinder info _) i -> Arg (lamArgInfo info) (var i)) xs (downFrom n)
 
     -- Unfold a single defCopy.
     unfoldOnce :: Term -> TCM (Reduced () Term)

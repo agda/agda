@@ -44,13 +44,16 @@ jobs:
     - uses: actions/checkout@v7
       with:
         submodules: recursive
-    - uses: cachix/install-nix-action@v31
-    - name: Setup Cabal
-      run: nix develop --command bash -c "wasm32-wasi-cabal update && cabal update"
+    - uses: cachix/install-nix-action@v32
+    - name: Build native Agda test runner
+      run: |
+        runner_out=$(nix build --no-link --print-out-paths '.#debug^bin')
+        test -x "$runner_out/bin/agda-tests"
+        echo "AGDA_TESTS_BIN=$runner_out/bin/agda-tests" >> "${GITHUB_ENV}"
+    - name: Setup WASM Cabal
+      run: nix develop --command wasm32-wasi-cabal update
     - name: Build Agda (WASM)
       run: nix develop --command wasm32-wasi-cabal build -fdebug -foptimise-heavily
-    - name: Build Agda (native)
-      run: nix develop --command make CABAL_FLAG_ICU= install-bin
     - id: test-setup
       name: Setup test environment
       run: |

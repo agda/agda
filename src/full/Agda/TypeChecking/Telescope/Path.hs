@@ -32,7 +32,7 @@ import Agda.Utils.Impossible
 --   Δ = Δ0,(i : I),Δ1
 --   ∀ b ∈ {0,1}.  Γ.Δ0 | lams Δ1 (u_i .b) : (telePiPath f Δ1 t bs)(i = b) -- kinda: see lams
 --   Γ ⊢ telePiPath f Δ t bs
-telePiPath :: (Abs Type -> Abs Type) -> ([Arg ArgName] -> Term -> Term) -> Telescope -> Type -> Boundary -> TCM Type
+telePiPath :: (Abs Type -> Abs Type) -> ([LamBinder] -> Term -> Term) -> Telescope -> Type -> Boundary -> TCM Type
 telePiPath = \ reAbs lams tel t (Boundary bs) -> do
   pathP <- fromMaybe __IMPOSSIBLE__ <$> getTerm' builtinPathP
   let
@@ -43,13 +43,13 @@ telePiPath = \ reAbs lams tel t (Boundary bs) -> do
         case List.find ((x ==) . fst) bs of
           -- Create a Path type.
           Just (_,(u0,u1)) -> do
-            let names = teleArgNames $ unAbs tel
+            let names = teleLamBinders (unAbs tel) (Boundary bs)
             -- assume a = 𝕀
             l <- getLevel b
             return $ El (Type l) $
               pathP `apply`
                 [ argH (Level l)
-                , argN (Lam defaultArgInfo (unEl <$> b))
+                , argN (FLam defaultArgInfo (unEl <$> b))
                 , argN $ lams names u0
                 , argN $ lams names u1
                 ]
@@ -96,7 +96,7 @@ telePiPath_ tel t bndry = do
   telePiPath id argsLam tel t bndry
  where
    argsLam args tm = strengthenS impossible 1 `applySubst`
-     foldr (\ Arg{argInfo = ai, unArg = x} -> Lam ai . Abs x) tm args
+     unlamView args tm
 
 -- | arity of the type, including both Pi and Path.
 --   Does not reduce the type.

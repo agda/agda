@@ -152,10 +152,23 @@ instance Match a b => Match (Arg a) (Arg b) where
   match r gamma k t p v = let r' = r `composeRelevance` getRelevance p
                           in  match r' gamma k (unDom t) (unArg p) (unArg v)
 
+-- | When matching elims, 'Underapplied' should not be propagated
+--
+--   Note that most other matching code currently returns 'ReallyNotBlocked'
+--   when it could be more precise and return 'StuckOn e'. I don't think it
+--   matters much currently.
+stuckOnM :: Elim' Term -> NLM a -> NLM a
+stuckOnM e c = catchError c $ \case
+  b@Blocked{}    -> throwError b
+  NotBlocked r t -> throwError $ NotBlocked (stuckOn e r) t
+
 instance Match [Elim' NLPat] Elims where
   match r gamma k (t, hd) [] [] = return ()
+  -- This case should be impossible coming from 'rewrite' because of the
+  -- 'genericSplitAt', but apparently the confluence checker can still reach
+  -- here
   match r gamma k (t, hd) [] _  = matchingBlocked $ NotBlocked ReallyNotBlocked ()
-  match r gamma k (t, hd) _  [] = matchingBlocked $ NotBlocked ReallyNotBlocked ()
+  match r gamma k (t, hd) _  [] = matchingBlocked $ NotBlocked Underapplied ()
   match r gamma k (t, hd) (p:ps) (v:vs) =
    traceSDoc "rewriting.match" 50 (sep
      [ "matching elimination " <+> addContext gamma (addContext k $ prettyTCM p)
@@ -166,7 +179,7 @@ instance Match [Elim' NLPat] Elims where
    case (p,v) of
     (Apply p, Apply v) -> addContext k (unEl <$> reduce t) >>= \case
       Pi a b -> do
-        match r gamma k a p v
+        stuckOnM (Apply v) $! match r gamma k a p v
         let t'  = absApp b (unArg v)
             hd' = hd . (Apply v:)
         match r gamma k (t',hd') ps vs
@@ -176,7 +189,7 @@ instance Match [Elim' NLPat] Elims where
     (IApply x y p , IApply u v i) -> addContext k (pathView =<< reduce t) >>= \case
       PathType s q l b _u _v -> do
         interval <- fromRight __IMPOSSIBLE__ <$> runExceptT primIntervalType
-        match r gamma k interval p i
+        stuckOnM (IApply u v i) $! match r gamma k interval p i
         let t' = El s $ unArg b `apply` [ defaultArg i ]
         let hd' = hd . (IApply u v i:)
         match r gamma k (t',hd') ps vs
@@ -357,16 +370,18 @@ instance Match NLPat Term where
                     match r gamma k (ct, Con c ci) ps' (map' Apply vs)
                   Nothing -> no ""
           v -> maybeBlock v
-      PLam i p' -> case unEl t of
-        Pi a b -> do
+      PLam info p' -> case (info, unEl t) of
+        (PiLam i, Pi a b) -> do
           let body = raise 1 v `apply` [Arg i (var 0)]
           k' <- extendContext k (absName b) a
           match r gamma k' (absBody b) (absBody p') body
-        _ | Left ((a,b),(x,y)) <- pview t -> do
+        (PathLam, _) | Left ((a,b),(x,y)) <- pview t -> do
           let body = raise 1 v `applyE` [ IApply (raise 1 x) (raise 1 y) $ var 0 ]
           k' <- extendContext k "i" a
           match r gamma k' (absBody b) (absBody p') body
-        v -> maybeBlock v
+        -- The scrutinee's type may still be blocked or have a different binder kind.
+        (_, MetaV m _) -> matchingBlocked $ blocked_ m
+        _ -> no "lambda pattern requires a matching binder type"
       PPi pa pb -> case v of
         Pi a b -> do
           match r gamma k () pa a

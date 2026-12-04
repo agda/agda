@@ -141,7 +141,7 @@ bind' n f = do
 
 glam :: Monad m
      => ArgInfo -> ArgName -> (NamesT m Term -> NamesT m Term) -> NamesT m Term
-glam info n f = Lam info <$> bind n (\ x -> f x)
+glam info n f = FLam info <$> bind n (\ x -> f x)
 
 lam :: Monad m
     => ArgName -> (NamesT m Term -> NamesT m Term) -> NamesT m Term
@@ -150,6 +150,10 @@ lam n f = glam defaultArgInfo n f
 ilam :: Monad m
     => ArgName -> (NamesT m Term -> NamesT m Term) -> NamesT m Term
 ilam n f = glam defaultIrrelevantArgInfo n f
+
+pathLam :: Monad m
+        => ArgName -> (NamesT m Term -> NamesT m Term) -> NamesT m Term
+pathLam n f = ILam <$> bind n (\ x -> f x)
 
 
 -- * Combinators for n-ary binders.
@@ -243,7 +247,7 @@ abstractT n ty f = do
 
 
 lamTel :: Monad m => NamesT m (Abs [Term]) -> NamesT m ([Term])
-lamTel t = map (Lam defaultArgInfo) . sequenceA <$> t
+lamTel t = map (FLam defaultArgInfo) . sequenceA <$> t
 
 appTel :: Monad m => NamesT m [Term] -> NamesT m Term -> NamesT m [Term]
 appTel = liftM2 (\ fs x -> map (`apply` [Arg defaultArgInfo x]) fs)
