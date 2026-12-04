@@ -1,5 +1,7 @@
 {-# LANGUAGE NondecreasingIndentation #-}
 
+{-# OPTIONS_GHC -Wunused-imports #-}
+
 {-| The scope monad with operations.
 -}
 
@@ -7,25 +9,18 @@ module Agda.Syntax.Scope.Monad (module Agda.Syntax.Scope.Monad, module Agda.Synt
 
 import Prelude hiding (null)
 
-import Control.Monad.Except       ( MonadError, throwError, runExceptT )
-import Control.Monad.State        ( StateT, runStateT, gets, modify )
-import Control.Monad.Trans        ( MonadTrans, lift )
-import Control.Monad.IO.Class
+import Control.Monad.Except ( MonadError, throwError, runExceptT )
+import Control.Monad.State ( StateT, runStateT, gets, modify )
 
 import Data.Either ( partitionEithers )
-import Data.Foldable (all, traverse_)
-import qualified Data.List as List
-import Data.Map (Map)
-import qualified Data.HashMap.Strict as HMap
-import qualified Data.HashSet as HSet
-import qualified Data.Map as Map
-import Data.IORef
+import Data.HashMap.Strict qualified as HMap
+import Data.HashSet qualified as HSet
+import Data.List qualified as List
+import Data.Map ( Map )
+import Data.Map qualified as Map
 import Data.Maybe
-import Data.Set (Set)
-import qualified Data.Set as Set
-import Data.Traversable hiding (for)
+import Data.Set qualified as Set
 
-import Agda.Interaction.Options
 import Agda.Interaction.Options.Warnings
 
 import Agda.Syntax.Common
@@ -35,14 +30,14 @@ import Agda.Syntax.Fixity
 import Agda.Syntax.Notation
 import Agda.Syntax.Abstract.Name as A
 import Agda.Syntax.Abstract qualified as A
-import Agda.Syntax.Abstract (ScopeCopyInfo(..))
+import Agda.Syntax.Abstract ( ScopeCopyInfo(..) )
 import Agda.Syntax.Concrete as C
 import Agda.Syntax.Concrete.Fixity
 import Agda.Syntax.Concrete.Definitions ( DeclarationWarning(..) ,DeclarationWarning'(..) )
   -- TODO: move the relevant warnings out of there
 import Agda.Syntax.Scope.Base as A
 import Agda.Syntax.Scope.State
-import Agda.Syntax.Scope.UnusedImports (lookedupModule, registerModuleOpening)
+import Agda.Syntax.Scope.UnusedImports ( lookedupModule, registerModuleOpening )
 
 import Agda.TypeChecking.Monad.Base as I
 import Agda.TypeChecking.Monad.Builtin
@@ -51,26 +46,25 @@ import Agda.TypeChecking.Monad.Builtin
 import Agda.TypeChecking.Monad.Debug
 import Agda.TypeChecking.Monad.State
 import Agda.TypeChecking.Monad.Trace
-import Agda.TypeChecking.Positivity.Occurrence ( PragmaPolarities, Occurrence )
+import Agda.TypeChecking.Positivity.Occurrence ( PragmaPolarities )
 import Agda.TypeChecking.Warnings ( warning, warning' )
 
-import qualified Agda.Utils.AssocList as AssocList
+import Agda.Utils.AssocList qualified as AssocList
 import Agda.Utils.CallStack ( CallStack, HasCallStack, withCallerCallStack )
 import Agda.Utils.Functor
-import Agda.Utils.Lens
 import Agda.Utils.List
-import Agda.Utils.List1 (List1, pattern (:|), nonEmpty, toList)
-import Agda.Utils.List2 (List2(List2), toList)
-import qualified Agda.Utils.List1 as List1
-import qualified Agda.Utils.List2 as List2
+import Agda.Utils.List1 ( List1, pattern (:|), nonEmpty, toList)
+import Agda.Utils.List1 qualified as List1
+import Agda.Utils.List2 ( List2(List2) )
+import Agda.Utils.List2 qualified as List2
 import Agda.Utils.Maybe
 import Agda.Utils.Monad
 import Agda.Utils.Null
 import Agda.Utils.Set1 ( Set1 )
-import qualified Agda.Utils.Set1 as Set1
+import Agda.Utils.Set1 qualified as Set1
 import Agda.Utils.Singleton
 import Agda.Utils.Suffix as C
-import Agda.Utils.Tuple ((***), pattern Pair)
+import Agda.Utils.Tuple ( (***), pattern Pair )
 
 import Agda.Utils.Impossible
 
