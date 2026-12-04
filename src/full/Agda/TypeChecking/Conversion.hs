@@ -609,17 +609,13 @@ cheapStep = do
   n <- get
   if n <= 0 then pure False else put (n - 1) >> pure True
 
-cheapArgInfo :: ArgInfo -> ArgInfo -> Bool
-cheapArgInfo (ArgInfo h m _ _ a) (ArgInfo h' m' _ _ a') =
-  h == h' && sameModality m m' && a == a'
-
 cheapElims :: Elims -> Elims -> CheapComparison Bool
 cheapElims [] [] = pure True
 cheapElims (e : es) (e' : es') = do
   fuel <- cheapStep
   if not fuel then pure False else do
     equal <- case (e, e') of
-      (Apply (Arg ai a), Apply (Arg ai' a')) | cheapArgInfo ai ai' -> cheapTerm a a'
+      (Apply (Arg ai a), Apply (Arg ai' a')) | SynEq.sameSyntacticArgInfo ai ai' -> cheapTerm a a'
       (Proj _ f, Proj _ g) -> pure (f == g)
       (IApply u v r, IApply u' v' r') -> do
         x <- cheapTerm u u'
