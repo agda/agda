@@ -6,8 +6,9 @@
 {-# OPTIONS_GHC -Wunused-imports #-}
 {-# OPTIONS_GHC -Wno-redundant-bang-patterns #-}
 
--- | A syntactic equality check that takes meta instantiations into account,
---   but does not reduce.  It replaces
+-- | An equality check that takes meta instantiations into account and can
+--   follow a restricted module-copy forwarding clause.  It does not perform
+--   general reduction.  Apart from those copies, it replaces
 --   @
 --      (v, v') <- instantiateFull (v, v')
 --      v == v'
@@ -25,6 +26,7 @@ module Agda.TypeChecking.SyntacticEquality
 
 import Control.Monad
 import Control.Monad.Trans      ( lift )
+import Data.Maybe (isJust)
 
 import Agda.Syntax.Common
 import Agda.Syntax.Internal
@@ -39,9 +41,13 @@ import Agda.Utils.Monad         ( ifM )
 import Agda.Utils.Unsafe        ( unsafeComparePointers )
 import Agda.Utils.Tuple         ( (***) )
 import Agda.Utils.StrictState
+import qualified Agda.Utils.SmallSet as SmallSet
 
 
--- | Syntactic equality check for terms. If syntactic equality
+-- | Syntactic equality check for terms, extended with restricted module-copy
+-- forwarding.  A successful copy comparison keeps the original terms in the
+-- continuation; they are definitionally equal but need not be syntactically
+-- identical.  If syntactic equality
 -- checking has fuel left, then 'checkSyntacticEquality' behaves as if
 -- it were implemented in the following way (which does not match the
 -- given type signature), only that @v@ and @v'@ are only fully
@@ -163,6 +169,17 @@ instance SynEq Term where
       (Var   i vs, Var   i' vs')  | i == i' -> ret $ Var' i   <$$> synEq vs vs'
       (Con c i vs, Con c' i' vs') | c == c' -> ret $ Con c (bestConInfo i i') <$$> synEq vs vs'
       (Def   f vs, Def   f' vs')  | f == f' -> ret $ Def f   <$$> synEq vs vs'
+      (Def f vs, Def g ws) -> ret do
+        left <- lift $ simpleCopy f g vs
+        right <- if isJust left then pure Nothing else lift $ simpleCopy g f ws
+        case (left, right) of
+          (Just x, _) -> do
+            _ <- synEq x v'
+            pure (v, v')
+          (_, Just y) -> do
+            _ <- synEq v y
+            pure (v, v')
+          _ -> inequal (v, v')
       (MetaV x vs, MetaV x' vs')  | x == x' -> ret $ MetaV x <$$> synEq vs vs'
       (Lit   l   , Lit   l'    )  | l == l' -> ret $ pure2 $ v
       (FLam  h b , FLam  h' b' )            -> ret $ FLam <$$> synEq h h' <**> synEq b b'
@@ -178,6 +195,36 @@ instance SynEq Term where
          -- unsolved, so it is better to go under the DontCare.
       (Dummy{}   , Dummy{}     )            -> ret $ pure (v, v')
       _                                     -> ret $ inequal (v, v')
+
+-- A fully visible module application can leave a zero-pattern forwarding
+-- clause.  Recognise one forwarding step without running substitution or the
+-- reducer; keep the original terms in either continuation.
+simpleCopy :: QName -> QName -> Elims -> ReduceM (Maybe Term)
+simpleCopy f target es = do
+  info <- getConstInfo f
+  allowed <- viewTC eAllowedReductions
+  permitted <- shouldReduceDef f
+  case theDef info of
+    Function{ funClauses = [cl] }
+      | defCopy info, permitted, not (isIrrelevant info)
+      , FunctionReductions `SmallSet.member` allowed
+      , knownNonProp (getSort $ defType info)
+      , null (namedClausePats cl), EmptyTel <- clauseTel cl
+      , Just (Def g fixed) <- clauseBody cl, g == target
+      , length (take 33 fixed) <= 32, length (take 33 es) <= 32
+      , all isApply fixed, all isApply es -> do
+          open <- getOpenMetas
+          targetInfo <- getConstInfo g
+          if not (null open) || isJust (isProjection_ $ theDef targetInfo)
+            then pure Nothing
+            else pure $ Just $ Def g (fixed ++ es)
+    _ -> pure Nothing
+  where
+    isApply Apply{} = True
+    isApply _       = False
+    knownNonProp s@Univ{} = not (isProp s)
+    knownNonProp s@Inf{}  = not (isProp s)
+    knownNonProp _        = False
 
 instance SynEq Level where
   synEq l l' = expand \ret -> case (l, l') of
