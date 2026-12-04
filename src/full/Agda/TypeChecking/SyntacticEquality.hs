@@ -173,11 +173,15 @@ instance SynEq Term where
         left <- lift $ simpleCopy f g vs
         right <- if isJust left then pure Nothing else lift $ simpleCopy g f ws
         case (left, right) of
-          (Just x, _) -> do
-            _ <- synEq x v'
+          (Just fixed, _) -> do
+            _ <- synEq (fixed ++ vs) ws
+            equal <- get
+            lift $ reportSLn "tc.synEq.copy" 20 $ "forwarded left; equal = " ++ show equal
             pure (v, v')
-          (_, Just y) -> do
-            _ <- synEq v y
+          (_, Just fixed) -> do
+            _ <- synEq vs (fixed ++ ws)
+            equal <- get
+            lift $ reportSLn "tc.synEq.copy" 20 $ "forwarded right; equal = " ++ show equal
             pure (v, v')
           _ -> inequal (v, v')
       (MetaV x vs, MetaV x' vs')  | x == x' -> ret $ MetaV x <$$> synEq vs vs'
@@ -199,7 +203,7 @@ instance SynEq Term where
 -- A fully visible module application can leave a zero-pattern forwarding
 -- clause.  Recognise one forwarding step without running substitution or the
 -- reducer; keep the original terms in either continuation.
-simpleCopy :: QName -> QName -> Elims -> ReduceM (Maybe Term)
+simpleCopy :: QName -> QName -> Elims -> ReduceM (Maybe Elims)
 simpleCopy f target es = do
   info <- getConstInfo f
   case theDef info of
@@ -208,7 +212,6 @@ simpleCopy f target es = do
       , knownNonProp (getSort $ defType info)
       , null (namedClausePats cl), EmptyTel <- clauseTel cl
       , Just (Def g fixed) <- clauseBody cl, g == target
-      , length (take 33 fixed) <= 32, length (take 33 es) <= 32
       , all isApply fixed, all isApply es -> do
           allowed <- viewTC eAllowedReductions
           permitted <- shouldReduceDef f
@@ -222,14 +225,16 @@ simpleCopy f target es = do
             targetInfo <- getConstInfo g
             if not (null open) || isJust (isProjection_ $ theDef targetInfo)
               then pure Nothing
-              else pure $ Just $ Def g (fixed ++ es)
+              else pure $ Just fixed
     _ -> pure Nothing
   where
-    isApply Apply{} = True
-    isApply _       = False
     knownNonProp s@Univ{} = not (isProp s)
     knownNonProp s@Inf{}  = not (isProp s)
     knownNonProp _        = False
+
+isApply :: Elim -> Bool
+isApply Apply{} = True
+isApply _       = False
 
 instance SynEq Level where
   synEq l l' = expand \ret -> case (l, l') of
