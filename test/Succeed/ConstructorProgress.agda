@@ -1,3 +1,6 @@
+-- Example for failed attempt to fix #4060
+-- reducing first occurrence of a shared argument should also
+-- ensure that reduction in its second occurrence
 module ConstructorProgress where
 open import Agda.Builtin.Bool
 open import Agda.Builtin.List

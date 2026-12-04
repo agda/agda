@@ -1,4 +1,6 @@
 {-# OPTIONS --lossy-unification #-}
+-- minimized Cubical/CW/Instances/Sn.agda that failed CI on #8985
+-- metavariable inference needs to keep reduction progress
 module ReductionProgress where
 
 open import Agda.Builtin.Nat renaming (Nat to ℕ; _<_ to _<ᵇ_)
