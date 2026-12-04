@@ -641,8 +641,8 @@ cheapTerm a b = do
       (MetaV x es, MetaV y fs) | x == y -> cheapElims es fs
       (Lit (LitNat x), Lit (LitNat y)) ->
         pure (0 <= x && x <= 1024 && 0 <= y && y <= 1024 && x == y)
-      (Lam ai (Abs _ x), Lam bi (Abs _ y)) | cheapArgInfo ai bi -> cheapTerm x y
-      (Lam ai (NoAbs _ x), Lam bi (NoAbs _ y)) | cheapArgInfo ai bi -> cheapTerm x y
+      (FLam ai (Abs _ x), FLam bi (Abs _ y)) | cheapArgInfo ai bi -> cheapTerm x y
+      (FLam ai (NoAbs _ x), FLam bi (NoAbs _ y)) | cheapArgInfo ai bi -> cheapTerm x y
       (DontCare x, DontCare y) -> cheapTerm x y
       _ -> do
         x <- cheapReduce a
