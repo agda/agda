@@ -1,8 +1,8 @@
 SmartWithInterval.agda:33.1-35.52: error: [IllegalSmartWithRewriteRule]
-Illegal --smart-with rewrite rule:
+Illegal '--smart-with' rewrite rule:
 
-  _ : p i Agda.Builtin.Equality.≡ w  is not a legal rewrite rule,
-  since the following interval variable is present:
+  p i --> ... : A + B  is not a legal rewrite rule, since the
+  following interval variable is present:
     i
 
 when checking that the clause

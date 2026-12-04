@@ -10,6 +10,7 @@ import Agda.Syntax.Internal
 
 import Agda.Interaction.Options.Warnings
 
+import Agda.Utils.Impossible ( __IMPOSSIBLE__ )
 import qualified Agda.Utils.Set1 as Set1
 import qualified Agda.Utils.VarSet as VarSet
 
@@ -188,10 +189,32 @@ prettyIllegal q reason = do
       , pwords "the left-hand side occurs in the right-hand side or an earlier '--smart-with' rewrite rule"
       ]
 
+instance PrettyTCM LocalRewriteInfo where
+  prettyTCM = \case
+    LRewInfoUserWritten g n t ->
+      maybe "_" prettyTCM n <+> ":" <+> addContext g (prettyTCM t)
+    LRewInfoSmartWith RewIntroCheck (LocalEquation EmptyTel lhs rhs b) ->
+      prettyEq lhs Nothing b
+    LRewInfoSmartWith RewRecheck (LocalEquation EmptyTel lhs rhs b) ->
+      prettyEq lhs (Just rhs) b
+    LRewInfoSmartWith _ LocalEquation{} ->
+      __IMPOSSIBLE__
+    where
+      prettyEq :: MonadPretty m => Term -> Maybe Term -> Type -> m Doc
+      prettyEq lhs rhs b = sep
+        [ prettyTCM lhs
+        , "-->"
+        -- Printing the RHS before the --smart-with rewrite rule has been
+        -- refined by pattern-matching is not very helpful, so we just print
+        -- "..." instead
+        , maybe "..." prettyTCM rhs
+        , ":"
+        , prettyTCM b
+        ]
+
 instance PrettyTCM SerialisableRewriteOrigin where
   prettyTCM = \case
-    LocalRewrite (LocalRewriteInfo o g n t) ->
-      maybe "_" prettyTCM n <+> ":" <+> addContext g (prettyTCM t)
+    LocalRewrite  i -> prettyTCM i
     GlobalRewrite q -> prettyTCM q
 
 instance PrettyTCM RewriteOrigin where

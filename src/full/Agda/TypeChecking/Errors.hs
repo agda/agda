@@ -1682,11 +1682,11 @@ instance PrettyTCM TypeError where
           <+> do inTopContext $ addContext tel $ prettyTCM core
         ]
 
-    IllegalSmartWithRewriteRule q r -> vcat
-      [ fsep $ pwords "Illegal --smart-with rewrite rule:"
-      -- 'nest 2' apparently absorbs one empty line
+    IllegalSmartWithRewriteRule i r -> vcat
+      [ fsep $ pwords "Illegal '--smart-with' rewrite rule:"
+      -- 'nest 2' seemingly absorbs one empty line??
       , "" , ""
-      , nest 2 $ prettyIllegal q r
+      , nest 2 $ prettyIllegal (LocalRewrite i) r
       , ""
       ]
 

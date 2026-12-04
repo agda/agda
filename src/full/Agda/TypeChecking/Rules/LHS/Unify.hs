@@ -149,6 +149,7 @@ import Agda.TypeChecking.Monad
 import Agda.TypeChecking.Monad.Benchmark qualified as Bench
 import Agda.TypeChecking.Conversion.Pure (pureBlockOrEqualTerm, pureBlockOrEqualType)
 import Agda.TypeChecking.Constraints ()
+import Agda.TypeChecking.Conversion (tryConversion, equalTerm)
 import Agda.TypeChecking.Datatypes
 import Agda.TypeChecking.Irrelevance
 import Agda.TypeChecking.Reduce
@@ -161,6 +162,7 @@ import Agda.TypeChecking.Free.Precompute
 import Agda.TypeChecking.Free.Reduce
 import Agda.TypeChecking.Records
 
+import Agda.TypeChecking.Rewriting (checkSmartWithRewriteRule)
 import Agda.TypeChecking.Rules.LHS.Problem
 import Agda.TypeChecking.Rules.LHS.Unify.Types
 import Agda.TypeChecking.Rules.LHS.Unify.LeftInverse
@@ -182,8 +184,6 @@ import Agda.Utils.StrictWriter
 import Agda.Utils.StrictState
 
 import Agda.Utils.Impossible
-import Agda.TypeChecking.Conversion (tryConversion, equalTerm)
-import Agda.TypeChecking.Rewriting (checkSmartWithRewriteRule)
 
 
 -- | Result of 'unifyIndices'.
@@ -315,20 +315,20 @@ substTelRecheck rv s tel = recheckLocalRewrites rv $!
 --   still valid, only that substitution didn't *have* to invalidate it
 --   (non-injective renamings can still invalidate local rewrites).
 recheckLocalRewrites :: RewsValid -> Telescope -> TCM Telescope
-recheckLocalRewrites rv tel =
-  applyWhen (rewsInvalid rv) (>>= recheckLocalRewrites') (pure tel)
-
-recheckLocalRewrites' :: Telescope -> TCM Telescope
-recheckLocalRewrites' tel = do
-  reportSDoc "rewriting" 30 $
-        "Rechecking --smart-with local rewrite rules..."
-  go tel where
+recheckLocalRewrites rv tel
+  | rewsInvalid rv = do
+    reportSDoc "rewriting" 30 $
+      "Rechecking --smart-with local rewrite rules..."
+    go tel
+  | otherwise      = pure tel
+  where
     go :: Telescope -> TCM Telescope
-    go EmptyTel        = pure EmptyTel
+    go EmptyTel         = pure EmptyTel
     go (ExtendTel x xs) = do
       x'  <- recheck x
       xs' <- underAbstraction x' xs go
       pure $ ExtendTel x' (xs $> xs')
+
     recheck :: Dom Type -> TCM (Dom Type)
     recheck d = do
       rd' <- forA (rewDom d) \rd ->
@@ -356,14 +356,11 @@ recheckLocalRewrites' tel = do
           else pure False
 
         if skipRew then pure Nothing
-        else Just <$> recheckSmartRewDom (unDom d) rd
-      pure $ dRew .~ join rd' $ d
+        else do
+        rew <- checkSmartWithRewriteRule RewRecheck $! rewDomEq rd
+        pure $ Just rd { rewDomRew = pure rew }
 
--- | Recheck a --smart-with local rewrite rule
-recheckSmartRewDom :: Type -> RewDom -> TCM RewDom
-recheckSmartRewDom t d = do
-  rew <- checkSmartWithRewriteRule t $! rewDomEq d
-  pure $ d { rewDomRew = pure rew }
+      pure $ dRew .~ join rd' $ d
 
 type UnifyStrategy = UnifyState -> ListT TCM UnifyStep
 

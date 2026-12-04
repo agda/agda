@@ -23,7 +23,7 @@ unitp ⟨⟩ = refl
 local-reflect : (u : Unit) (eq : hide u x ≡ x)
               → PathOver (λ v → hide v x ≡ x) (unitp u) eq refl
 local-reflect {x = x} u eq with hide u x | eq
-local-reflect ⟨⟩ _ | _ | refl = refl
+local-reflect ⟨⟩ eq | x' | refl = refl
 
 uip : (eq : x ≡ x) → eq ≡ refl
 uip eq = local-reflect ⟨⟩ eq

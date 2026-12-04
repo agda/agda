@@ -184,16 +184,18 @@ rewriteRelationDom rel = do
         addContext delta $ prettyTCM a
   return (delta, a)
 
-checkEquationValid ::
-  RewriteOrigin -> RewriteAnn -> Type -> TCM (Maybe LocalEquation)
-checkEquationValid o rewAnn t
-  | isRewrite rewAnn = runMaybeT $ checkIsRewriteRelation o t
-  | otherwise        = pure Nothing
-
-checkIsRewriteRelation ::
-  RewriteOrigin -> Type -> MaybeT TCM LocalEquation
+-- | Attempt to turn the type into an equation, raising a warning on failure
+checkIsRewriteRelation :: RewriteOrigin -> Type -> MaybeT TCM LocalEquation
 checkIsRewriteRelation o t = do
-  rels <- lift getBuiltinRewriteRelations
+  eq <- lift $ isRewriteRelation t
+  when (isNothing eq) $ warnRule o DoesNotTargetRewriteRelation
+  MaybeT $! pure eq
+
+-- | Attempts to turn the type into an equation by checking the head is a
+--   rewrite relation and then extracting the lhs and rhs
+isRewriteRelation :: Type -> TCM (Maybe LocalEquation)
+isRewriteRelation t = do
+  rels <- getBuiltinRewriteRelations
   reportSDoc "rewriting.relations" 40 $ vcat
     [ "Rewrite relations:"
     , prettyList $ map prettyTCM $ toList rels
@@ -206,7 +208,7 @@ checkIsRewriteRelation o t = do
     ]
   case unEl core of
     Def rel es@(_:_:_) | rel `elem` rels -> do
-        (delta, a) <- lift $ rewriteRelationDom rel
+        (delta, a) <- rewriteRelationDom rel
         -- Because of the type of rel (Γ → sort), all es are applications.
         let vs = map unArg $ fromMaybe __IMPOSSIBLE__ $ allApplyElims es
         -- The last two arguments are lhs and rhs.
@@ -217,8 +219,8 @@ checkIsRewriteRelation o t = do
         rhs <- instantiateFull rhs
         b   <- instantiateFull $ applySubst (parallelS $ reverse us) a
         gamma1 <- instantiateFull gamma1
-        pure $ LocalEquation gamma1  lhs rhs (unDom b)
-    _ -> illegalRule o DoesNotTargetRewriteRelation
+        pure $ Just $ LocalEquation gamma1  lhs rhs (unDom b)
+    _ -> pure Nothing
 
 -- | Check the validity of @q : Γ → rel us lhs rhs@ as rewrite rule
 --   @
@@ -299,10 +301,13 @@ occursCheckSmartWithRewrite r = do
     pure $ 0 `VarSet.member` fvs
 
 -- | Check a --smart-with local rewrite rule
-checkSmartWithRewriteRule :: Type -> LocalEquation -> TCM RewriteRule
-checkSmartWithRewriteRule eqTy eq = do
+checkSmartWithRewriteRule ::
+  SmartWithRewritePhase -> LocalEquation -> TCM RewriteRule
+checkSmartWithRewriteRule p eq = do
   cxt <- getContext
-  let i = LocalRewriteInfo LRewSmartWith cxt Nothing eqTy
+  let i = LRewInfoSmartWith p eq
+  -- Failures to check --smart-with rewrite rules are always hard type errors,
+  -- so we should never obtain 'Nothing'
   fromMaybe __IMPOSSIBLE__ <$!> checkLocalRewriteRule i eq
 
 -- | Check a local rewrite rule

@@ -1,8 +1,8 @@
 SmartRewriteIndirectLoop.agda:8.1-10: error: [IllegalSmartWithRewriteRule]
-Illegal --smart-with rewrite rule:
+Illegal '--smart-with' rewrite rule:
 
-  _ : f x ≡ (λ y → f y y)  is not a legal rewrite rule, since the
-  right-hand side contains closures (lambdas or underapplied
-  functions)
+  f x --> λ y → f y y : Nat → Nat  is not a legal rewrite rule,
+  since the right-hand side contains closures (lambdas or
+  underapplied functions)
 
 when checking that the pattern refl has type f x ≡ (λ y → f y y)

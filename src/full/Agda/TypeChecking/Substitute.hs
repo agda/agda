@@ -1756,6 +1756,7 @@ deriving instance Eq NLPType
 deriving instance Eq NLPSort
 deriving instance Eq LocalEquation
 deriving instance Eq RewriteRule
+deriving instance Eq SmartWithRewritePhase
 deriving instance Eq LocalRewriteOrigin
 deriving instance Eq RewDom
 deriving instance Eq (DomInfo Term)
@@ -1767,6 +1768,7 @@ deriving instance Ord NLPat
 deriving instance Ord LocalEquation
 deriving instance Ord RewriteHead
 deriving instance Ord RewriteRule
+deriving instance Ord SmartWithRewritePhase
 deriving instance Ord LocalRewriteOrigin
 deriving instance Ord RewDom
 deriving instance Ord (DomInfo Term)

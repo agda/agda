@@ -369,7 +369,9 @@ instance EmbPrj RewriteRule where
 
   value = valueN RewriteRule
 
-instance EmbPrj LocalRewriteOrigin
+instance EmbPrj SmartWithRewritePhase
+
+instance EmbPrj LocalRewriteOrigin where
 
 instance EmbPrj RewDom where
   icod_ (RewDom a b c) = icodeN' RewDom a b c

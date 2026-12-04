@@ -5937,7 +5937,7 @@ data TypeError
             --   an error occurred, possibly due to non-confluence of rewrite rules.
             --   This was a @GenericDocError@ before.
         | IncorrectTypeForRewriteRelation QName IncorrectTypeForRewriteRelationReason
-        | IllegalSmartWithRewriteRule SerialisableRewriteOrigin IllegalRewriteRuleReason
+        | IllegalSmartWithRewriteRule LocalRewriteInfo IllegalRewriteRuleReason
         -- ^ TODO: Better error messages
     -- Cubical errors
         | CannotGenerateHCompClause Type
@@ -6261,13 +6261,19 @@ rewsInvalid :: RewsValid -> Bool
 rewsInvalid RewsInvalid = True
 rewsInvalid RewsValid   = False
 
-data LocalRewriteInfo = LocalRewriteInfo
-  { lrewInfoOrigin  :: LocalRewriteOrigin
-  , lrewInfoContext :: Context
+data LocalRewriteInfo = LRewInfoUserWritten
+  { lrewInfoContext :: Context
   , lrewInfoName    :: Maybe Name
   , lrewInfoType    :: Type
+  } | LRewInfoSmartWith
+  { lrewInfoPhase    :: SmartWithRewritePhase
+  , lrewInfoEquation :: LocalEquation
   }
   deriving (Show, Generic)
+
+lrewInfoOrigin :: LocalRewriteInfo -> LocalRewriteOrigin
+lrewInfoOrigin LRewInfoUserWritten{} = LRewUserWritten
+lrewInfoOrigin LRewInfoSmartWith{}   = LRewSmartWith
 
 -- | Origin of the rewrite rule
 --   Parameterised by the info for global rewrite rules (it is convenient
@@ -6283,11 +6289,11 @@ type SerialisableRewriteOrigin = RewriteOrigin' QName
 
 isLocalRewrite :: RewriteOrigin' a -> Bool
 isLocalRewrite (LocalRewrite  _) = True
-isLocalRewrite (GlobalRewrite _)   = False
+isLocalRewrite (GlobalRewrite _) = False
 
 isSmartWithRewrite :: RewriteOrigin' a -> Bool
-isSmartWithRewrite (LocalRewrite i) = lrewSmartWith $ lrewInfoOrigin i
-isSmartWithRewrite (GlobalRewrite _)  = False
+isSmartWithRewrite (LocalRewrite i)  = lrewSmartWith $! lrewInfoOrigin i
+isSmartWithRewrite (GlobalRewrite _) = False
 
 data RewriteLHSNotNeutralReason
   = LHSConstructorHeaded

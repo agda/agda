@@ -1,7 +1,7 @@
 SmartRewriteInfiniteBranchLoop2.agda:25.1-8: error: [IllegalSmartWithRewriteRule]
-Illegal --smart-with rewrite rule:
+Illegal '--smart-with' rewrite rule:
 
-  _ : x .app 0 ≡ b x  is not a legal rewrite rule, since the
+  x .app 0 --> b x : Foo  is not a legal rewrite rule, since the
   right-hand side contains closures (lambdas or underapplied
   functions)
 

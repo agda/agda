@@ -58,7 +58,7 @@ import Agda.TypeChecking.Quote
 import Agda.TypeChecking.RecordPatterns
 import Agda.TypeChecking.Records
 import Agda.TypeChecking.Reduce
-import Agda.TypeChecking.Rewriting ( checkEquationValid, checkLocalRewriteRule, checkSmartWithRewriteRule, checkIsRewriteRelation )
+import Agda.TypeChecking.Rewriting ( checkLocalRewriteRule, checkSmartWithRewriteRule, checkIsRewriteRelation, isRewriteRelation )
 import Agda.TypeChecking.Rules.LHS
 import Agda.TypeChecking.Rules.LHS.Problem
 import Agda.TypeChecking.SizedTypes
@@ -304,19 +304,23 @@ checkDomain lamOrPi n xs e = do
 
         equalSort (getSort t) LockUniv
 
-    cxt <- getContext
-    let i = LocalRewriteInfo LRewUserWritten cxt n t
-
   -- For now, we disallow '@rewrite' domains on pi types
   -- In the future, this should be allowed only when the pi type is not in
   -- higher-order position (checked syntactically)
+
+    cxt <- getContext
+    let i = LRewInfoUserWritten cxt n t
 
     r <- case lamOrPi of
       PiNotLam | isRewrite r -> IsNotRewrite <$
         warnRule (LocalRewrite i) LocalRewriteOutsideTelescope
       _                                        -> pure r
 
-    rDom <- checkRewDom i r
+    rDom <- if isRewrite r then do
+        eq  <- runMaybeT $ checkIsRewriteRelation (LocalRewrite i) t
+        rew <- forA eq \ eq' -> checkLocalRewriteRule i eq'
+        pure $ RewDom LRewUserWritten <$> eq <*> fmap pure (join rew)
+      else pure Nothing
 
     return (rDom, t)
   where
@@ -326,27 +330,6 @@ checkDomain lamOrPi n xs e = do
         -- modify the new context entries
         modEnv (LamNotPi _) = workOnTypes
         modEnv PiNotLam     = id
-
-
-checkRewDom :: LocalRewriteInfo -> RewriteAnn -> TCM (Maybe RewDom)
-checkRewDom i@(LocalRewriteInfo o _ _ t) r = do
-  eq  <- checkEquationValid (LocalRewrite i) r t
-  rew <- forA eq \ eq' -> checkLocalRewriteRule i eq'
-  let rDom = RewDom o <$> eq <*> fmap pure (join rew)
-  pure rDom
-
-checkSmartRewDom :: Type -> TCM RewDom
-checkSmartRewDom eqTy = do
-  cxt <- getContext
-  let i = LocalRewriteInfo LRewSmartWith cxt Nothing eqTy
-
-  -- --smart-with rewrite rules are generated internally, so the rewrite
-  -- relation should always be correct.
-  eq  <- fromMaybeT __IMPOSSIBLE__ $!
-    checkIsRewriteRelation (LocalRewrite i) eqTy
-  rew <- checkSmartWithRewriteRule eqTy eq
-  let rdom = RewDom LRewSmartWith eq (pure rew)
-  pure rdom
 
 checkPiDomain :: ( LensLock a, LensModality a,  LensRewriteAnn a
                  , LensRelevance a)

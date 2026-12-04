@@ -269,11 +269,13 @@ instance EmbPrj SerialisableRewriteOrigin where
     _      -> malformed
 
 instance EmbPrj LocalRewriteInfo where
-  icod_ (LocalRewriteInfo a b c d) = icodeN 0 LocalRewriteInfo a b c d
+  icod_ (LRewInfoUserWritten a b c) = icodeN 0 LRewInfoUserWritten a b c
+  icod_ (LRewInfoSmartWith a b)     = icodeN 1 LRewInfoSmartWith a b
 
   value = vcase $ \case
-    N5 0 a b c d -> valuN LocalRewriteInfo a b c d
-    _            -> malformed
+    N4 0 a b c -> valuN LRewInfoUserWritten a b c
+    N3 0 a b   -> valuN LRewInfoSmartWith a b
+    _          -> malformed
 
 instance EmbPrj RewriteLHSNotNeutralReason
 

@@ -25,6 +25,7 @@ import Agda.TypeChecking.Conversion
 import Agda.TypeChecking.Constraints
 import Agda.TypeChecking.Pretty
 import Agda.TypeChecking.Primitive ( getRefl )
+import Agda.TypeChecking.Rewriting ( isRewriteRelation, checkSmartWithRewriteRule )
 import Agda.TypeChecking.Sort
 import Agda.TypeChecking.Telescope
 import Agda.TypeChecking.Warnings ( warning )
@@ -34,7 +35,7 @@ import Agda.Utils.List
 import Agda.Utils.Null
 
 import Agda.Utils.Impossible
-import Agda.TypeChecking.Rules.Term (checkSmartRewDom)
+import Agda.Utils.Maybe (fromMaybe)
 
 -- | @abstractType r a v b[v] = b@ where @v : a@.
 abstractType ::
@@ -117,7 +118,13 @@ buildRewToFreshDom rewn lhs aDom = do
     let r = IsRewrite empty RewFine
     let eqDom' = setRewriteAnn r $ setHiding Hidden $
           defaultDom (rewn, eqTy)
-    rd <- checkSmartRewDom eqTy
+
+    -- --smart-with rewrite rules are generated internally, so the rewrite
+    -- relation should always be correct.
+    eq  <- fromMaybe __IMPOSSIBLE__ <$!> isRewriteRelation eqTy
+    rew <- checkSmartWithRewriteRule RewIntroCheck eq
+
+    let rd = RewDom LRewSmartWith eq (pure rew)
     pure $ (dRew .~ pure rd) eqDom'
 
 -- | Instead of generalising the codomain, "smart with" generates local rewrite

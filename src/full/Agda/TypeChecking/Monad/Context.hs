@@ -49,7 +49,7 @@ import Agda.Utils.List1 (List1, pattern (:|))
 import qualified Agda.Utils.List1 as List1
 import qualified Agda.Utils.Set1 as Set1
 import Agda.Utils.Maybe
-import Agda.Utils.Monad (mzero, void)
+import Agda.Utils.Monad (mzero, void, MonadPlus)
 import Agda.Utils.Null (empty)
 import Agda.Utils.Size
 import Agda.Utils.Tuple
@@ -666,11 +666,12 @@ defaultAddLetBinding' isAxiom o x v t ret = do
 -- | If a rewrite rule turns out to be invalid, we either raise a warning (if
 --   we are checking it for the first time), or hard error (if we are
 --   rechecking a local rewrite rule after a substitution)
-illegalRule :: MonadWarning m => RewriteOrigin -> IllegalRewriteRuleReason
-            -> MaybeT m a
+illegalRule :: (MonadWarning m, MonadPlus m)
+  => RewriteOrigin -> IllegalRewriteRuleReason -> m a
 illegalRule s r
-  | isSmartWithRewrite s = typeError $
-    IllegalSmartWithRewriteRule (defName <$> s) r
+  | LocalRewrite i <- s
+  ,  lrewSmartWith $ lrewInfoOrigin i
+  = typeError $ IllegalSmartWithRewriteRule i r
   | otherwise = warnRule s r >> mzero
 
 -- | Warn about a rewrite rule

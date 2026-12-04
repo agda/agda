@@ -533,8 +533,10 @@ warningHighlighting' b w = case tcWarning w of
   RewriteMissingRule{}       -> confluenceErrorHighlighting w
   IllegalRewriteRule (GlobalRewrite x)                         _
     -> deadcodeHighlighting x
-  IllegalRewriteRule (LocalRewrite (LocalRewriteInfo _ _ x _)) _
+  IllegalRewriteRule (LocalRewrite (LRewInfoUserWritten _ x _)) _
     -> deadcodeHighlighting x
+  IllegalRewriteRule (LocalRewrite (LRewInfoSmartWith _ _)) _
+    -> mempty
   NotARewriteRule x _        -> deadcodeHighlighting x
   InferredLocalRewrite _ _   -> mempty
   SmartWithIdiom x           -> deadcodeHighlighting x

@@ -1,7 +1,7 @@
 SmartWithUIP2.agda:26.15-17: error: [IllegalSmartWithRewriteRule]
-Illegal --smart-with rewrite rule:
+Illegal '--smart-with' rewrite rule:
 
-  _ : hide ⟨⟩ x ≡ w  is not a legal rewrite rule, since the
+  hide ⟨⟩ x --> x' : x.A  is not a legal rewrite rule, since the
   left-hand side
     hide ⟨⟩ x
   reduces to

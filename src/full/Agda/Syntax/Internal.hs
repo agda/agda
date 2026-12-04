@@ -61,6 +61,12 @@ import Agda.Utils.Impossible
 -- * Function type domain
 ---------------------------------------------------------------------------
 
+-- | Whether we are checking a --smart-with rewrite rule for the first term
+--   or rechecking it after a pattern match (this is currently only relevant
+--   for error printing)
+data SmartWithRewritePhase = RewIntroCheck | RewRecheck
+  deriving (Show, Generic, Enum, Bounded)
+
 -- | Local rewrite rules are either user-written or introduced by
 --   'with'/'rewrite' under '--smart-with'
 data LocalRewriteOrigin = LRewUserWritten | LRewSmartWith
@@ -68,10 +74,10 @@ data LocalRewriteOrigin = LRewUserWritten | LRewSmartWith
 
 lrewUserWritten :: LocalRewriteOrigin -> Bool
 lrewUserWritten LRewUserWritten = True
-lrewUserWritten LRewSmartWith   = False
+lrewUserWritten LRewSmartWith{} = False
 
 lrewSmartWith :: LocalRewriteOrigin -> Bool
-lrewSmartWith LRewSmartWith   = True
+lrewSmartWith LRewSmartWith{} = True
 lrewSmartWith LRewUserWritten = False
 
 data RewDom' t = RewDom
@@ -2116,5 +2122,6 @@ instance NFData RewriteHead
 instance NFData LocalEquation
 instance NFData RewriteRule
 instance NFData LocalRewriteOrigin
+instance NFData SmartWithRewritePhase
 instance NFData RewDom
 instance NFData a => NFData (BlockedDepCheck a)

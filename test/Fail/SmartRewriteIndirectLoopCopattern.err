@@ -1,7 +1,7 @@
 SmartRewriteIndirectLoopCopattern.agda:18.1-10: error: [IllegalSmartWithRewriteRule]
-Illegal --smart-with rewrite rule:
+Illegal '--smart-with' rewrite rule:
 
-  _ : f x ≡ wah f  is not a legal rewrite rule, since the
+  f x --> wah f : Weird  is not a legal rewrite rule, since the
   right-hand side contains closures (lambdas or underapplied
   functions)
 
