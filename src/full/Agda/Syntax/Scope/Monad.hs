@@ -1,5 +1,9 @@
 {-# LANGUAGE NondecreasingIndentation #-}
 
+{-# OPTIONS_GHC -Wunused-imports #-}
+{-# OPTIONS_GHC -Wunused-matches #-}
+{-# OPTIONS_GHC -Wunused-binds #-}
+
 {-| The scope monad with operations.
 -}
 
@@ -7,25 +11,18 @@ module Agda.Syntax.Scope.Monad (module Agda.Syntax.Scope.Monad, module Agda.Synt
 
 import Prelude hiding (null)
 
-import Control.Monad.Except       ( MonadError, throwError, runExceptT )
-import Control.Monad.State        ( StateT, runStateT, gets, modify )
-import Control.Monad.Trans        ( MonadTrans, lift )
-import Control.Monad.IO.Class
+import Control.Monad.Except ( MonadError, throwError, runExceptT )
+import Control.Monad.State ( StateT, runStateT, gets, modify )
 
 import Data.Either ( partitionEithers )
-import Data.Foldable (all, traverse_)
-import qualified Data.List as List
-import Data.Map (Map)
-import qualified Data.HashMap.Strict as HMap
-import qualified Data.HashSet as HSet
-import qualified Data.Map as Map
-import Data.IORef
+import Data.HashMap.Strict qualified as HMap
+import Data.HashSet qualified as HSet
+import Data.List qualified as List
+import Data.Map ( Map )
+import Data.Map qualified as Map
 import Data.Maybe
-import Data.Set (Set)
-import qualified Data.Set as Set
-import Data.Traversable hiding (for)
+import Data.Set qualified as Set
 
-import Agda.Interaction.Options
 import Agda.Interaction.Options.Warnings
 
 import Agda.Syntax.Common
@@ -35,14 +32,14 @@ import Agda.Syntax.Fixity
 import Agda.Syntax.Notation
 import Agda.Syntax.Abstract.Name as A
 import Agda.Syntax.Abstract qualified as A
-import Agda.Syntax.Abstract (ScopeCopyInfo(..))
+import Agda.Syntax.Abstract ( ScopeCopyInfo(..) )
 import Agda.Syntax.Concrete as C
 import Agda.Syntax.Concrete.Fixity
 import Agda.Syntax.Concrete.Definitions ( DeclarationWarning(..) ,DeclarationWarning'(..) )
   -- TODO: move the relevant warnings out of there
 import Agda.Syntax.Scope.Base as A
 import Agda.Syntax.Scope.State
-import Agda.Syntax.Scope.UnusedImports (lookedupModule, registerModuleOpening)
+import Agda.Syntax.Scope.UnusedImports ( lookedupModule, registerModuleOpening )
 
 import Agda.TypeChecking.Monad.Base as I
 import Agda.TypeChecking.Monad.Builtin
@@ -51,26 +48,25 @@ import Agda.TypeChecking.Monad.Builtin
 import Agda.TypeChecking.Monad.Debug
 import Agda.TypeChecking.Monad.State
 import Agda.TypeChecking.Monad.Trace
-import Agda.TypeChecking.Positivity.Occurrence ( PragmaPolarities, Occurrence )
+import Agda.TypeChecking.Positivity.Occurrence ( PragmaPolarities )
 import Agda.TypeChecking.Warnings ( warning, warning' )
 
-import qualified Agda.Utils.AssocList as AssocList
+import Agda.Utils.AssocList qualified as AssocList
 import Agda.Utils.CallStack ( CallStack, HasCallStack, withCallerCallStack )
 import Agda.Utils.Functor
-import Agda.Utils.Lens
 import Agda.Utils.List
-import Agda.Utils.List1 (List1, pattern (:|), nonEmpty, toList)
-import Agda.Utils.List2 (List2(List2), toList)
-import qualified Agda.Utils.List1 as List1
-import qualified Agda.Utils.List2 as List2
+import Agda.Utils.List1 ( List1, pattern (:|), nonEmpty, toList)
+import Agda.Utils.List1 qualified as List1
+import Agda.Utils.List2 ( List2(List2) )
+import Agda.Utils.List2 qualified as List2
 import Agda.Utils.Maybe
 import Agda.Utils.Monad
 import Agda.Utils.Null
 import Agda.Utils.Set1 ( Set1 )
-import qualified Agda.Utils.Set1 as Set1
+import Agda.Utils.Set1 qualified as Set1
 import Agda.Utils.Singleton
 import Agda.Utils.Suffix as C
-import Agda.Utils.Tuple ((***), pattern Pair)
+import Agda.Utils.Tuple ( (***), pattern Pair )
 
 import Agda.Utils.Impossible
 
@@ -379,7 +375,7 @@ tryResolveName kinds names x = do
 
           Nothing -> return UnknownName
           Just (suffix , (d, a) :| []) -> return $ DefinedName a (upd d) suffix
-          Just (suffix , (d1,_) :| (d2,_) : sds) ->
+          Just (_suffix, (d1,_) :| (d2,_) : sds) ->
             throwAmb $ AmbiguousDeclName $ List2 d1 d2 $ map fst sds
 
   where
@@ -388,7 +384,7 @@ tryResolveName kinds names x = do
   -- @Just ns@: filter by membership in @ns@.
   filterNames :: forall a. (a -> AbstractName) -> [a] -> [a]
   filterNames = case names of
-    Nothing -> \ f -> id
+    Nothing -> \ _ -> id
     Just ns -> \ f -> filter $ (`Set1.member` ns) . A.qnameName . anameName . f
     -- lambda-dropped style by intention
   upd d = updateConcreteName d $ unqualify x
@@ -522,7 +518,7 @@ bindName'' acc kind meta x y = do
         DefinedName _ d _   -> clash $ ClashingAbstractName d
         VarName z _         -> clash $ ClashingQName $ A.qualify_ z
         FieldName       ds  -> ambiguous (== FldName) ds
-        ConstructorName i ds-> ambiguous (isJust . isConName) ds
+        ConstructorName _ ds-> ambiguous (isJust . isConName) ds
         PatternSynResName n -> ambiguous (== PatternSynName) n
         UnknownName         -> success
   let ns = if isNoName x then PrivateNS else localNameSpace acc
@@ -563,8 +559,8 @@ bindModule acc x m = do
   recomputeInverseScope
 
 -- | Bind a qualified module name. Adds it to the imports field of the scope.
-bindQModule :: Access -> C.QName -> A.ModuleName -> ScopeM ()
-bindQModule acc q m = do
+bindQModule :: C.QName -> A.ModuleName -> ScopeM ()
+bindQModule q m = do
   modifyCurrentScope $ \s -> s { scopeImports = Map.insert q m (scopeImports s) }
   recomputeInverseScope
 
@@ -1049,7 +1045,6 @@ applyImportDirectiveM m (ImportDirective rng usn' hdn' ren' public) scope0 = do
     -- Names and modules (abstract) in scope before the import.
     namesInScope   = (allNamesInScope scope :: ThingsInScope AbstractName)
     modulesInScope = (allNamesInScope scope :: ThingsInScope AbstractModule)
-    concreteNamesInScope = (Map.keys namesInScope ++ Map.keys modulesInScope :: [C.Name])
 
     -- AST versions of the concrete names passed as an argument.
     -- We get back a pair consisting of a list of missing exports first,

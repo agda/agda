@@ -27,6 +27,7 @@ import Agda.TypeChecking.Reduce
 import Agda.TypeChecking.Substitute
 import Agda.TypeChecking.Telescope
 import Agda.TypeChecking.Primitive.Cubical.Base
+import Agda.TypeChecking.ProjectionLike (computeDefType)
 
 import Agda.Utils.Functor
 import Agda.Utils.Impossible
@@ -199,7 +200,9 @@ instance PatternFrom Term NLPat where
           [x]     | f == lsuc -> done
           [x , y] | f == lmax -> done
           _                   -> do
-            ft <- defType <$> getConstInfo f
+            -- 'f' could be a projection-like function so we need to compute
+            -- its type
+            ft <- computeDefType f es
             PDef f <$> patternFrom r1 r1 k0 k1 (ft , Def f) es
       (_ , Con c ci vs) | isAlwaysSing r1 -> done
       (_ , Con c ci vs) -> do
