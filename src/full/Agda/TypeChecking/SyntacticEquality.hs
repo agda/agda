@@ -47,8 +47,8 @@ import qualified Agda.Utils.SmallSet as SmallSet
 -- | Syntactic equality check for terms, extended with restricted module-copy
 -- forwarding.  A successful copy comparison keeps the original terms in the
 -- continuation; they are definitionally equal but need not be syntactically
--- identical.  If syntactic equality
--- checking has fuel left, then 'checkSyntacticEquality' behaves as if
+-- identical.  Except for this forwarding case, when syntactic equality
+-- checking has fuel left, 'checkSyntacticEquality' behaves as if
 -- it were implemented in the following way (which does not match the
 -- given type signature), only that @v@ and @v'@ are only fully
 -- instantiated to the depth where they are equal (and the amount of
@@ -202,25 +202,27 @@ instance SynEq Term where
 simpleCopy :: QName -> QName -> Elims -> ReduceM (Maybe Term)
 simpleCopy f target es = do
   info <- getConstInfo f
-  allowed <- viewTC eAllowedReductions
-  permitted <- shouldReduceDef f
   case theDef info of
     def@Function{ funClauses = [cl] }
-      | defCopy info, permitted, not (isIrrelevant info)
-      , not (defNonterminating info) || NonTerminatingReductions `SmallSet.member` allowed
-      , FunctionReductions `SmallSet.member` allowed
-      , RecursiveReductions `SmallSet.member` allowed || definitelyNonRecursive_ def ||
-          (isInlineFun def && InlineReductions `SmallSet.member` allowed)
+      | defCopy info, not (isIrrelevant info)
       , knownNonProp (getSort $ defType info)
       , null (namedClausePats cl), EmptyTel <- clauseTel cl
       , Just (Def g fixed) <- clauseBody cl, g == target
       , length (take 33 fixed) <= 32, length (take 33 es) <= 32
       , all isApply fixed, all isApply es -> do
-          open <- getOpenMetas
-          targetInfo <- getConstInfo g
-          if not (null open) || isJust (isProjection_ $ theDef targetInfo)
-            then pure Nothing
-            else pure $ Just $ Def g (fixed ++ es)
+          allowed <- viewTC eAllowedReductions
+          permitted <- shouldReduceDef f
+          let canUnfold = permitted &&
+                (not (defNonterminating info) || NonTerminatingReductions `SmallSet.member` allowed) &&
+                FunctionReductions `SmallSet.member` allowed &&
+                (RecursiveReductions `SmallSet.member` allowed || definitelyNonRecursive_ def ||
+                   (isInlineFun def && InlineReductions `SmallSet.member` allowed))
+          if not canUnfold then pure Nothing else do
+            open <- getOpenMetas
+            targetInfo <- getConstInfo g
+            if not (null open) || isJust (isProjection_ $ theDef targetInfo)
+              then pure Nothing
+              else pure $ Just $ Def g (fixed ++ es)
     _ -> pure Nothing
   where
     isApply Apply{} = True
