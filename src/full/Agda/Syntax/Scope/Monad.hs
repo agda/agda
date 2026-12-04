@@ -563,8 +563,8 @@ bindModule acc x m = do
   recomputeInverseScope
 
 -- | Bind a qualified module name. Adds it to the imports field of the scope.
-bindQModule :: Access -> C.QName -> A.ModuleName -> ScopeM ()
-bindQModule acc q m = do
+bindQModule :: C.QName -> A.ModuleName -> ScopeM ()
+bindQModule q m = do
   modifyCurrentScope $ \s -> s { scopeImports = Map.insert q m (scopeImports s) }
   recomputeInverseScope
 

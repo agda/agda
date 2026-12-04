@@ -2476,7 +2476,7 @@ scopeCheckImport r x as open dir =
 
          _ -> do
            -- Don't bind if @import ... as _@ with "no name"
-           whenNothing as $ bindQModule (privateAccessInserted) x m
+           whenNothing as $ bindQModule x m
            return (x, noRange, Nothing)
 
       -- Open if specified, otherwise apply import directives
