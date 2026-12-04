@@ -205,9 +205,12 @@ simpleCopy f target es = do
   allowed <- viewTC eAllowedReductions
   permitted <- shouldReduceDef f
   case theDef info of
-    Function{ funClauses = [cl] }
+    def@Function{ funClauses = [cl] }
       | defCopy info, permitted, not (isIrrelevant info)
+      , not (defNonterminating info) || NonTerminatingReductions `SmallSet.member` allowed
       , FunctionReductions `SmallSet.member` allowed
+      , RecursiveReductions `SmallSet.member` allowed || definitelyNonRecursive_ def ||
+          (isInlineFun def && InlineReductions `SmallSet.member` allowed)
       , knownNonProp (getSort $ defType info)
       , null (namedClausePats cl), EmptyTel <- clauseTel cl
       , Just (Def g fixed) <- clauseBody cl, g == target
