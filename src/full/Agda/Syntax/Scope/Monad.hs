@@ -1,6 +1,8 @@
 {-# LANGUAGE NondecreasingIndentation #-}
 
 {-# OPTIONS_GHC -Wunused-imports #-}
+{-# OPTIONS_GHC -Wunused-matches #-}
+{-# OPTIONS_GHC -Wunused-binds #-}
 
 {-| The scope monad with operations.
 -}
@@ -373,7 +375,7 @@ tryResolveName kinds names x = do
 
           Nothing -> return UnknownName
           Just (suffix , (d, a) :| []) -> return $ DefinedName a (upd d) suffix
-          Just (suffix , (d1,_) :| (d2,_) : sds) ->
+          Just (_suffix, (d1,_) :| (d2,_) : sds) ->
             throwAmb $ AmbiguousDeclName $ List2 d1 d2 $ map fst sds
 
   where
@@ -382,7 +384,7 @@ tryResolveName kinds names x = do
   -- @Just ns@: filter by membership in @ns@.
   filterNames :: forall a. (a -> AbstractName) -> [a] -> [a]
   filterNames = case names of
-    Nothing -> \ f -> id
+    Nothing -> \ _ -> id
     Just ns -> \ f -> filter $ (`Set1.member` ns) . A.qnameName . anameName . f
     -- lambda-dropped style by intention
   upd d = updateConcreteName d $ unqualify x
@@ -516,7 +518,7 @@ bindName'' acc kind meta x y = do
         DefinedName _ d _   -> clash $ ClashingAbstractName d
         VarName z _         -> clash $ ClashingQName $ A.qualify_ z
         FieldName       ds  -> ambiguous (== FldName) ds
-        ConstructorName i ds-> ambiguous (isJust . isConName) ds
+        ConstructorName _ ds-> ambiguous (isJust . isConName) ds
         PatternSynResName n -> ambiguous (== PatternSynName) n
         UnknownName         -> success
   let ns = if isNoName x then PrivateNS else localNameSpace acc
@@ -1043,7 +1045,6 @@ applyImportDirectiveM m (ImportDirective rng usn' hdn' ren' public) scope0 = do
     -- Names and modules (abstract) in scope before the import.
     namesInScope   = (allNamesInScope scope :: ThingsInScope AbstractName)
     modulesInScope = (allNamesInScope scope :: ThingsInScope AbstractModule)
-    concreteNamesInScope = (Map.keys namesInScope ++ Map.keys modulesInScope :: [C.Name])
 
     -- AST versions of the concrete names passed as an argument.
     -- We get back a pair consisting of a list of missing exports first,
