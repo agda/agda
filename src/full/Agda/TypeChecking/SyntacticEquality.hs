@@ -223,7 +223,10 @@ simpleCopy f target es = do
           if not canUnfold then pure Nothing else do
             open <- getOpenMetas
             targetInfo <- getConstInfo g
-            if not (null open) || isJust (isProjection_ $ theDef targetInfo)
+            let targetDef = case theDef targetInfo of
+                  AbstractDefn d -> d
+                  d              -> d
+            if not (null open) || isJust (isProjection_ targetDef)
               then pure Nothing
               else pure $ Just fixed
     _ -> pure Nothing
