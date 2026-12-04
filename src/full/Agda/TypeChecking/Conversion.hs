@@ -52,7 +52,6 @@ import Agda.TypeChecking.Implicit (implicitArgs)
 import Agda.TypeChecking.Irrelevance
 import Agda.TypeChecking.Primitive
 import Agda.TypeChecking.ProjectionLike
-import Agda.TypeChecking.Opacity (hasAccessibleDef)
 import Agda.TypeChecking.Warnings (MonadWarning)
 import Agda.TypeChecking.Conversion.Errors
 import Agda.Interaction.Options
@@ -656,20 +655,20 @@ cheapTerm a b = do
 -- body, matches recursively, or reduces an argument.
 cheapReduce :: Term -> CheapComparison (Maybe Term)
 cheapReduce (Def f es) = do
+  -- Inaccessible definitions are already hidden by getConstInfo.
   info <- lift $ getConstInfo f
   allowed <- lift $ viewTC eAllowedReductions
-  accessible <- lift $ hasAccessibleDef f
   permitted <- lift $ shouldReduceDef f
   case (theDef info, getSort $ defType info) of
     (def@Function{ funClauses = _ : _, funCompiled = Just (CC.Done _ _ xs (Var 0 []))
                  , funTerminates = Just True }, s)
-      | accessible, permitted, not (defCopy info), not (isIrrelevant info)
+      | permitted, not (defCopy info), not (isIrrelevant info)
       , knownNonProp s
       , RecursiveReductions `SmallSet.member` allowed ||
           (definitelyNonRecursive_ def && FunctionReductions `SmallSet.member` allowed) ->
           arguments xs es Nothing
     (Primitive{ primAbstr = ConcreteDef, primName = PrimNatPlus }, _)
-      | accessible, permitted, FunctionReductions `SmallSet.member` allowed
+      | permitted, FunctionReductions `SmallSet.member` allowed
       , not (isIrrelevant info)
       , [Apply (Arg _ (Lit (LitNat x))), Apply (Arg _ (Lit (LitNat y)))] <- es
       , x >= 0, x <= 1024, y >= 0, y <= 1024 -> pure $ Just $ Lit $ LitNat (x + y)
