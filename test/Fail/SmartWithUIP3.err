@@ -2,8 +2,8 @@ SmartWithUIP3.agda:25.1-26.32: error: [IllegalSmartWithRewriteRule]
 Illegal '--smart-with' rewrite rule:
 
   u --> ... : Unit  is not a legal rewrite rule, since the
-  left-hand side occurs in the right-hand side or an earlier
-  '--smart-with' rewrite rule
+  left-hand side occurs in the earlier '--smart-with' rewrite rule 
+  hide u x --> x : x.A
 
 when checking that the clause
 SmartWithUIP3.-rewrite48 {_} {x = x} u eq _ refl with ⟨⟩ <- u

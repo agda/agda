@@ -184,10 +184,16 @@ prettyIllegal q reason = do
       , pwords "local rewrite rules are (currently) only allowed in module telescopes. Consider creating an anonymous module"
       ]
 
-    SmartWithOccursFail -> (fsep . concat)
+    SmartWithOccursFail i -> (fsep . concat) $
       [ illegalSince q
-      , pwords "the left-hand side occurs in the right-hand side or an earlier '--smart-with' rewrite rule"
-      ]
+      , pwords "the left-hand side occurs in"
+      ] ++ prettyInfo i
+      where
+        prettyInfo OccursInRHS         = [pwords "the right-hand side"]
+        prettyInfo (OccursInEarlier i) =
+          [ pwords "the earlier '--smart-with' rewrite rule"
+          , ["", prettyTCM i]
+          ]
 
 instance PrettyTCM LocalRewriteInfo where
   prettyTCM = \case

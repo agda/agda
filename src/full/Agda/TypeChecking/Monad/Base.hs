@@ -6324,10 +6324,16 @@ data IllegalRewriteRuleReason
   | BeforeMutualFunctionDefinition QName
   | DuplicateRewriteRule
   | LocalRewriteOutsideTelescope
-  | SmartWithOccursFail
-  -- ^ TODO: Make this error message not awful
+  | SmartWithOccursFail SmartWithOccursFailInfo
   | RHSContainsClosures
     deriving (Show, Generic)
+
+-- | Whether the --smart-with occurs fail was due to the LHS occuring in the
+--   RHS or an earlier --smart-with rewrite
+data SmartWithOccursFailInfo
+  = OccursInRHS
+  | OccursInEarlier LocalRewriteInfo
+  deriving (Show, Generic)
 
 -- | Boolean flag whether a name is ambiguous.
 data IsAmbiguous
@@ -7645,6 +7651,7 @@ instance NFData SerialisableRewriteOrigin
 instance NFData LocalRewriteInfo
 instance NFData RewriteLHSNotNeutralReason
 instance NFData IllegalRewriteRuleReason
+instance NFData SmartWithOccursFailInfo
 instance NFData IncorrectTypeForRewriteRelationReason
 instance NFData GHCBackendError
 instance NFData JSBackendError

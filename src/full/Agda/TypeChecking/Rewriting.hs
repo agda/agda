@@ -280,25 +280,29 @@ addLocalRewriteToFresh rew cont = do
 --
 --   Assumes LHS of rewrite rule is neutral and telescope of rewrite rule
 --   is empty
-occursCheckSmartWithRewrite :: RewriteRule -> TCM Bool
+occursCheckSmartWithRewrite ::
+  RewriteRule -> TCM (Maybe SmartWithOccursFailInfo)
 occursCheckSmartWithRewrite r = do
   tel  <- getContextTelescope
   let eqs = rewDomEq <$> smartWithRewDoms tel
-  -- Invariant: LHS of new local rewrite rule should not occur on the RHS of
-  -- itself, or the LHS/RHS of any prior local rewrite rule
-  --
-  -- We can check this by rewriting the LHS to a fresh variable and doing
-  -- an occurs check (rewriting to a fresh variable should never unblock
-  -- any other reductions).
-  let toCheck = rewRHS r : (lEqLHS <$> eqs) ++ (lEqRHS <$> eqs)
+      lhsCheck eq = (lEqLHS eq, OccursInEarlier $ LRewInfoSmartWith RewRecheck eq)
+      rhsCheck eq = (lEqRHS eq, OccursInEarlier $ LRewInfoSmartWith RewRecheck eq)
+      -- Invariant: LHS of new local rewrite rule should not occur on the RHS of
+      -- itself, or the LHS/RHS of any prior local rewrite rule
+      --
+      -- We can check this by rewriting the LHS to a fresh variable and doing
+      -- an occurs check (rewriting to a fresh variable should never unblock
+      -- any other reductions).
+      toCheck = (rewRHS r, OccursInRHS) :
+          (lhsCheck <$> eqs) ++ (rhsCheck <$> eqs)
 
   reportSDoc "rewriting" 30 $ "Occurs checking rewrite rule:"
-  fmap (not . or) $ forM toCheck \t -> do
+  listToMaybe <$> flip mapMaybeM toCheck \(t, i) -> do
     -- We really do need to 'normalise' here so we don't miss a variable.
     -- 'reduce' is not enough!
     t' <- addLocalRewriteToFresh r $ normalise $ raise 1 t
     let fvs = freeVarSet t'
-    pure $ 0 `VarSet.member` fvs
+    pure $ boolToMaybe (0 `VarSet.member` fvs) i
 
 -- | Check a --smart-with local rewrite rule
 checkSmartWithRewriteRule ::
@@ -357,8 +361,9 @@ checkSmartWithCriteria o lhs rew = do
     illegalRule o RHSContainsClosures
 
   -- Occurs checks
-  unlessM (lift $ occursCheckSmartWithRewrite rew) $
-    illegalRule o SmartWithOccursFail
+  whenJustM (lift $ occursCheckSmartWithRewrite rew) $ \i ->
+    illegalRule o $ SmartWithOccursFail i
+
 
 -- | Decide whether a term contains closures (lambdas or underapplied
 --   functions, unguarded by a stuck computation)

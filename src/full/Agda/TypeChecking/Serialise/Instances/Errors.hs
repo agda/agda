@@ -298,7 +298,7 @@ instance EmbPrj IllegalRewriteRuleReason where
     BeforeMutualFunctionDefinition a            -> icodeN 14 BeforeMutualFunctionDefinition a
     DuplicateRewriteRule                        -> icodeN 15 DuplicateRewriteRule
     LocalRewriteOutsideTelescope                -> icodeN 16 LocalRewriteOutsideTelescope
-    SmartWithOccursFail                         -> icodeN 17 SmartWithOccursFail
+    SmartWithOccursFail a                       -> icodeN 17 SmartWithOccursFail a
     LHSNotNeutral a                             -> icodeN 18 LHSNotNeutral a
     RHSContainsClosures                         -> icodeN 19 RHSContainsClosures
     IntervalVariablesPresent a                  -> icodeN 20 IntervalVariablesPresent a
@@ -321,11 +321,21 @@ instance EmbPrj IllegalRewriteRuleReason where
     N2 14 a  -> valuN BeforeMutualFunctionDefinition a
     N1 15    -> valuN DuplicateRewriteRule
     N1 16    -> valuN LocalRewriteOutsideTelescope
-    N1 17    -> valuN SmartWithOccursFail
+    N2 17 a  -> valuN SmartWithOccursFail a
     N2 18 a  -> valuN LHSNotNeutral a
     N1 19    -> valuN RHSContainsClosures
     N2 20 a  -> valuN IntervalVariablesPresent a
     _        -> malformed
+
+instance EmbPrj SmartWithOccursFailInfo where
+  icod_ = \case
+    OccursInRHS       -> icodeN 0 OccursInRHS
+    OccursInEarlier a -> icodeN 1 OccursInEarlier a
+
+  value = vcase $ \case
+    N1 0   -> valuN OccursInRHS
+    N2 1 a -> valuN OccursInEarlier a
+    _      -> malformed
 
 instance EmbPrj OptionWarning where
   icod_ = \case
