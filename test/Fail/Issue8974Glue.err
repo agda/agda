@@ -1,0 +1,9 @@
+Issue8974Glue.agda:22.18-48: error: [UnequalTerms]
+The terms
+  s
+and
+  s′
+are not equal at type T
+when checking that the expression
+λ _ → prim^glue {φ = i} (λ _ → s) tt has type
+prim^glue (λ ._ → s) tt ≡ prim^glue (λ ._ → s′) tt
