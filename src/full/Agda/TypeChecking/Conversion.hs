@@ -12,6 +12,7 @@ module Agda.TypeChecking.Conversion
   where
 
 import Control.Monad.Except ( MonadError(..) )
+import Control.Monad.State.Strict (StateT, evalStateT, get, put, lift)
 
 import Data.Function (on)
 import Data.IntMap (IntMap)
@@ -23,6 +24,7 @@ import qualified Data.Set    as Set
 import Agda.Syntax.Common
 import Agda.Syntax.Internal
 import Agda.Syntax.Internal.MetaVars
+import Agda.Syntax.Literal (Literal(..))
 import Agda.Syntax.Translation.InternalToAbstract (reify)
 
 import Agda.TypeChecking.Monad
@@ -35,6 +37,7 @@ import qualified Agda.TypeChecking.SyntacticEquality as SynEq
 import Agda.TypeChecking.Telescope
 import Agda.TypeChecking.Constraints
 import Agda.TypeChecking.Conversion.Pure (pureCompareAs, runPureConversion)
+import qualified Agda.TypeChecking.CompiledClause as CC
 import Agda.TypeChecking.Forcing (isForced, nextIsForced)
 import Agda.TypeChecking.Free
 import Agda.TypeChecking.Free.Reduce (forceNonDepSort, IsFree (..))
@@ -70,6 +73,7 @@ import Agda.Utils.Size
 import Agda.Utils.Tuple
 import Agda.Utils.Unsafe ( unsafeComparePointers )
 import qualified Agda.Utils.VarSet as VarSet
+import qualified Agda.Utils.SmallSet as SmallSet
 import Agda.Utils.ExpandCase
 
 import Agda.Utils.Impossible
@@ -574,7 +578,110 @@ computeRewHeadType  telSize (RewVarHead x)  es  es' = typeOfBV $ x + telSize
 -- | Syntax directed equality on atomic values
 --
 compareAtom :: Comparison -> CompareAs -> Term -> Term -> TCM ()
-compareAtom cmp t m n =
+compareAtom cmp t m n = do
+  -- A successful invariant comparison of arguments proves congruence without
+  -- unfolding the function.  Wait until type-directed record and function
+  -- comparison has run, since it can avoid comparing large unused arguments.
+  -- Keep the shortcut out of pure conversion and do not accept it with open
+  -- metas: ordinary conversion may need to assign even irrelevant metas.
+  pureMode <- viewTC ePureConversion
+  success <- case (cmp, pureMode, m, n) of
+    (CmpEq, False, Def f es, Def g es') | f == g -> do
+      equal <- evalStateT (cheapElims es es') 256
+      if not equal then pure False else do
+        def <- getConstInfo f
+        case theDef def of
+          Function{} | not (isJust $ isRelevantProjection_ def) ->
+            null <$> getOpenMetas
+          _ -> pure False
+    _ -> pure False
+  if success then whenProfile Profile.Conversion $ tick "compare bounded congruence"
+             else compareAtomReduced cmp t m n
+
+-- A deliberately incomplete congruence check.  The shared budget covers all
+-- traversed syntax and every attempted reduction; exhaustion means
+-- unknown, never inequality.  In particular, do not call the general reducer
+-- here: even a single call can expand an arbitrarily large term.
+type CheapComparison = StateT Int TCM
+
+cheapStep :: CheapComparison Bool
+cheapStep = do
+  n <- get
+  if n <= 0 then pure False else put (n - 1) >> pure True
+
+cheapElims :: Elims -> Elims -> CheapComparison Bool
+cheapElims [] [] = pure True
+cheapElims (e : es) (e' : es') = do
+  fuel <- cheapStep
+  if not fuel then pure False else do
+    equal <- case (e, e') of
+      (Apply (Arg ai a), Apply (Arg ai' a')) | SynEq.sameSyntacticArgInfo ai ai' -> cheapTerm a a'
+      (Proj _ f, Proj _ g) -> pure (f == g)
+      (IApply u v r, IApply u' v' r') -> do
+        x <- cheapTerm u u'
+        y <- if x then cheapTerm v v' else pure False
+        if y then cheapTerm r r' else pure False
+      _ -> pure False
+    if equal then cheapElims es es' else pure False
+cheapElims _ _ = pure False
+
+cheapTerm :: Term -> Term -> CheapComparison Bool
+cheapTerm a b = do
+  fuel <- cheapStep
+  if not fuel then pure False else
+    if unsafeComparePointers a b then pure True else case (a, b) of
+      (Var i es, Var j fs) | i == j -> cheapElims es fs
+      (Def f es, Def g fs) | f == g -> cheapElims es fs
+      (Con c _ es, Con d _ fs) | c == d -> cheapElims es fs
+      (MetaV x es, MetaV y fs) | x == y -> cheapElims es fs
+      (Lit (LitNat x), Lit (LitNat y)) ->
+        pure (0 <= x && x <= 1024 && 0 <= y && y <= 1024 && x == y)
+      (DontCare x, DontCare y) -> cheapTerm x y
+      _ -> do
+        x <- cheapReduce a
+        case x of
+          Just a' -> cheapTerm a' b
+          Nothing -> do
+            y <- cheapReduce b
+            maybe (pure False) (cheapTerm a) y
+
+-- Reduce completely applied identity-shaped case trees and small literal
+-- additions.  Identity arguments consume the same budget as comparison; the
+-- bounds on literals limit arithmetic work.  Neither case substitutes into a
+-- body, matches recursively, or reduces an argument.
+cheapReduce :: Term -> CheapComparison (Maybe Term)
+cheapReduce (Def f es) = do
+  -- Inaccessible definitions are already hidden by getConstInfo.
+  info <- lift $ getConstInfo f
+  allowed <- lift $ viewTC eAllowedReductions
+  permitted <- lift $ shouldReduceDef f
+  case (theDef info, getSort $ defType info) of
+    (def@Function{ funClauses = _ : _, funCompiled = Just (CC.Done _ _ xs (Var 0 []))
+                 , funTerminates = Just True }, s)
+      | permitted, not (defCopy info), not (isIrrelevant info)
+      , knownNonProp s
+      , RecursiveReductions `SmallSet.member` allowed ||
+          (definitelyNonRecursive_ def && FunctionReductions `SmallSet.member` allowed) ->
+          arguments xs es Nothing
+    (Primitive{ primAbstr = ConcreteDef, primName = PrimNatPlus }, _)
+      | permitted, FunctionReductions `SmallSet.member` allowed
+      , not (isIrrelevant info)
+      , [Apply (Arg _ (Lit (LitNat x))), Apply (Arg _ (Lit (LitNat y)))] <- es
+      , x >= 0, x <= 1024, y >= 0, y <= 1024 -> pure $ Just $ Lit $ LitNat (x + y)
+    _ -> pure Nothing
+  where
+    knownNonProp s@Univ{} = not (isProp s)
+    knownNonProp s@Inf{} = not (isProp s)
+    knownNonProp _ = False
+    arguments [] [] result = pure result
+    arguments (_ : xs) (Apply (Arg _ x) : ys) _ = do
+      fuel <- cheapStep
+      if fuel then arguments xs ys (Just x) else pure Nothing
+    arguments _ _ _ = pure Nothing
+cheapReduce _ = pure Nothing
+
+compareAtomReduced :: Comparison -> CompareAs -> Term -> Term -> TCM ()
+compareAtomReduced cmp t m n =
   verboseBracket "tc.conv.atom" 20 "compareAtom" $
   -- if a PatternErr is thrown, rebuild constraint!
   (catchConstraint (ValueCmp cmp t m n) :: TCM () -> TCM ()) $ do
