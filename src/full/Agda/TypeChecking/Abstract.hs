@@ -25,6 +25,7 @@ import Agda.TypeChecking.Conversion
 import Agda.TypeChecking.Constraints
 import Agda.TypeChecking.Pretty
 import Agda.TypeChecking.Primitive ( getRefl )
+import Agda.TypeChecking.Rewriting ( isRewriteRelation, checkSmartWithRewriteRule )
 import Agda.TypeChecking.Sort
 import Agda.TypeChecking.Telescope
 import Agda.TypeChecking.Warnings ( warning )
@@ -34,6 +35,7 @@ import Agda.Utils.List
 import Agda.Utils.Null
 
 import Agda.Utils.Impossible
+import Agda.Utils.Maybe (fromMaybe)
 
 -- | @abstractType r a v b[v] = b@ where @v : a@.
 abstractType ::
@@ -66,6 +68,102 @@ piAbstractTerm info v a b = do
         , nest 2 $ "-->" <+> (text . show) fun ]
   return fun
 
+-- | Build an equality type from the given term to a fresh variable bound by
+--   the given dom
+--   The sort of the type is left as an unsolved meta
+buildEqToFreshDom
+  :: Term
+    -- ^ LHS of the equality
+  -> Dom (ArgName, Type)
+    -- ^ Dom of fresh variable
+  -> TCM Type
+    -- ^ Constructed equality type
+buildEqToFreshDom lhs aDom = do
+  primEqName <- primEqualityName
+  primEqTy <- defType <$> getConstInfo primEqName
+  TelV primEqTel _ <- telView primEqTy
+  -- E.g. @primEqTy = primEqTel → Set a@
+  -- where @primEqTel = {a : Level} {A : Set a} (x y : A)@.
+
+  let a = snd $ unDom aDom
+
+  addContext aDom $ do
+    tel  <- newTelMeta (telFromList $ dropEnd 3 $ telToList primEqTel)
+    let !eq = Def primEqName $! map' Apply $! map' (setHiding Hidden) tel
+                  ++! [ setHiding Hidden $ defaultArg $ raise 1 $ unEl a
+                    , defaultArg (raise 1 lhs)
+                    , defaultArg (var 0)
+                    ]
+    sort <- newSortMeta
+    return $ El sort eq
+
+-- | Build a local rewrite rule dom from the given term to a fresh variable
+--   bound by the given dom
+buildRewToFreshDom ::
+     String
+    -- ^ Name of local rewrite rule
+  -> Term
+    -- ^ LHS of local rewrite rule
+  -> Dom (ArgName, Type)
+    -- ^ Dom of fresh variable
+  -> TCM (Dom (ArgName, Type))
+    -- ^ Dom of local rewrite rule
+buildRewToFreshDom rewn lhs aDom = do
+  eqTy <- buildEqToFreshDom lhs aDom
+
+  addContext aDom $ do
+    -- Unlike plain with-abstraction, we do not recheck the with function
+    -- type later, so we need to check the type against the sort!
+    checkType eqTy
+    let r = IsRewrite empty RewFine
+    let eqDom' = setRewriteAnn r $ setHiding Hidden $
+          defaultDom (rewn, eqTy)
+
+    -- --smart-with rewrite rules are generated internally, so the rewrite
+    -- relation should always be correct.
+    eq  <- fromMaybe __IMPOSSIBLE__ <$!> isRewriteRelation eqTy
+    rew <- checkSmartWithRewriteRule RewIntroCheck eq
+
+    let rd = RewDom LRewSmartWith eq (pure rew)
+    pure $ (dRew .~ pure rd) eqDom'
+
+-- | Instead of generalising the codomain, "smart with" generates local rewrite
+--   rules.
+piSmartAbstract :: Arg (Term, EqualityView) -> Type -> TCM Type
+piSmartAbstract (Arg info (v, OtherType a)) b = do
+  let aDom = setArgInfo info $ defaultDom ("w", a)
+
+  -- manufacture the rewrite @v ≡ w@
+  eqDom <- buildRewToFreshDom "eq" v aDom
+
+  pure $ mkPi aDom $ mkPi eqDom $ raise 2 b
+piSmartAbstract (Arg info (v, IdiomType a)) b = do
+  let aDom = setArgInfo info $ defaultDom ("w", a)
+
+  -- manufacture the rewrite @v ≡ w@
+  eqDom <- setHiding NotHidden <$> buildRewToFreshDom "eq" v aDom
+
+  pure $ mkPi aDom $ mkPi eqDom $ raise 2 b
+piSmartAbstract (Arg info (prf,
+  EqualityViewType eqt@(EqualityTypeData r _ _ _ (Arg _ a) (Arg vInfo v) _))) b = do
+  s <- sortOf a
+  let prfTy = equalityUnview eqt
+  let vTy   = El s a
+
+  let aDom = setArgInfo info $ defaultDom ("w", vTy)
+
+  -- manufacture the rewrite @v ≡ w@
+  eqDom <- buildRewToFreshDom "w-eq" v aDom
+
+  let pDom = setArgInfo info $ defaultDom ("prf", raise 2 prfTy)
+
+  -- manufacture the type @prf ≡ refl@
+  eqpDom <- addContext [aDom, eqDom] $
+    buildRewToFreshDom "prf-eq" (raise 2 prf) pDom
+
+  pure $ mkPi aDom $ mkPi eqDom $ mkPi pDom $ mkPi eqpDom $ raise 4 b
+
+
 -- | @piAbstract (v, a) b[v] = (w : a) -> b[w]@
 --
 --   For the inspect idiom, it does something special:
@@ -79,37 +177,28 @@ piAbstract :: Arg (Term, EqualityView) -> Type -> TCM Type
 piAbstract (Arg info (v, OtherType a)) b = piAbstractTerm info v a b
 piAbstract (Arg info (v, IdiomType a)) b = do
   refl <- getRefl
-  eq <- addContext ("w" :: String, defaultDom a) $ do
-    -- manufacture the type @w ≡ v@
-    eqName <- primEqualityName
-    eqTy <- defType <$> getConstInfo eqName
-    -- E.g. @eqTy = eqTel → Set a@ where @eqTel = {a : Level} {A : Set a} (x y : A)@.
-    TelV eqTel _ <- telView eqTy
-    tel  <- newTelMeta (telFromList $ dropEnd 3 $ telToList eqTel)
-    let !eq = Def eqName $! map' Apply $! map' (setHiding Hidden) tel
-                 -- we write `v ≡ w` because this equality is typically used to
-                 -- get `v` to unfold to whatever pattern was used to refine `w`
-                 -- in a with-clause.
-                 -- If we were to write `w ≡ v`, we would often need to take the
-                 -- symmetric of the proof we get to make use of `rewrite`.
-                 ++! [ setHiding Hidden $ defaultArg $ raise 1 $ unEl a
-                    , defaultArg (raise 1 v)
-                    , defaultArg (var 0)
-                    ]
-    -- Since the result of this function will be type-checked in
-    -- `withFunctionType`, we can be a little lazy here and put
-    -- a meta for the sort.
-    sort <- newSortMeta
-    return $ El sort eq
+  let aDom = defaultDom ("w" :: String, a)
+
+  -- manufacture the type @w ≡ v@
+
+  -- Since the result of this function will be type-checked in
+  -- `withFunctionType`, we can be a little lazy here and not check the type
+  -- against the sort meta
+  eq <- buildEqToFreshDom v aDom
+  -- we write `v ≡ w` because this equality is typically used to
+  -- get `v` to unfold to whatever pattern was used to refine `w`
+  -- in a with-clause.
+  -- If we were to write `w ≡ v`, we would often need to take the
+  -- symmetric of the proof we get to make use of `rewrite`.
 
   -- ncf, 2026-01-12: we abstract over v as w first, then over @refl w@
   -- at type @v ≡ w@ so that we only replace those @refl v@ subterms of
   -- the original term that become ill-typed after abstracting v.
   b <- abstractType empty a v b
-  b <- addContext ("w" :: String, defaultDom a) $
+  b <- addContext aDom $
          abstractType empty eq (refl (defaultArg (var 0))) b
 
-  pure $ mkPi (setHiding (getHiding info) $ defaultDom ("w", a))
+  pure $ mkPi (setHiding (getHiding info) $ aDom)
        $ mkPi (setHiding NotHidden        $ defaultDom ("eq", eq))
        $ b
 piAbstract (Arg info (prf, EqualityViewType eqt@(EqualityTypeData r _ _ _ (Arg _ a) v _))) b = do

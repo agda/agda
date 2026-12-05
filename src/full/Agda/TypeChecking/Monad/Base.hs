@@ -5307,7 +5307,7 @@ data Warning
     -- ^ Confluence checking with @--cubical@ might be incomplete.
   | NotARewriteRule C.QName IsAmbiguous
     -- ^ 'IllegalRewriteRule' detected during scope checking.
-  | IllegalRewriteRule SerialisableRewriteSource IllegalRewriteRuleReason
+  | IllegalRewriteRule SerialisableRewriteOrigin IllegalRewriteRuleReason
   | RewriteNonConfluent Term Term Term Doc
     -- ^ Confluence checker found critical pair and equality checking
     --   resulted in a type error
@@ -5324,6 +5324,9 @@ data Warning
   | InferredLocalRewrite MetaId Term
     -- ^ Inferred that some meta should be solved with an @rewrite function
     --   (We never infer local rewrite rules)
+  | SmartWithIdiom Name
+    -- ^ Inspect idiom ("with ... in ..." syntax) used with --smart-with
+    --   enabled
   | PragmaCompileDefined QName
     -- ^ @COMPILE@ pragma for a defined symbol.
   | PragmaCompileErased BackendName QName
@@ -5510,6 +5513,7 @@ warningName = \case
   RewriteAmbiguousRules{}      -> RewriteAmbiguousRules_
   RewriteMissingRule{}         -> RewriteMissingRule_
   InferredLocalRewrite{}       -> InferredLocalRewrite_
+  SmartWithIdiom{}             -> SmartWithIdiom_
   PragmaCompileErased{}        -> PragmaCompileErased_
   PragmaCompileList{}          -> PragmaCompileList_
   PragmaCompileMaybe{}         -> PragmaCompileMaybe_
@@ -5587,6 +5591,12 @@ illegalRewriteWarningName = \case
   BeforeMutualFunctionDefinition{}     -> RewriteBeforeMutualFunctionDefinition_
   DuplicateRewriteRule                 -> DuplicateRewriteRule_
   LocalRewriteOutsideTelescope         -> LocalRewriteOutsideTelescope_
+  IntervalVariablesPresent{}           -> RewriteContainsIntervalVariables_
+  -- These reasons (associated with --smart-with rewrite rules) are always hard
+  -- errors
+  LHSNotNeutral{}                      -> __IMPOSSIBLE__
+  SmartWithOccursFail{}                -> __IMPOSSIBLE__
+  RHSContainsClosures{}                -> __IMPOSSIBLE__
 
 -- | Should warnings of that type be serialized?
 --
@@ -5927,6 +5937,8 @@ data TypeError
             --   an error occurred, possibly due to non-confluence of rewrite rules.
             --   This was a @GenericDocError@ before.
         | IncorrectTypeForRewriteRelation QName IncorrectTypeForRewriteRelationReason
+        | IllegalSmartWithRewriteRule LocalRewriteInfo IllegalRewriteRuleReason
+        -- ^ TODO: Better error messages
     -- Cubical errors
         | CannotGenerateHCompClause Type
             -- ^ Cannot generate @hcomp@ clause because type is not fibrant.
@@ -6227,28 +6239,78 @@ data InductionAndEta = InductionAndEta
   , recordEtaEquality :: EtaEquality
   } deriving (Show, Generic)
 
--- | Source of the rewrite rule
+-- | Have local rewrite rules been invalidated?
+--   TODO: It would be nice to track exactly which local rewrite rules get
+--   invalidated so we don't have to recheck/refresh all of them
+data RewsValid = RewsInvalid | RewsValid
+  deriving Show
+
+instance Semigroup RewsValid where
+  RewsInvalid <> _ = RewsInvalid
+  RewsValid   <> i = i
+
+instance Monoid RewsValid where
+  mappend = (<>)
+  mempty  = RewsValid
+
+rewsValid :: RewsValid -> Bool
+rewsValid RewsInvalid = False
+rewsValid RewsValid   = True
+
+rewsInvalid :: RewsValid -> Bool
+rewsInvalid RewsInvalid = True
+rewsInvalid RewsValid   = False
+
+data LocalRewriteInfo = LRewInfoUserWritten
+  { lrewInfoContext :: Context
+  , lrewInfoName    :: Maybe Name
+  , lrewInfoType    :: Type
+  } | LRewInfoSmartWith
+  { lrewInfoPhase    :: SmartWithRewritePhase
+  , lrewInfoEquation :: LocalEquation
+  }
+  deriving (Show, Generic)
+
+lrewInfoOrigin :: LocalRewriteInfo -> LocalRewriteOrigin
+lrewInfoOrigin LRewInfoUserWritten{} = LRewUserWritten
+lrewInfoOrigin LRewInfoSmartWith{}   = LRewSmartWith
+
+-- | Origin of the rewrite rule
 --   Parameterised by the info for global rewrite rules (it is convenient
 --   to remember the definition during checking, but when serialising we just
 --   store the 'QName')
-data RewriteSource' a
+data RewriteOrigin' a
   = GlobalRewrite a
-  | LocalRewrite Context (Maybe Name) Type
+  | LocalRewrite LocalRewriteInfo
   deriving (Show, Generic, Functor)
 
-type RewriteSource = RewriteSource' Definition
-type SerialisableRewriteSource = RewriteSource' QName
+type RewriteOrigin = RewriteOrigin' Definition
+type SerialisableRewriteOrigin = RewriteOrigin' QName
 
-isLocalRewrite :: RewriteSource -> Bool
-isLocalRewrite (LocalRewrite g r t) = True
-isLocalRewrite (GlobalRewrite d)    = False
+isLocalRewrite :: RewriteOrigin' a -> Bool
+isLocalRewrite (LocalRewrite  _) = True
+isLocalRewrite (GlobalRewrite _) = False
+
+isSmartWithRewrite :: RewriteOrigin' a -> Bool
+isSmartWithRewrite (LocalRewrite i)  = lrewSmartWith $! lrewInfoOrigin i
+isSmartWithRewrite (GlobalRewrite _) = False
+
+data RewriteLHSNotNeutralReason
+  = LHSConstructorHeaded
+  | LHSUnderapplied
+  deriving (Show, Generic, Enum, Bounded)
 
 -- Reason, why rewrite rule is invalid
 data IllegalRewriteRuleReason
   = LHSNotDefinitionOrConstructor
+  | LHSNotNeutral RewriteLHSNotNeutralReason
+  -- ^ For now this error message only applies to '--smart-with' rewrite rules
+  -- I think it might make sense to extend this to other rewrite rules in the
+  -- future (non-neutral LHSs are kinda broken)
   | VariablesNotBoundByLHS VarSet
   | VariablesBoundMoreThanOnce VarSet
   | VariablesBoundInSingleton VarSet
+  | IntervalVariablesPresent VarSet
   | LHSReduces Term Term
   | HeadSymbolIsProjectionLikeFunction QName
   | HeadSymbolIsTypeConstructor QName
@@ -6262,7 +6324,16 @@ data IllegalRewriteRuleReason
   | BeforeMutualFunctionDefinition QName
   | DuplicateRewriteRule
   | LocalRewriteOutsideTelescope
+  | SmartWithOccursFail SmartWithOccursFailInfo
+  | RHSContainsClosures
     deriving (Show, Generic)
+
+-- | Whether the --smart-with occurs fail was due to the LHS occuring in the
+--   RHS or an earlier --smart-with rewrite
+data SmartWithOccursFailInfo
+  = OccursInRHS
+  | OccursInEarlier LocalRewriteInfo
+  deriving (Show, Generic)
 
 -- | Boolean flag whether a name is ambiguous.
 data IsAmbiguous
@@ -6395,9 +6466,17 @@ localRewritingOption :: HasOptions m => m Bool
 localRewritingOption = optLocalRewriting <$> pragmaOptions
 {-# INLINE localRewritingOption #-}
 
+smartWithOption :: HasOptions m => m Bool
+smartWithOption = optSmartWith <$> pragmaOptions
+{-# INLINE smartWithOption #-}
+
+anyLocalRewritingOption :: HasOptions m => m Bool
+anyLocalRewritingOption = (||) <$> localRewritingOption <*> smartWithOption
+{-# INLINE anyLocalRewritingOption #-}
+
 -- | Local or global rewriting is enabled
 anyRewritingOption :: HasOptions m => m Bool
-anyRewritingOption = (||) <$> rewritingOption <*> localRewritingOption
+anyRewritingOption = (||) <$> rewritingOption <*> anyLocalRewritingOption
 {-# INLINE anyRewritingOption #-}
 
 
@@ -7568,8 +7647,11 @@ instance NFData ClashingName
 instance NFData InvalidFileNameReason
 instance NFData LHSOrPatSyn
 instance NFData InductionAndEta
-instance NFData SerialisableRewriteSource
+instance NFData SerialisableRewriteOrigin
+instance NFData LocalRewriteInfo
+instance NFData RewriteLHSNotNeutralReason
 instance NFData IllegalRewriteRuleReason
+instance NFData SmartWithOccursFailInfo
 instance NFData IncorrectTypeForRewriteRelationReason
 instance NFData GHCBackendError
 instance NFData JSBackendError

@@ -154,6 +154,7 @@ instance EmbPrj Warning where
     InferredLocalRewrite a b                    -> icodeN 78 InferredLocalRewrite a b
     ShouldBeEtaRecordPattern                    -> icodeN 79 ShouldBeEtaRecordPattern
     UnguardedEtaRecordW a                       -> icodeN 80 UnguardedEtaRecordW a
+    SmartWithIdiom a                            -> icodeN 81 SmartWithIdiom a
 
   value = vcase $ \ case
     N3 0 a b      -> valuN UnreachableClauses a b
@@ -238,6 +239,7 @@ instance EmbPrj Warning where
     N3 78 a b     -> valuN InferredLocalRewrite a b
     N1 79         -> valuN ShouldBeEtaRecordPattern
     N2 80 a       -> valuN UnguardedEtaRecordW a
+    N2 81 a       -> valuN SmartWithIdiom a
     _ -> malformed
 
 instance EmbPrj UselessPublicReason
@@ -256,15 +258,26 @@ instance EmbPrj Context where
     N2 0 a -> valuN Context a
     _      -> malformed
 
-instance EmbPrj SerialisableRewriteSource where
+instance EmbPrj SerialisableRewriteOrigin where
   icod_ = \case
-    LocalRewrite a b c -> icodeN 0 LocalRewrite a b c
-    GlobalRewrite a    -> icodeN 1 GlobalRewrite a
+    LocalRewrite  a -> icodeN 0 LocalRewrite a
+    GlobalRewrite a -> icodeN 1 GlobalRewrite a
 
   value = vcase $ \case
-    N4 0 a b c -> valuN LocalRewrite a b c
-    N2 1 a     -> valuN GlobalRewrite a
+    N2 0 a -> valuN LocalRewrite a
+    N2 1 a -> valuN GlobalRewrite a
+    _      -> malformed
+
+instance EmbPrj LocalRewriteInfo where
+  icod_ (LRewInfoUserWritten a b c) = icodeN 0 LRewInfoUserWritten a b c
+  icod_ (LRewInfoSmartWith a b)     = icodeN 1 LRewInfoSmartWith a b
+
+  value = vcase $ \case
+    N4 0 a b c -> valuN LRewInfoUserWritten a b c
+    N3 0 a b   -> valuN LRewInfoSmartWith a b
     _          -> malformed
+
+instance EmbPrj RewriteLHSNotNeutralReason
 
 instance EmbPrj IllegalRewriteRuleReason where
   icod_ = \case
@@ -285,6 +298,10 @@ instance EmbPrj IllegalRewriteRuleReason where
     BeforeMutualFunctionDefinition a            -> icodeN 14 BeforeMutualFunctionDefinition a
     DuplicateRewriteRule                        -> icodeN 15 DuplicateRewriteRule
     LocalRewriteOutsideTelescope                -> icodeN 16 LocalRewriteOutsideTelescope
+    SmartWithOccursFail a                       -> icodeN 17 SmartWithOccursFail a
+    LHSNotNeutral a                             -> icodeN 18 LHSNotNeutral a
+    RHSContainsClosures                         -> icodeN 19 RHSContainsClosures
+    IntervalVariablesPresent a                  -> icodeN 20 IntervalVariablesPresent a
 
   value = vcase $ \case
     N1 0     -> valuN LHSNotDefinitionOrConstructor
@@ -304,7 +321,21 @@ instance EmbPrj IllegalRewriteRuleReason where
     N2 14 a  -> valuN BeforeMutualFunctionDefinition a
     N1 15    -> valuN DuplicateRewriteRule
     N1 16    -> valuN LocalRewriteOutsideTelescope
+    N2 17 a  -> valuN SmartWithOccursFail a
+    N2 18 a  -> valuN LHSNotNeutral a
+    N1 19    -> valuN RHSContainsClosures
+    N2 20 a  -> valuN IntervalVariablesPresent a
     _        -> malformed
+
+instance EmbPrj SmartWithOccursFailInfo where
+  icod_ = \case
+    OccursInRHS       -> icodeN 0 OccursInRHS
+    OccursInEarlier a -> icodeN 1 OccursInEarlier a
+
+  value = vcase $ \case
+    N1 0   -> valuN OccursInRHS
+    N2 1 a -> valuN OccursInEarlier a
+    _      -> malformed
 
 instance EmbPrj OptionWarning where
   icod_ = \case
@@ -580,6 +611,7 @@ instance EmbPrj PragmaOptions where
     (_optEraseRecordParameters o)
     (_optRewriting o)
     (_optLocalRewriting o)
+    (_optSmartWith o)
     (_optCubical o)
     (_optGuarded o)
     (_optFirstOrder o)

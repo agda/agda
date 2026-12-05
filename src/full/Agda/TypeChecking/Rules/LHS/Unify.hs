@@ -121,8 +121,13 @@ module Agda.TypeChecking.Rules.LHS.Unify
   ( UnificationResult
   , UnificationResult'(..)
   , NoLeftInv(..)
+  , RewVarSplit(..)
   , unifyIndices'
-  , unifyIndices ) where
+  , unifyIndices
+  , recheckLocalRewrites
+  , substTelRecheck
+  , allowRewVarSplit
+  , validRewVarSplit ) where
 
 import Prelude hiding (null)
 
@@ -144,6 +149,7 @@ import Agda.TypeChecking.Monad
 import Agda.TypeChecking.Monad.Benchmark qualified as Bench
 import Agda.TypeChecking.Conversion.Pure (pureBlockOrEqualTerm, pureBlockOrEqualType)
 import Agda.TypeChecking.Constraints ()
+import Agda.TypeChecking.Conversion (tryConversion, equalTerm)
 import Agda.TypeChecking.Datatypes
 import Agda.TypeChecking.Irrelevance
 import Agda.TypeChecking.Reduce
@@ -156,10 +162,12 @@ import Agda.TypeChecking.Free.Precompute
 import Agda.TypeChecking.Free.Reduce
 import Agda.TypeChecking.Records
 
+import Agda.TypeChecking.Rewriting (checkSmartWithRewriteRule)
 import Agda.TypeChecking.Rules.LHS.Problem
 import Agda.TypeChecking.Rules.LHS.Unify.Types
 import Agda.TypeChecking.Rules.LHS.Unify.LeftInverse
 
+import Agda.Utils.Applicative (forA)
 import Agda.Utils.Either
 import Agda.Utils.Function
 import Agda.Utils.Functor
@@ -181,12 +189,27 @@ import Agda.Utils.Impossible
 -- | Result of 'unifyIndices'.
 type UnificationResult = UnificationResult'
   ( Telescope                  -- @tel@
+  , RewsValid                  -- Does the substitution invalidate local
+                               -- rewrite rules?
   , PatternSubstitution        -- @sigma@ s.t. @tel ⊢ sigma : varTel@
   , [NamedArg DeBruijnPattern] -- @ps@    s.t. @tel ⊢ ps    : eqTel @
   )
 
+-- | Like 'FullUnificationResult' but with a guarantee that local rewrite
+--   rules in the telescope are valid.
+type RefreshedUnificationResult = UnificationResult'
+  ( Telescope                  -- @tel@
+  , RewsValid                  -- Does the substitution invalidate local
+                               -- rewrite rules?
+  , PatternSubstitution        -- @sigma@ s.t. @tel ⊢ sigma : varTel@
+  , [NamedArg DeBruijnPattern] -- @ps@    s.t. @tel ⊢ ps    : eqTel @
+  , TCM (Either NoLeftInv (Substitution, Substitution)) -- (τ,leftInv)
+  )
+
 type FullUnificationResult = UnificationResult'
   ( Telescope                  -- @tel@
+  , RewsValid                  -- Have local rewrite rules in @tel@ been
+                               -- invalidated?
   , PatternSubstitution        -- @sigma@ s.t. @tel ⊢ sigma : varTel@
   , [NamedArg DeBruijnPattern] -- @ps@    s.t. @tel ⊢ ps    : eqTel @
   , TCM (Either NoLeftInv (Substitution, Substitution)) -- (τ,leftInv)
@@ -219,9 +242,23 @@ unifyIndices
   -> Args            -- ^ @vs@
   -> TCM UnificationResult
 unifyIndices linv tel flex a us vs =
-    fmap (\(a,b,c,_) -> (a,b,c)) <$> unifyIndices' linv tel flex a us vs
+    fmap (\(a,b,c,d,_) -> (a,b,c,d)) <$> unifyIndices' linv tel flex a us vs
 
 unifyIndices'
+  :: Maybe NoLeftInv -- ^ Do we have a reason for not computing a left inverse?
+  -> Telescope       -- ^ @gamma@
+  -> FlexibleVars    -- ^ @flex@
+  -> Type            -- ^ @a@
+  -> Args            -- ^ @us@
+  -> Args            -- ^ @vs@RefreshedUnificationResult
+  -> TCM RefreshedUnificationResult
+unifyIndices' linv tel flex a us vs = do
+  u <- unifyIndices'' linv tel flex a us vs
+  forA u \(a,b,c,d,e) -> do
+    a' <- recheckLocalRewrites b a
+    pure (a',b,c,d,e)
+
+unifyIndices''
   :: Maybe NoLeftInv -- ^ Do we have a reason for not computing a left inverse?
   -> Telescope     -- ^ @gamma@
   -> FlexibleVars  -- ^ @flex@
@@ -229,8 +266,9 @@ unifyIndices'
   -> Args          -- ^ @us@
   -> Args          -- ^ @vs@
   -> TCM FullUnificationResult
-unifyIndices' linv tel flex a us vs = Bench.billTo [Bench.UnifyIndices] $ case (us, vs) of
-  ([], []) -> pure $ Unifies (tel, idS, [], pure $ Right (idS, raiseS 1))
+unifyIndices'' linv tel flex a us vs = Bench.billTo [Bench.UnifyIndices] $ case (us, vs) of
+  ([], []) -> pure $
+    Unifies (tel, RewsValid, idS, [], pure $ Right (idS, raiseS 1))
   _        -> do
     reportSDoc "tc.lhs.unify" 10 $
       sep [ "unifyIndices"
@@ -259,8 +297,70 @@ unifyIndices' linv tel flex a us vs = Bench.billTo [Bench.UnifyIndices] $ case (
                   | withoutK          -> pure (Left NoCubical)
                   | otherwise         -> pure (Left WithKEnabled)
         reportSDoc "tc.lhs.unify" 20 $ "ps:" <+> pretty ps
-        return (varTel s, unifySubst output, ps, getTauInv)
+        return ( varTel s, unifyRewsValid output, unifySubst output, ps
+               , getTauInv)
 
+-- | Applies the substitution and then rechecks the local rewrite rules if
+--   necessary
+substTelRecheck :: RewsValid -> PatternSubstitution -> Telescope -> TCM Telescope
+substTelRecheck rv s tel = recheckLocalRewrites rv $!
+  applySubst (fromPatternSubstitution s) tel
+
+-- | Recheck all --smart-with local rewrite rules in a telescope when necessary
+--
+--   It would probably be better to track exactly which local rewrite rules get
+--   invalidated and recheck only those but for now we will take the simple
+--   approach.
+--   Note that 'rewDomRew' being 'Just ...' does not guarantee the rewrite is
+--   still valid, only that substitution didn't *have* to invalidate it
+--   (non-injective renamings can still invalidate local rewrites).
+recheckLocalRewrites :: RewsValid -> Telescope -> TCM Telescope
+recheckLocalRewrites rv tel
+  | rewsInvalid rv = do
+    reportSDoc "rewriting" 30 $
+      "Rechecking --smart-with local rewrite rules..."
+    go tel
+  | otherwise      = pure tel
+  where
+    go :: Telescope -> TCM Telescope
+    go EmptyTel         = pure EmptyTel
+    go (ExtendTel x xs) = do
+      x'  <- recheck x
+      xs' <- underAbstraction x' xs go
+      pure $ ExtendTel x' (xs $> xs')
+
+    recheck :: Dom Type -> TCM (Dom Type)
+    recheck d = do
+      rd' <- forA (rewDom d) \rd ->
+        if lrewUserWritten $! rewDomOrigin rd
+        -- User-written local rewrite rules cannot be invalidated
+        then pure $ Just rd
+        else do
+        -- TODO: Names for error messages
+        let eq = rewDomEq rd
+
+        -- It might be that the rewrite is now reflexive and can be discarded.
+        -- I *think* this should be safe even '--without-K', but this is
+        -- subtle. Note we only discard later rewrites which are implied
+        -- by earlier ones, so intuitively we could imagine just simply not
+        -- reflecting the later rewrites insted (e.g. we could imagine an
+        -- alternative reflection primitive which *only* reflects the 'LHS =
+        -- RHS' equation, without the 'eq = refl' one).
+        skipRew <- if lrewSmartWith $! rewDomOrigin rd
+          -- We only consider skipping '--smart-with' rewrite rules.
+          -- Perhaps we could extend skipping to other local rewrite rules, but
+          -- I am not convinced it is useful (we have to remember to go under
+          -- 'lEqContext' if so)
+          then tryConversion $ dontAssignMetas $
+            equalTerm (lEqType eq) (lEqLHS eq) (lEqRHS eq)
+          else pure False
+
+        if skipRew then pure Nothing
+        else do
+        rew <- checkSmartWithRewriteRule RewRecheck $! rewDomEq rd
+        pure $ Just rd { rewDomRew = pure rew }
+
+      pure $ dRew .~ join rd' $ d
 
 type UnifyStrategy = UnifyState -> ListT TCM UnifyStep
 
@@ -637,7 +737,7 @@ unifyStep s (Injectivity k a d pars ixs c) = do
                          (varTel s `abstract` eqTel s) a
                          (raise n u) (raise n v) (raise (n-k) ixs)]
 
-    Unifies (eqTel1', rho0, _, _) -> do
+    Unifies (eqTel1', _, rho0, _, _) -> do
       -- Split ps0 into parts for eqTel1 and ctel
       let (rho1, rho2) = splitS (size ctel) rho0
 
@@ -688,10 +788,11 @@ unifyStep s EtaExpandVar{ expandVar = fi, expandVarRecordType = d , expandVarPar
   recd <- fromMaybe __IMPOSSIBLE__ <$> isRecord d
   -- We don't eta-expand variables which occur in local rewrite rules
   -- In principle, I think we could handle this safely, but it is tricky
-  localRew <- localRewritingOption
-  if localRew && i `VarSet.member` inRewVars (varTel s)
-  then pure $ UnifyStuck [UnifyVarInRewriteEta (varTel s) i]
-  else do
+  allow <- lift $ allowRewVarSplit i $ varTel s
+  if varSplitDisallowed allow
+  -- TODO: Do we need to recheck local rewrite rules if we eta-expand an
+  -- a "VarSplitAllowed RefreshRews" variable?
+  then pure $ UnifyStuck [UnifyVarInRewriteEta (varTel s) i] else do
   let delta = _recTel recd `apply` pars
       c     = _recConHead recd
   let nfields         = size delta
@@ -788,6 +889,42 @@ unifyStep s (TypeConInjectivity k d us vs) = do
     , eqRHS = vs ++! dropAt k (eqRHS s)
     }
 
+-- | Whether we are allowed to split on a variable that might occur in a local
+--   rewrite rule
+data RewVarSplit = VarSplitAllowed RewsValid | VarSplitDisallowed
+
+varSplitDisallowed :: RewVarSplit -> Bool
+varSplitDisallowed (VarSplitAllowed _) = False
+varSplitDisallowed VarSplitDisallowed  = True
+
+-- | Check if a variable split in the presence of local rewrite rules is
+--   allowed (and if so, whether the rewrite rules need to be refreshed)
+allowRewVarSplit :: HasOptions m => Int -> Telescope -> m RewVarSplit
+allowRewVarSplit i tel = do
+  localRew <- anyLocalRewritingOption
+  pure $ if localRew && i `VarSet.member` inRewVars tel then
+    -- Splitting on variables which occur in user-written local rewrite rules
+    -- is not allowed
+    if i `VarSet.member` inUserRewVars tel
+    then VarSplitDisallowed
+    else VarSplitAllowed RewsInvalid
+  else VarSplitAllowed RewsValid
+
+-- | Check if local rewrite rules need to be refreshed after splitting on
+--   the given variable
+--
+--   Assumes splitting on variable is allowed (i.e. the variable does not occur
+--   in a user-written local rewrite rule)
+--   (Because user-written local rewrite rules can only occur in module
+--   parameters, variable splits from user-written patterns should always
+--   satisfy this pre-condition)
+validRewVarSplit :: HasOptions m => Int -> Telescope -> m RewsValid
+validRewVarSplit i tel = do
+  allow <- allowRewVarSplit i tel
+  case allow of
+    VarSplitDisallowed -> __IMPOSSIBLE__
+    VarSplitAllowed rv -> pure rv
+
 data RetryNormalised = RetryNormalised | DontRetryNormalised
   deriving (Eq, Show)
 
@@ -850,77 +987,81 @@ solutionStep retry s
         fmap var $ VarSet.toAscList $ inRewVars $ varTel s)
     ]
 
-  localRew <- localRewritingOption
-  if localRew && i `VarSet.member` inRewVars (varTel s)
-  then pure $ UnifyStuck [UnifyVarInRewrite (varTel s) a i u]
-  else do
+  allow <- allowRewVarSplit i $ varTel s
+  case allow of
+    VarSplitDisallowed   ->
+      return $ UnifyStuck [UnifyVarInRewrite (varTel s) a i u]
 
-  -- Check that the type of the variable is equal to the type of the equation
-  -- (not just a subtype), otherwise we cannot instantiate (see Issue 2407).
-  let dom'@(unDom -> a') = getVarType (m-1-i) s
-  equalTypes <- addContext (varTel s) $ do
-    reportSDoc "tc.lhs.unify" 45 $ "Equation type: " <+> prettyTCM a
-    reportSDoc "tc.lhs.unify" 45 $ "Variable type: " <+> prettyTCM a'
-    lift $ pureBlockOrEqualType a a'
+    VarSplitAllowed rv -> do
 
-  -- The conditions on the relevances are as follows (see #2640):
-  -- - If the type of the equation is relevant, then the solution must be
-  --   usable in a relevant position.
-  -- - If the type of the equation is (shape-)irrelevant, then the solution
-  --   must be usable in a μ-relevant position where μ is the relevance
-  --   of the variable being solved.
-  --
-  -- Jesper, Andreas, 2018-10-17: the quantity of the equation is morally
-  -- always @Quantity0@, since the indices of the data type are runtime erased.
-  -- Thus, we need not change the quantity of the solution.
-  envmod <- currentModality
-  let eqrel  = getRelevance dom
-      eqmod  = getModality dom
-      varmod = getModality dom'
-      mod    = applyUnless (shapeIrrelevant `moreRelevant` eqrel) (setRelevance eqrel)
-             $ applyUnless (usableQuantity envmod) (setQuantity zeroQuantity)
-             $ varmod
-  reportSDoc "tc.lhs.unify" 65 $ text $ "Equation modality: " ++! show (getModality dom)
-  reportSDoc "tc.lhs.unify" 65 $ text $ "Variable modality: " ++! show varmod
-  reportSDoc "tc.lhs.unify" 65 $ text $ "Solution must be usable in a " ++! show mod ++! " position."
-  -- Andreas, 2018-10-18
-  -- Currently, the modality check has problems with meta-variables created in the type signature,
-  -- and thus, in quantity 0, that get into terms using the unifier, and there are checked to be
-  -- non-erased, i.e., have quantity ω.
-  -- Ulf, 2019-12-13. We still do it though.
-  -- Andrea, 2020-10-15: It looks at meta instantiations now.
-  eusable <- addContext (varTel s) $ runExceptT $ usableMod mod u
-  caseEitherM (return eusable) (return . UnifyBlocked) $ \ usable -> do
+    tellUnifyRewsValid rv
 
-  reportSDoc "tc.lhs.unify" 45 $ "Modality ok: " <+> prettyTCM usable
-  unless usable $ reportSDoc "tc.lhs.unify" 65 $ "Rejected solution: " <+> prettyTCM u
+    -- Check that the type of the variable is equal to the type of the equation
+    -- (not just a subtype), otherwise we cannot instantiate (see Issue 2407).
+    let dom'@(unDom -> a') = getVarType (m-1-i) s
+    equalTypes <- addContext (varTel s) $ do
+      reportSDoc "tc.lhs.unify" 45 $ "Equation type: " <+> prettyTCM a
+      reportSDoc "tc.lhs.unify" 45 $ "Variable type: " <+> prettyTCM a'
+      lift $ pureBlockOrEqualType a a'
 
-  -- We need a Flat equality to solve a Flat variable.
-  -- This also ought to take care of the need for a usableCohesion check.
-  if not (getCohesion eqmod `moreCohesion` getCohesion varmod) then return $ UnifyStuck [] else do
+    -- The conditions on the relevances are as follows (see #2640):
+    -- - If the type of the equation is relevant, then the solution must be
+    --   usable in a relevant position.
+    -- - If the type of the equation is (shape-)irrelevant, then the solution
+    --   must be usable in a μ-relevant position where μ is the relevance
+    --   of the variable being solved.
+    --
+    -- Jesper, Andreas, 2018-10-17: the quantity of the equation is morally
+    -- always @Quantity0@, since the indices of the data type are runtime erased.
+    -- Thus, we need not change the quantity of the solution.
+    envmod <- currentModality
+    let eqrel  = getRelevance dom
+        eqmod  = getModality dom
+        varmod = getModality dom'
+        mod    = applyUnless (shapeIrrelevant `moreRelevant` eqrel) (setRelevance eqrel)
+              $ applyUnless (usableQuantity envmod) (setQuantity zeroQuantity)
+              $ varmod
+    reportSDoc "tc.lhs.unify" 65 $ text $ "Equation modality: " ++! show (getModality dom)
+    reportSDoc "tc.lhs.unify" 65 $ text $ "Variable modality: " ++! show varmod
+    reportSDoc "tc.lhs.unify" 65 $ text $ "Solution must be usable in a " ++! show mod ++! " position."
+    -- Andreas, 2018-10-18
+    -- Currently, the modality check has problems with meta-variables created in the type signature,
+    -- and thus, in quantity 0, that get into terms using the unifier, and there are checked to be
+    -- non-erased, i.e., have quantity ω.
+    -- Ulf, 2019-12-13. We still do it though.
+    -- Andrea, 2020-10-15: It looks at meta instantiations now.
+    eusable <- addContext (varTel s) $ runExceptT $ usableMod mod u
+    caseEitherM (return eusable) (return . UnifyBlocked) $ \ usable -> do
 
-  case equalTypes of
-    Left block  -> return $ UnifyBlocked block
-    Right False -> return $ UnifyStuck []
-    Right True | usable ->
-      case solveVar (m - 1 - i) p s of
-        Nothing | retry == RetryNormalised -> do
-          s <- lensVarTel normalise s
-          -- #8577: Need to normalise 'u' under 'varTel'
-          u <- addContext (varTel s) $ normalise u
-          solutionStep DontRetryNormalised s step{ solutionTerm = u }
-        Nothing ->
-          return $! UnifyStuck [UnifyRecursiveEq (varTel s) a i u]
-        Just (s', sub, perm) -> do
-          let rho = sub `composeS` dotSub
-          tellUnifySubst rho
-          let (s'', sigma) = solveEq k (applyPatSubst rho u) s'
-          tellUnifyProof sigma
-          tellUnifySolutionPerm perm
-          return $ Unifies s''
-          -- Andreas, 2019-02-23, issue #3578: do not eagerly reduce
-          -- Unifies <$> liftTCM (reduce s'')
-    Right True -> return $! UnifyStuck [UnifyUnusableModality (varTel s) a i u mod]
+    reportSDoc "tc.lhs.unify" 45 $ "Modality ok: " <+> prettyTCM usable
+    unless usable $ reportSDoc "tc.lhs.unify" 65 $ "Rejected solution: " <+> prettyTCM u
+
+    -- We need a Flat equality to solve a Flat variable.
+    -- This also ought to take care of the need for a usableCohesion check.
+    if not (getCohesion eqmod `moreCohesion` getCohesion varmod) then return $ UnifyStuck [] else do
+
+    case equalTypes of
+      Left block  -> return $ UnifyBlocked block
+      Right False -> return $ UnifyStuck []
+      Right True | usable ->
+        case solveVar (m - 1 - i) p s of
+          Nothing | retry == RetryNormalised -> do
+            s <- lensVarTel normalise s
+            -- #8577: Need to normalise 'u' under 'varTel'
+            u <- addContext (varTel s) $ normalise u
+            solutionStep DontRetryNormalised s step{ solutionTerm = u }
+          Nothing ->
+            return $! UnifyStuck [UnifyRecursiveEq (varTel s) a i u]
+          Just (s', sub, perm) -> do
+            let rho = sub `composeS` dotSub
+            tellUnifySubst rho
+            let (s'', sigma) = solveEq k (applyPatSubst rho u) s'
+            tellUnifyProof sigma
+            tellUnifySolutionPerm perm
+            return $ Unifies s''
+            -- Andreas, 2019-02-23, issue #3578: do not eagerly reduce
+            -- Unifies <$> liftTCM (reduce s'')
+      Right True -> return $! UnifyStuck [UnifyUnusableModality (varTel s) a i u mod]
 solutionStep _ _ _ = __IMPOSSIBLE__
 
 unify :: UnifyState -> UnifyStrategy -> UnifyLogT TCM (UnificationResult' UnifyState)
@@ -1023,3 +1164,4 @@ patternBindingForcedVars forced v = do
           -- It would be if we had reduced to `constructorForm`,
           -- however, turning a `LitNat` into constructors would only result in churn,
           -- since literals have no variables that could be bound.
+

@@ -1,0 +1,24 @@
+
+SmartWithInspect.agda:9.1-11.18: warning: -W[no]SmartWithIdiom
+Binding the with-abstraction equality
+  eq
+is unnecessary when using --smart-with (this equality will be
+automatically applied by the typechecker, as a local rewrite rule).
+when checking that the clause
+foo f n with eq : f n
+... | 0 = just eq
+... | _ = nothing
+has type (f : Nat → Nat) (n : Nat) → Maybe (f n ≡ 0)
+
+———— All done; warnings encountered ————————————————————————
+
+SmartWithInspect.agda:9.1-11.18: warning: -W[no]SmartWithIdiom
+Binding the with-abstraction equality
+  eq
+is unnecessary when using --smart-with (this equality will be
+automatically applied by the typechecker, as a local rewrite rule).
+when checking that the clause
+foo f n with eq : f n
+... | 0 = just eq
+... | _ = nothing
+has type (f : Nat → Nat) (n : Nat) → Maybe (f n ≡ 0)
