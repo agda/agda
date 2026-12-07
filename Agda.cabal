@@ -387,7 +387,9 @@ common language
 
   if impl(ghc >= 9.4)
     ghc-options:
+      -Werror=gadt-mono-local-binds
       -Werror=type-equality-out-of-scope
+      -Werror=type-equality-requires-operators
 
   if impl(ghc >= 9.4 && < 9.10)
     ghc-options:
@@ -398,6 +400,16 @@ common language
     ghc-options:
       -Werror=x-partial
          -- The x-partial warning was introduced in GHC 9.8 and is default in GHC 10
+
+  if impl(ghc >= 9.12)
+    ghc-options:
+      -Werror=view-pattern-signatures
+
+  if impl(ghc >= 9.14)
+    ghc-options:
+      -- -Werror=pattern-namespace-specifier -- don't turn this warning on;
+      -- -- for importing constructors, I deem 'pattern Foo' clearer than 'data Foo'
+      -Werror=unusable-unpack-pragmas
 
   default-language: Haskell2010
 
