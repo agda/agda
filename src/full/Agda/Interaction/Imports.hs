@@ -119,6 +119,7 @@ import Agda.Interaction.Response
   (RemoveTokenBasedHighlighting(KeepHighlighting))
 
 import Agda.Utils.CallStack (HasCallStack)
+import Agda.Utils.Either
 import Agda.Utils.FileName
 import Agda.Utils.Hash
 import Agda.Utils.IO.Binary
@@ -1190,19 +1191,19 @@ createInterfaceIsolated ::
      -- ^ Optional: the source code and some information about the source code.
   -> TCM ModuleInfo
 createInterfaceIsolated x file msrc = do
-  checkOnce >>= \case
-    Right mi -> pure mi
-    Left msg -> do
-      -- A dependency may have changed during checking. Retry once from the
-      -- command-line options, since validation applied the module's pragmas.
-      alwaysReportSLn "import.iface" 1 $ "Failed to validate just-loaded interface: " ++ msg
-      setCommandLineOptions . stPersistentOptions . stPersistentState =<< getTC
-      checkOnce >>= \case
-        Right mi -> pure mi
-        Left reason -> throwError $ GenericException $
-          "Failed to validate the rebuilt interface for " ++ prettyShow x ++ ": " ++ reason
+  go `catchLeftM` \ reason -> do
+    -- Andreas, 2026-12-06, issue #8977:
+    -- A dependency may have changed during checking.
+    -- Retry once, resetting the command-line options to the original,
+    -- since the first run may have modified them, applying the module's pragmas.
+    alwaysReportSLn "import.iface" 1 $ "Failed to validate just-loaded interface: " ++ reason
+    setCommandLineOptions . stPersistentOptions . stPersistentState =<< getTC
+    go `catchLeftM` \ reason -> do
+      throwError $ GenericException $
+        "Failed to validate the rebuilt interface for " ++ prettyShow x ++ ": " ++ reason
   where
-    checkOnce = do
+    go :: TCM (Either String ModuleInfo)
+    go = do
       cleanCachedLog
       ms          <- viewTC eImportStack
       pref        <- viewTC eChasePrefix
@@ -1236,10 +1237,12 @@ createInterfaceIsolated x file msrc = do
       -- the persistent state may not be preserved if an error other
       -- than a type error or an IO exception is encountered in an
       -- imported module.
-      (mi, newDecodedModules, newLibCache) <- (either (throwError . addLibWarns) pure =<<) $
-           withoutCache $
-           -- The cache should not be used for an imported module, and it
-           -- should be restored after the module has been type-checked
+      (mi, newDecodedModules, newLibCache) <- fromRightM (throwError . addLibWarns) do
+         -- The cache should not be used for an imported module, and it
+         -- should be restored after the module has been type-checked
+         withoutCache $
+           -- freshTCM catches TCM errors into 'Left'
+           -- (which we rethrow after persisting the library warnings, see above).
            freshTCM $
              localTC (set eImportStack ms . set eChasePrefix pref) do
                setDecodedModules ds

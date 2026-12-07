@@ -14,6 +14,7 @@ module Agda.Utils.Either
   , fromRight
   , fromLeftM
   , fromRightM
+  , catchLeftM
   , maybeLeft
   , maybeRight
   , allLeft
@@ -75,6 +76,11 @@ fromLeftM f m = either return f =<< m
 -- | Analogue of 'Agda.Utils.Maybe.fromMaybeM'.
 fromRightM :: Monad m => (a -> m b) -> m (Either a b) -> m b
 fromRightM f m = either f return =<< m
+
+-- | Flipped version of 'fromRightM'.
+catchLeftM :: Monad m => m (Either a b) -> (a -> m b) -> m b
+catchLeftM = flip fromRightM
+{-# INLINE catchLeftM #-}
 
 -- | Safe projection from 'Left'.
 --
