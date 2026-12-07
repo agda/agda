@@ -1090,7 +1090,7 @@ evalTCM v = Bench.billTo [Bench.Typing, Bench.Reflection] do
         let
           addDummies = flip (foldr addDummy) (telToList parTel)
           addDummy :: Dom (ArgName, Type) -> R.Type -> R.Type
-          addDummy dom t = R.Pi (R.Sort (R.LitS 0) <$ dom) (R.Abs (fst $ unDom dom) t)
+          addDummy dom t = R.Pi (R.Unknown <$ dom) (R.Abs (fst $ unDom dom) t)
         es <- liftTCM $ mapM (toAbstract_ . addDummies . snd . snd) cs
         alwaysReportSDoc "tc.unquote.def" 10 $ vcat $
           [ "declaring constructors of" <+> prettyTCM x <+> ":" ] ++ map prettyA es

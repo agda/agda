@@ -1,4 +1,4 @@
 declaring constructors of D :
-{A : Set₀} → D {A}
+∀ {A} → D {A}
 checking datatype:  D  with constructors:
   c
