@@ -305,9 +305,11 @@ notationNames (NewNotation q _ _ parts _) =
 --   'Hole's become 'HolePart's, 'Id's become 'IdParts'.
 --   If 'Name' has no 'Hole's, it returns 'noNotation'.
 syntaxOf :: Name -> Notation
-syntaxOf y
-  | isOperator y = mkSyn 0 $ List1.toList $ nameNameParts y
-  | otherwise    = noNotation
+syntaxOf = \case
+    -- Operator (at least 2 parts)
+    Name _ _ (x :| y : zs) -> mkSyn 0 (x : y : zs)
+    -- No operator
+    _ -> noNotation
   where
     -- Turn a concrete name into a Notation,
     -- numbering the holes from left to right.

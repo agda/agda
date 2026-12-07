@@ -401,6 +401,10 @@ common language
       -Werror=x-partial
          -- The x-partial warning was introduced in GHC 9.8 and is default in GHC 10
 
+  if impl(ghc >= 9.10)
+    ghc-options:
+      -Werror=incomplete-record-selectors
+
   if impl(ghc >= 9.12)
     ghc-options:
       -Werror=view-pattern-signatures

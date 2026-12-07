@@ -218,7 +218,7 @@ pruneUnreachable' _ erased (CTData q) d bs' = do
         | isErased erased = (bs', [])
         | otherwise       =
           flip List.partition bs' $ \case
-            a@TACon{} -> (aCon a) `elem` cs
+            a@TACon{ aCon } -> aCon `elem` cs
             TAGuard{} -> True
             TALit{}   -> True
   lift $ reportSDoc "treeless.opt.erase.prune" 50 $

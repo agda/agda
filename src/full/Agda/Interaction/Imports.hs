@@ -1230,8 +1230,8 @@ createInterfaceIsolated x file msrc = do
             _ -> False
       libWarns <- Set.filter (isLibraryWarning . tcWarning) <$> useTC stTCWarnings
       let addLibWarns = \case
-            err@TypeError{} | not (null libWarns) ->
-              err{ tcErrState = over stTCWarnings (Set.union libWarns) $ tcErrState err }
+            err@TypeError{ tcErrState } | not (null libWarns) ->
+              err{ tcErrState = over stTCWarnings (Set.union libWarns) tcErrState }
             err -> err
       -- Every interface is treated in isolation. Note: Some changes to
       -- the persistent state may not be preserved if an error other

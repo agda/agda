@@ -3560,8 +3560,8 @@ expandPuns = mapCPattern \case
 hasExpandedEllipsis :: C.LHSCore -> ExpandedEllipsis
 hasExpandedEllipsis core = case core of
   C.LHSHead{}       -> NoEllipsis
-  C.LHSProj{}       -> hasExpandedEllipsis $ namedArg $ C.lhsFocus core -- can this ever be ExpandedEllipsis?
-  C.LHSWith{}       -> hasExpandedEllipsis $ C.lhsHead core
+  C.LHSProj{ lhsFocus } -> hasExpandedEllipsis $ namedArg lhsFocus -- can this ever be ExpandedEllipsis?
+  C.LHSWith{ lhsHead  } -> hasExpandedEllipsis lhsHead
   C.LHSEllipsis r p -> case p of
     C.LHSWith p wps _ -> hasExpandedEllipsis p <> ExpandedEllipsis r (length wps)
     C.LHSHead{}       -> ExpandedEllipsis r 0
