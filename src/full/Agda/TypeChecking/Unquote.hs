@@ -1093,7 +1093,8 @@ evalTCM v = Bench.billTo [Bench.Typing, Bench.Reflection] do
           addDummy dom t = R.Pi (R.Unknown <$ dom) (R.Abs (fst $ unDom dom) t)
         es <- liftTCM $ mapM (toAbstract_ . addDummies . snd . snd) cs
         alwaysReportSDoc "tc.unquote.def" 10 $ vcat $
-          [ "declaring constructors of" <+> prettyTCM x <+> ":" ] ++ map prettyA es
+          [ "declaring constructors of" <+> prettyTCM x <+> ":" ]
+          ++ zipWith (\ (c, _) e -> prettyTCM c <+> ":" <+> prettyA e) cs es
 
         -- Translate parameters from internal definitions back to abstract syntax.
         tel <- reify parTel

@@ -1,4 +1,4 @@
 declaring constructors of D :
-∀ {A} → D {A}
+c : ∀ {A} → D {A}
 checking datatype:  D  with constructors:
   c

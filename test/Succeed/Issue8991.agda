@@ -29,4 +29,4 @@ unquoteDecl data D constructor c =
 --
 -- Expected instead:
 --
---     ∀ {A} → D {A}
+--     c : ∀ {A} → D {A}
