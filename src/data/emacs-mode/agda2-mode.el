@@ -131,6 +131,17 @@ A multiple of the frame height."
   :type 'number
   :group 'agda2)
 
+(defcustom agda2-information-window-policy
+  'no-duplication-on-current-frame
+  "When is the information window duplicated?"
+  :type
+  '(choice
+    (const :tag "Visible windows on the current terminal are not duplicated"
+           no-duplication)
+    (const :tag "Visible windows on the current frame are not duplicated"
+           no-duplication-on-current-frame))
+  :group 'agda2)
+
 (defcustom agda2-fontset-name
   ;; Emacs-23 uses a revamped font engine which should make
   ;; agda2-fontset-name unnecessary in most cases.  And if it turns
@@ -1168,8 +1179,9 @@ The buffer is not made visible in the following cases:
 * If RAISE is nil, this procedure has already been invoked after
   the last call to `agda2-go', and none of the previous two
   conditions in this list were satisfied during that invocation.
-* If the Agda information buffer is already visible (on some
-  visible frame on the current terminal).
+* If `agda2-information-window-policy' is `no-duplication' and
+  the Agda information buffer is already visible (on some visible
+  frame on the current terminal).
 
 Otherwise the Agda information buffer is, by default, made
 visible on the current frame. One can configure this behaviour,
@@ -1185,7 +1197,9 @@ its content fits (to the extent possible), subject to
            (or raise (eq (window-buffer) agda2-file-buffer)))
     (when (or raise (not agda2-info-buffer-already-raised))
       (setq agda2-info-buffer-already-raised t)
-      (unless (get-buffer-window-list agda2-info-buffer t 'visible)
+      (unless
+          (and (eq agda2-information-window-policy 'no-duplication)
+               (get-buffer-window-list agda2-info-buffer t 'visible))
         (save-selected-window
           (let
               (;; If there is only one window, then the info
