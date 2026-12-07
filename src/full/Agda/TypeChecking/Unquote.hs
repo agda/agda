@@ -1079,16 +1079,25 @@ evalTCM v = Bench.billTo [Bench.Typing, Bench.Reflection] do
                    DataOrRecSig n IsData -> return n
                    _ -> throwError $ DefineDataNotData x
 
+        t <- instantiateFull . defType =<< instantiateDef def
+        parTel <- theTel <$> telViewUpTo npars t
+
         -- For some reasons, reifying parameters and adding them to the context via
         -- `addContext` before `toAbstract_` is different from substituting the type after
         -- `toAbstract_, so some dummy parameters are added and removed later.
-        es <- liftTCM $ mapM (toAbstract_ . addDummy npars . snd . snd) cs
+        -- Andreas, 2026-12-07, issue #8991:
+        -- The dummy binders preserve the names and hiding for debug printing.
+        let
+          addDummies = flip (foldr addDummy) (telToList parTel)
+          addDummy :: Dom (ArgName, Type) -> R.Type -> R.Type
+          addDummy dom t = R.Pi (R.Unknown <$ dom) (R.Abs (fst $ unDom dom) t)
+        es <- liftTCM $ mapM (toAbstract_ . addDummies . snd . snd) cs
         alwaysReportSDoc "tc.unquote.def" 10 $ vcat $
-          [ "declaring constructors of" <+> prettyTCM x <+> ":" ] ++ map prettyA es
+          [ "declaring constructors of" <+> prettyTCM x <+> ":" ]
+          ++ zipWith (\ (c, _) e -> prettyTCM c <+> ":" <+> prettyA e) cs es
 
         -- Translate parameters from internal definitions back to abstract syntax.
-        t   <- instantiateFull . defType =<< instantiateDef def
-        tel <- reify =<< theTel <$> telViewUpTo npars t
+        tel <- reify parTel
 
         es' <- forM es \ e -> do
           (ptel, core) <- splitPars npars e
@@ -1111,10 +1120,6 @@ evalTCM v = Bench.billTo [Bench.Typing, Bench.Reflection] do
         liftTCM $ checkDataDef i x YesPositivityCheck YesUniverseCheck (A.DataDefParams Set.empty lams) as
         liftTCM primUnitUnit
       where
-        addDummy :: Int -> R.Type -> R.Type
-        addDummy 0 t = t
-        addDummy n t = R.Pi (defaultDom (R.Sort $ R.LitS 0)) (R.Abs "dummy" $ addDummy (n - 1) t)
-
         substNames' :: [A.TypedBinding] -> [A.TypedBinding] -> A.Expr -> Maybe A.Expr
         substNames' (a : as) (b : bs) e = do
           let (A.TBind _ _ (na :| _) expra) = a
