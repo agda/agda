@@ -119,6 +119,7 @@ import Agda.Interaction.Response
   (RemoveTokenBasedHighlighting(KeepHighlighting))
 
 import Agda.Utils.CallStack (HasCallStack)
+import Agda.Utils.Either
 import Agda.Utils.FileName
 import Agda.Utils.Hash
 import Agda.Utils.IO.Binary
@@ -1190,6 +1191,19 @@ createInterfaceIsolated ::
      -- ^ Optional: the source code and some information about the source code.
   -> TCM ModuleInfo
 createInterfaceIsolated x file msrc = do
+  go `catchLeftM` \ reason -> do
+    -- Andreas, 2026-12-06, issue #8977:
+    -- A dependency may have changed during checking.
+    -- Retry once, resetting the command-line options to the original,
+    -- since the first run may have modified them, applying the module's pragmas.
+    alwaysReportSLn "import.iface" 1 $ "Failed to validate just-loaded interface: " ++ reason
+    setCommandLineOptions . stPersistentOptions . stPersistentState =<< getTC
+    go `catchLeftM` \ reason -> do
+      throwError $ GenericException $
+        "Failed to validate the rebuilt interface for " ++ prettyShow x ++ ": " ++ reason
+  where
+    go :: TCM (Either String ModuleInfo)
+    go = do
       cleanCachedLog
       ms          <- viewTC eImportStack
       pref        <- viewTC eChasePrefix
@@ -1197,6 +1211,7 @@ createInterfaceIsolated x file msrc = do
       call        <- viewTC eCall
       vs          <- getVisitedModules
       ds          <- getDecodedModules
+      libCache    <- useTC stLibCache
       opts        <- stPersistentOptions . stPersistentState <$> getTC
       isig        <- useTC stImports
       metas       <- useTC stImportedMetaStore
@@ -1222,13 +1237,18 @@ createInterfaceIsolated x file msrc = do
       -- the persistent state may not be preserved if an error other
       -- than a type error or an IO exception is encountered in an
       -- imported module.
-      (mi, newDecodedModules) <- (either (throwError . addLibWarns) pure =<<) $
-           withoutCache $
-           -- The cache should not be used for an imported module, and it
-           -- should be restored after the module has been type-checked
+      (mi, newDecodedModules, newLibCache) <- fromRightM (throwError . addLibWarns) do
+         -- The cache should not be used for an imported module, and it
+         -- should be restored after the module has been type-checked
+         withoutCache $
+           -- freshTCM catches TCM errors into 'Left'
+           -- (which we rethrow after persisting the library warnings, see above).
            freshTCM $
              localTC (set eImportStack ms . set eChasePrefix pref) do
                setDecodedModules ds
+               -- Keep the same view of .agda-lib files as the caller, which
+               -- will validate the interface after type-checking.
+               setTCLens stLibCache libCache
                setCommandLineOptions opts
                setVisitedModules vs
                addImportedThings isig metas ibuiltin ipatsyns display
@@ -1239,26 +1259,14 @@ createInterfaceIsolated x file msrc = do
                -- for checking the module name of the imported module.
                r  <- createInterface x file NotMainInterface msrc (Just (range, call))
                ds' <- getDecodedModules
-               return (r, ds')
+               libCache' <- useTC stLibCache
+               return (r, ds', libCache')
 
       setDecodedModules newDecodedModules
+      setTCLens stLibCache newLibCache
 
-      -- We skip the file which has just been type-checked to
-      -- be able to forget some of the local state from
-      -- checking the module.
-      -- Note that this doesn't actually read the interface
-      -- file, only the cached interface. (This comment is not
-      -- correct, see
-      -- test/Fail/customised/NestedProjectRoots.err.)
-      validated <- runExceptT $ loadDecodedModule file mi
-
-      -- NOTE: This attempts to type-check FOREVER if for some
-      -- reason it continually fails to validate interface.
-      let recheckOnError = \msg -> do
-            alwaysReportSLn "import.iface" 1 $ "Failed to validate just-loaded interface: " ++ msg
-            createInterfaceIsolated x file msrc
-
-      either recheckOnError pure validated
+      -- Validate that the built module is up-to date and merge it into the state.
+      runExceptT $ loadDecodedModule file mi
 
 
 -- | Formats and outputs the "Checking", "Finished" and "Loading " messages.
