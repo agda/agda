@@ -730,9 +730,10 @@ pruneUnsolvedMetas genRecName genRecCon genTel genRecFields interactionPoints is
           return (y, Sort s)
         Just _A -> do
           let _Aρ = applySubst ρ _A
+              cmp = case mvJudgement mv of { HasType _ c _ -> c; IsSort _ _ -> __IMPOSSIBLE__ }
           newNamedValueMeta DontRunMetaOccursCheck
                             (miNameSuggestion $ mvInfo mv)
-                            (jComparison $ mvJudgement mv) _Aρ
+                            cmp _Aρ
 
     -- If x is a hole, update the hole to point to y instead.
     setInteractionPoint :: MetaId -> MetaId -> TCM ()

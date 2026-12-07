@@ -21,6 +21,7 @@ import Agda.TypeChecking.SizedTypes.Utils
 
 import Agda.Utils.Function
 import Agda.Utils.Functor
+import Agda.Utils.Lens
 import Agda.Utils.Null
 import Agda.Syntax.Common.Pretty as P
 
@@ -69,10 +70,10 @@ instance Pretty Flex where
 
 -- | Size expressions appearing in constraints.
 data SizeExpr' rigid flex
-  = Const { offset :: Offset }                   -- ^ Constant number @n@.
-  | Rigid { rigid  :: rigid, offset :: Offset }  -- ^ Variable plus offset @i + n@.
-  | Infty                                        -- ^ Infinity @∞@.
-  | Flex  { flex   :: flex, offset :: Offset }   -- ^ Meta variable @X + n@.
+  = Const { _offset :: Offset }                   -- ^ Constant number @n@.
+  | Rigid { rigid  :: rigid, _offset :: Offset }  -- ^ Variable plus offset @i + n@.
+  | Infty                                         -- ^ Infinity @∞@.
+  | Flex  { flex   :: flex, _offset :: Offset }   -- ^ Meta variable @X + n@.
     deriving (Show, Eq, Ord, Generic, Functor, Foldable, Traversable)
 
 type SizeExpr = SizeExpr' Rigid Flex
@@ -199,7 +200,7 @@ simplify1 test c = do
     Constraint Const{}     Lt  Infty -> return []
     Constraint Infty       Lt  Infty -> err
     Constraint (Rigid i n) Lt  Infty -> test $ Constraint (Rigid i 0) Lt Infty
-    Constraint a@Flex{}    Lt  Infty -> return [c { leftExpr = a { offset = 0 }}]
+    Constraint a@Flex{}    Lt  Infty -> return [c { leftExpr = set' offset 0 a }]
 
     -- rhs is Const
     Constraint (Const n)   cmp (Const m) -> if compareOffset n cmp m then return [] else err
@@ -277,6 +278,13 @@ instance (Pretty r, Pretty f) => Pretty (Constraint' r f) where
 
 -- * Wellformedness
 
+offset :: Lens' (SizeExpr' r f) Offset
+offset f e = case e of
+  Const{ _offset } -> f _offset <&> \ !o -> e{ _offset = o }
+  Rigid{ _offset } -> f _offset <&> \ !o -> e{ _offset = o }
+  Flex { _offset } -> f _offset <&> \ !o -> e{ _offset = o }
+  Infty            -> __IMPOSSIBLE__
+
 -- | Offsets @+ n@ must be non-negative
 class ValidOffset a where
   validOffset :: a -> Bool
@@ -288,7 +296,7 @@ instance ValidOffset (SizeExpr' r f) where
   validOffset e =
     case e of
       Infty -> True
-      _     -> validOffset (offset e)
+      _     -> validOffset (e ^. offset)
 
 -- | Make offsets non-negative by rounding up.
 class TruncateOffset a where

@@ -410,16 +410,16 @@ type WithExpr   = Named Name (Arg Expr)
 --   Corresponds to 'lhsOriginalPattern'.
 data LHSCore
   = LHSHead  { lhsDefName      :: QName               -- ^ @f@
-             , lhsPats         :: [NamedArg Pattern]  -- ^ @ps@
+             , _lhsPats        :: [NamedArg Pattern]  -- ^ @ps@
              }
   | LHSProj  { lhsDestructor   :: QName               -- ^ Record projection.
              , lhsPatsLeft     :: [NamedArg Pattern]  -- ^ Patterns for record indices (currently none).
              , lhsFocus        :: NamedArg LHSCore    -- ^ Main argument.
-             , lhsPats         :: [NamedArg Pattern]  -- ^ More application patterns.
+             , _lhsPats        :: [NamedArg Pattern]  -- ^ More application patterns.
              }
   | LHSWith  { lhsHead         :: LHSCore
              , lhsWithPatterns :: List1 Pattern      -- ^ At least one @(| p)@.
-             , lhsPats         :: [NamedArg Pattern] -- ^ More application patterns.
+             , _lhsPats        :: [NamedArg Pattern] -- ^ More application patterns.
              }
   | LHSEllipsis
              { lhsEllipsisRange :: Range

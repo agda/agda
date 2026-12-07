@@ -98,7 +98,7 @@ data NoLeftInv
 buildLeftInverse :: UnifyState -> UnifyLog -> TCM (Either NoLeftInv (Substitution, Substitution))
 buildLeftInverse s0 log = Bench.billTo [Bench.UnifyIndices, Bench.CubicalLeftInversion] $ case digestUnifyLog log of
   Left no -> do
-    reportSDoc "tc.lhs.unify.inv.badstep" 20 $ "No Left Inverse:" <+> prettyTCM (badStep no)
+    debugBadStep no
     return (Left no)
   Right log -> do
 
@@ -128,7 +128,7 @@ buildLeftInverse s0 log = Bench.billTo [Bench.UnifyIndices, Bench.CubicalLeftInv
     equivs <- forM log $ uncurry buildEquiv
     case sequence equivs of
       Left no -> do
-        reportSDoc "tc.lhs.unify.inv.badstep" 20 $ "No Left Inverse:" <+> prettyTCM (badStep no)
+        debugBadStep no
         return (Left no)
       Right xs -> runExceptT (compose xs) >>= \case
         Left no -> return (Left no)
@@ -158,6 +158,22 @@ buildLeftInverse s0 log = Bench.billTo [Bench.UnifyIndices, Bench.CubicalLeftInv
               "leftInv:   " <+> prettyTCM leftInv
 
         return $ Right (tau,leftInv)
+
+debugBadStep :: NoLeftInv -> TCM ()
+debugBadStep = \case
+    UnsupportedYet bad -> go bad
+    Illegal        bad -> go bad
+    NoCubical          -> return ()
+    WithKEnabled       -> return ()
+    SplitOnStrict      -> return ()
+    SplitOnFlat        -> return ()
+    UnsupportedCxt     -> return ()
+    CantTransport  _   -> return ()
+    CantTransport' _   -> return ()
+ where
+   go :: UnifyStep -> TCM ()
+   go step = reportSDoc "tc.lhs.unify.inv.badstep" 20 $ "No Left Inverse:" <+> prettyTCM step
+
 
 type Retract = (Telescope, Substitution, Substitution, Substitution)
      -- Γ (the problem, including equalities),
