@@ -1262,13 +1262,7 @@ createInterfaceIsolated x file msrc = do
       setDecodedModules newDecodedModules
       setTCLens stLibCache newLibCache
 
-      -- We skip the file which has just been type-checked to
-      -- be able to forget some of the local state from
-      -- checking the module.
-      -- Note that this doesn't actually read the interface
-      -- file, only the cached interface. (This comment is not
-      -- correct, see
-      -- test/Fail/customised/NestedProjectRoots.err.)
+      -- Validate that the built module is up-to date and merge it into the state.
       runExceptT $ loadDecodedModule file mi
 
 
