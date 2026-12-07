@@ -98,6 +98,9 @@ Interaction and emacs mode
 * The Emacs mode is now less eager to "pop up" the Agda information
   buffer.
 
+  One can also choose between different policies, see the
+  customisation option `agda2-information-window-policy`.
+
 Backends
 --------
 
