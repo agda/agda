@@ -3617,9 +3617,9 @@ instance ToAbstract CLHSCore where
     C.LHSProj d ps1 core ps2 -> do
         unless (null ps1) $ typeError $ IllformedProjectionPatternConcrete (foldl C.AppP (C.IdentP True d) ps1)
         x <- resolveName d >>= \case
-          FieldName ds -> pure (ambigName ds)
-          UnknownName  -> notInScopeError d
-          _            -> typeError $ CopatternHeadNotProjection d
+          rd@(FieldName ds) -> ambigName ds <$ lookedupName d rd
+          UnknownName       -> notInScopeError d
+          _                 -> typeError $ CopatternHeadNotProjection d
         core <- toAbstract $ (fmap . fmap) (CLHSCore displayLhs) core
         ps2  <- toAbstract $ (fmap . fmap . fmap) (CPattern displayLhs) ps2
         A.LHSProj x core <$> mergeEqualPs ps2
@@ -3889,8 +3889,9 @@ instance ToAbstract CPattern where
         C.Ident x -> resolveName x >>= \case
           -- Andreas, 2018-06-19, #3130
           -- We interpret .x as postfix projection if x is a field name in scope
-          FieldName xs -> do
+          rx@(FieldName xs) -> do
             reportSLn "scope.pat" 80 $ "ConcreteToAbstract.toAbstract DotP{}: returning A.ProjP{}"
+            lookedupName x rx
             return $ A.ProjP (PatRange r) ProjPostfix $ ambigName xs
           _ -> fallback
         _ -> fallback
