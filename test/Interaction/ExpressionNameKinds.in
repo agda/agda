@@ -1,0 +1,3 @@
+ioTCM currentFile NonInteractive Indirect (cmd_load currentFile ["--colour=always"])
+top_command (cmd_compute_toplevel DefaultCompute "cons")
+top_command (cmd_compute_toplevel DefaultCompute "primQNameEquality")

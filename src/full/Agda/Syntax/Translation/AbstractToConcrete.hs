@@ -38,6 +38,7 @@ import qualified Data.Foldable as Fold
 import Data.Void
 import Data.List (sortBy)
 import Data.Semigroup ( sconcat )
+import qualified Data.HashMap.Strict as HMap
 import Data.String
 
 import Agda.Syntax.Common
@@ -69,6 +70,7 @@ import Agda.TypeChecking.Monad.Signature
 import {-# SOURCE #-} Agda.TypeChecking.Records (isRecord)
 import {-# SOURCE #-} Agda.TypeChecking.Pretty (prettyTCM)
 import Agda.Interaction.Options
+import Agda.Interaction.Highlighting.Precise ( kindOfNameToNameKind )
 
 import qualified Agda.Utils.AssocList as AssocList
 import Agda.Utils.Either
@@ -326,6 +328,16 @@ isExistingRecordConstructor c = getConstInfo' c >>= \case
     I.Constructor{ conData = r } -> fmap (r,) <$> isRecord r
     _                            -> return Nothing
 
+
+-- | The syntax-highlighting kind of a defined name, as source highlighting
+--   would give it: first from the scope, then from the signature.
+exprNameKind :: MonadToConcrete m => A.QName -> m (Maybe Asp.NameKind)
+exprNameKind x =
+  asks (HMap.lookup (A.nameId x) . (^. scopeInverseName) . currentScope) >>= \case
+    Just e  -> return $ Just $ kindOfNameToNameKind $ qnameKind e
+    Nothing -> getConstInfo' x <&> \case
+      Right d -> Just $ defnToNameKind $ theDef d
+      Left{}  -> Nothing
 
 lookupQName :: MonadToConcrete m => AllowAmbiguousNames -> A.QName -> m C.QName
 lookupQName ambCon x | Just s <- getGeneralizedFieldName x =
@@ -828,15 +840,20 @@ instance ToConcrete A.Expr where
     type ConOfAbs A.Expr = C.Expr
 
     toConcrete (Var x)             = knownIdent Asp.Bound x . C.QName      <$> toConcrete x
-    toConcrete (Def' x suffix)     = knownIdent Asp.Function (qnameName x) <$> addSuffixConcrete suffix (toConcrete x)
+    toConcrete (Def' x suffix)     = do
+      nk <- fromMaybe Asp.Function <$> exprNameKind x
+      knownIdent nk (qnameName x) <$> addSuffixConcrete suffix (toConcrete x)
     toConcrete (Proj ProjPrefix p) = knownIdent Asp.Field    p             <$> toConcrete (headAmbQ p)
     toConcrete (Proj _          p) = C.Dot empty . knownIdent Asp.Field p  <$> toConcrete (headAmbQ p)
     toConcrete (A.Macro x)         = knownIdent Asp.Macro (qnameName x)    <$> toConcrete x
     toConcrete (A.PatternSyn n)    = knownIdent (Asp.Constructor Inductive) n <$> toConcrete (headAmbQ n)
     toConcrete (A.Highlighted a b) = C.Highlighted a <$> toConcrete b
 
-    toConcrete e@(Con c) = tryToRecoverPatternSyn e $
-      knownIdent (Asp.Constructor Inductive) c <$> toConcrete (headAmbQ c)
+    toConcrete e@(Con c) = tryToRecoverPatternSyn e $ do
+      -- Like source highlighting: the first candidate with a known kind.
+      nk <- fromMaybe (Asp.Constructor Inductive) . listToMaybe . catMaybes
+        <$> mapM exprNameKind (List1.toList $ getAmbiguous c)
+      knownIdent nk c <$> toConcrete (headAmbQ c)
 
         -- for names we have to use the name from the info, since the abstract
         -- name has been resolved to a fully qualified name (except for
