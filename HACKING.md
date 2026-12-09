@@ -40,6 +40,12 @@ When building Agda for development or testing, run `cabal` with `-fdebug` flag
 `stack` with `--flag Agda:debug`. This keeps debug-verbosity output available and
 avoids misleading interaction-test golden diffs.
 
+To get backtraces for internal errors (`__IMPOSSIBLE__`) and uncaught exceptions,
+build with `-fdebug-backtraces` (see the Cabal flag reference). This requires
+GHC 9.10 or later and increases the size of the resulting binary. Build with
+optimisation (not `--ghc-options=-O0`), otherwise GHC's IPE unwinder produces no
+frames.
+
 For a faster build time but much slower run-time, you can run `cabal` with
 `--ghc-options=-O0` or `stack` with `--fast` or `make quicker-install-bin`
 (recommended for individual tests but not for running the full test suite).

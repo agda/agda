@@ -56,6 +56,7 @@ import Agda.Version (version)
 import Agda.VersionCommit ( versionWithCommitInfo )
 
 import qualified Agda.Utils.Benchmark as UtilsBench
+import qualified Agda.Utils.Backtrace as Backtrace
 import qualified Agda.Syntax.Common.Pretty.ANSI as ANSI
 import qualified Agda.Syntax.Common.Pretty as P
 import Agda.Utils.FileName (absolute, filePath, AbsolutePath)
@@ -74,6 +75,7 @@ runAgda backends = runAgda' $ builtinBackends ++ backends
 -- | The main function without importing built-in backends
 runAgda' :: [Backend] -> IO ()
 runAgda' backends = do
+  Backtrace.configureBacktraces
   getArgs >>= \case
 
     -- Special mode of operation for @--bash-complete@.
@@ -469,9 +471,12 @@ runTCMPrettyErrors tcm = do
             liftIO $ do
               helpForLocaleError err
             return (Just TCMError)
-      ) `catchImpossible` \e -> do
+      )
+#if !defined(DEBUG_BACKTRACES)
+      `catchImpossible` \e -> do
           printException e
           return (Just ImpossibleError)
+#endif
     ) `E.catches`
         -- Catch all exceptions except for those of type ExitCode
         -- (which are thrown by exitWith) and asynchronous exceptions
@@ -480,8 +485,8 @@ runTCMPrettyErrors tcm = do
         [ E.Handler $ \(e :: ExitCode)         -> E.throw e
         , E.Handler $ \(e :: E.AsyncException) -> E.throw e
         , E.Handler $ \(e :: E.SomeException)  -> do
-            printException e
-            return $ Right (Just UnknownError)
+            printSomeException e
+            return $ Right (Just $ uncaughtReason e)
         ]
   case r of
     Right Nothing       -> exitSuccess
@@ -493,6 +498,9 @@ runTCMPrettyErrors tcm = do
         helpForLocaleError err
       exitAgdaWith UnknownError
   where
+    -- Without the @debug-backtraces@ flag, internal errors are caught by
+    -- 'catchImpossible' above and reported here.
+#if !defined(DEBUG_BACKTRACES)
     printException e = liftIO $ putStr $
       -- Andreas, 2024-07-03, issue #7299
       -- Regression in base-4.20: printing of exception produces trailing whitespace.
@@ -501,6 +509,24 @@ runTCMPrettyErrors tcm = do
       rtrim $
 #endif
       E.displayException e
+#endif
+
+    -- Uncaught exceptions are rendered through 'Agda.Utils.Backtrace',
+    -- which prints collected backtraces when Agda was built with the
+    -- @debug-backtraces@ flag.
+    printSomeException e = liftIO $ putStr $
+#if MIN_VERSION_base(4,20,0)
+      rtrim $
+#endif
+      Backtrace.displayExceptionWithBacktraces e
+
+    -- Determine the exit code for an uncaught exception.  'Impossible' is
+    -- normally handled by 'catchImpossible'; with the @debug-backtraces@
+    -- flag it reaches this handler instead, so that the backtrace attached
+    -- to its 'SomeException' can be printed.
+    uncaughtReason e = case E.fromException e :: Maybe Impossible of
+      Just _  -> ImpossibleError
+      Nothing -> UnknownError
 
 -- | If the error is an IO error, and the error message suggests that
 -- the problem is related to locales or code pages, print out some

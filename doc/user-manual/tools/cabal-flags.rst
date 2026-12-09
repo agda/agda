@@ -24,6 +24,19 @@ When building Agda from source, the following flags can be used:
      Enable debug mode in the parser. This makes parsing slower.
      Default: off.
 
+.. option:: debug-backtraces
+
+     Collect and print backtraces for internal errors and uncaught exceptions.
+     This uses GHC's info-table provenance (GHC's ``-finfo-table-map`` option),
+     so it does not require threading ``HasCallStack`` constraints through the
+     code. It has an effect only when Agda is built with GHC 9.10 or later; to
+     also resolve symbols from ``base`` and the other boot libraries, those
+     must have been compiled with info-table provenance as well (e.g. by using
+     a GHC built with the ``+ipe`` flavour). An optimized build is required to
+     get useful backtraces: with ``-O0`` GHC's IPE unwinder yields no frames.
+     This increases the size of the resulting binary.
+     Default: off.
+
 .. option:: dump-core
 
      Save GHC Core output during compilation of Agda.

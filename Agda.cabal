@@ -261,6 +261,17 @@ flag debug-parsing
   description:
     Enable debug mode in parsing. This makes parsing slower.
 
+flag debug-backtraces
+  default: False
+  manual: True
+  description:
+    Collect and print backtraces for internal errors and uncaught
+    exceptions, using GHC's info-table provenance (-finfo-table-map).
+    Requires GHC 9.10 or later to have any effect; resolving symbols
+    from base and the other boot libraries additionally requires a GHC
+    built for info-table provenance (the +ipe flavour). Increases
+    binary size.
+
 flag enable-cluster-counting
   default: False
   manual: True
@@ -491,6 +502,12 @@ library
 
   if flag(debug-parsing)
     cpp-options:    -DDEBUG_PARSING
+
+  if flag(debug-backtraces)
+    cpp-options:    -DDEBUG_BACKTRACES
+    ghc-options:
+      -finfo-table-map
+      -fdistinct-constructor-tables
 
   if flag(enable-cluster-counting)
     cpp-options:    -DCOUNT_CLUSTERS
@@ -1019,6 +1036,7 @@ library
       Agda.Interaction.Options.Base
       Agda.Interaction.Options.HasOptions
       Agda.Interaction.Options.Types
+      Agda.Utils.Backtrace
       Agda.Utils.CallStack.Base
       Agda.Utils.CallStack.Pretty
 

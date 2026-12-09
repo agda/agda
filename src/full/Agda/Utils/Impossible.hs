@@ -62,11 +62,14 @@ instance Show Impossible where
     ]
 
 instance Exception Impossible where
-#if MIN_VERSION_base(4,20,0)
+#if MIN_VERSION_base(4,20,0) && !defined(DEBUG_BACKTRACES)
   -- Andreas, 2024-07-05, issue #7299;
   -- Turn off the (here useless) backtrace introduced in GHC 9.10.
   -- Besides spamming us with useless info, it changes the golden
   -- value, introducing incompatibilities in the test-suite.
+  --
+  -- With the @debug-backtraces@ flag we do want the backtrace, so then
+  -- we leave the default (@True@).
   backtraceDesired _ = False
 #endif
 
