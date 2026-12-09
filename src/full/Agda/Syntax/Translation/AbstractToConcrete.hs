@@ -1825,9 +1825,9 @@ recoverOpApp bracket isLam opApp view e = case view e of
     -- concrete name we choose! Make sure to resolve ambiguities with n'.
     (fx, nk) <- resolveName_ x n' <&> \ case
       VarName y _                -> (y ^. lensFixity, Asp.Bound)
-      DefinedName _ q _          -> (q ^. lensFixity, Asp.Function)
+      DefinedName _ q _          -> (q ^. lensFixity, kindOfNameToNameKind (anameKind q))
       FieldName (q :| _)         -> (q ^. lensFixity, Asp.Field)
-      ConstructorName _ (q :| _) -> (q ^. lensFixity, Asp.Constructor Asp.Inductive)
+      ConstructorName _ (q :| _) -> (q ^. lensFixity, kindOfNameToNameKind (anameKind q))
       PatternSynResName (q :| _) -> (q ^. lensFixity, Asp.Constructor Asp.Inductive)
       UnknownName                -> (noFixity, Asp.Bound)
     List1.ifNull args {-then-} mDefault {-else-} $ \ as ->
