@@ -8,6 +8,7 @@ module Internal.Tests ( tests ) where
 import Internal.Helpers
 
 import qualified Internal.Compiler.MAlonzo.Encode
+import qualified Internal.Interaction.Highlighting.Common
 import qualified Internal.Interaction.Highlighting.Precise
 import qualified Internal.Interaction.Highlighting.Range
 import qualified Internal.Interaction.Library
@@ -65,6 +66,7 @@ import qualified Internal.Utils.Word
 tests :: TestTree
 tests = testGroup "Internal" $
   Internal.Compiler.MAlonzo.Encode.tests :
+  Internal.Interaction.Highlighting.Common.tests :
   Internal.Interaction.Highlighting.Precise.tests :
   Internal.Interaction.Highlighting.Range.tests :
   Internal.Interaction.Library.tests :
