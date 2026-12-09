@@ -1136,6 +1136,7 @@ executable agda-tests
       Interactive.Tests
       Internal.Compiler.MAlonzo.Encode
       Internal.Helpers
+      Internal.Interaction.Highlighting.Common
       Internal.Interaction.Highlighting.Precise
       Internal.Interaction.Highlighting.Range
       Internal.Interaction.Library
