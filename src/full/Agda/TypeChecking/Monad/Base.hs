@@ -4437,6 +4437,16 @@ data ColdEnv = ColdEnv {
     -- ^ A string to be used as the prefix for module chasing
     -- (Checking, Loading, etc.) messages. If unset, the length
     -- of the import stack is used.
+  , envAntiUnified :: ![ProblemId]
+    -- ^ Are we comparing after anti-unification?
+    --   'compareElims' adds a problem here when the comparison of an
+    --   argument that the codomain depends on is not solved, and the
+    --   comparison of the remaining eliminations continues with the
+    --   anti-unification of the two arguments.  While one of these
+    --   problems is not solved, the compared terms do not have to have
+    --   the type at which we compare.  With cubical, meta variable
+    --   assignment then checks the endpoints of path lambdas in the
+    --   solution.
   } deriving Generic
 
 -- Bool Flags
@@ -4653,6 +4663,7 @@ initColdEnv = ColdEnv {
   , envActiveBackendName      = Nothing
   , envCurrentOpaqueId        = Nothing
   , envChasePrefix            = Nothing
+  , envAntiUnified            = []
   }
 
 initEnv :: TCEnv
@@ -4692,6 +4703,11 @@ eCurrentOpaqueId = \f e ->
 eChasePrefix :: Lens' TCEnv (Maybe String)
 eChasePrefix = \f e ->
   f (envChasePrefix (envColdEnv e)) <&> \ !x -> e {envColdEnv = (envColdEnv e){envChasePrefix = x}}
+
+{-# INLINE eAntiUnified #-}
+eAntiUnified :: Lens' TCEnv [ProblemId]
+eAntiUnified = \f e ->
+  f (envAntiUnified (envColdEnv e)) <&> \ !x -> e {envColdEnv = (envColdEnv e){envAntiUnified = x}}
 
 {-# INLINE eContext #-}
 eContext :: Lens' TCEnv Context

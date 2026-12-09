@@ -64,6 +64,16 @@ Changes to type checker and other components defining the Agda language.
   face contains an interval term that is neutral but not a variable,
   for example a postulate `i : I` or `h n` with `h : Nat → I`.
 
+* Cubical Agda no longer solves a metavariable of path type with a
+  path lambda whose endpoints do not match the type of the
+  metavariable
+  (see [#8969](https://github.com/agda/agda/pull/8969)).
+  This happened when Agda postponed the comparison of an argument
+  that the types of the later arguments depend on.
+
+  Thus Cubical Agda now rejects some ill-typed terms that it accepted
+  before, for example an implicit argument with a wrong value.
+
 Builtins
 --------
 
