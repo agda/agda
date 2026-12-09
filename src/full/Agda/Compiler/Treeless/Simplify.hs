@@ -116,11 +116,18 @@ simplify eval FunctionKit{ divAux, modAux, natMinus, true, false } =
       -- Word64 primitives --
 
       --  toWord (a ∙ b) == toWord a ∙64 toWord b
+      -- This holds for +, - and * on any a and b, but for quot and rem
+      -- only when a and b already fit in a Word64 (issue #8931).
       TPFn PITo64 (TPOp op a b)
         | Just op64 <- opTo64 op -> simpl $ tOp op64 (TPFn PITo64 a) (TPFn PITo64 b)
         where
-          opTo64 op = lookup op [(PAdd, PAdd64), (PSub, PSub64), (PMul, PMul64),
-                                 (PQuot, PQuot64), (PRem, PRem64)]
+          opTo64 op = lookup op $
+            [(PAdd, PAdd64), (PSub, PSub64), (PMul, PMul64)] ++
+            [ p | fitsWord64 a, fitsWord64 b, p <- [(PQuot, PQuot64), (PRem, PRem64)] ]
+
+          fitsWord64 (TPFn P64ToI _)   = True
+          fitsWord64 (TLit (LitNat n)) = 0 <= n && n < 2 ^ (64 :: Int)
+          fitsWord64 _                 = False
 
       t@(TApp (TPrim _) _) -> pure t  -- taken care of by rewrite'
 
