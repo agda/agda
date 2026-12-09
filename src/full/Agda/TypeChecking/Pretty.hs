@@ -25,7 +25,6 @@ import Data.Functor
 import Agda.Syntax.Position
 import Agda.Syntax.Common
 import Agda.Syntax.Common.Pretty ( Pretty, prettyShow )
-import qualified Agda.Syntax.Common.Aspect as Asp
 import qualified Agda.Syntax.Common.Pretty as P
 import Agda.Syntax.Fixity
 import Agda.Syntax.Internal
@@ -336,22 +335,6 @@ instance PrettyTCM QName where
     fmap (flip P.definedAt (nameBindingSite x) . maybe id P.hlNameKind nk . P.pretty) (abstractToConcrete_ x)
 
   {-# SPECIALIZE prettyTCM :: QName -> TCM Doc #-}
-
-defnToNameKind :: Defn -> Asp.NameKind
-defnToNameKind   Axiom{}                      = Asp.Postulate
-defnToNameKind   DataOrRecSig{}               = Asp.Postulate
-  -- TODO: ^ maybe break down into Data/Record?
-defnToNameKind   GeneralizableVar{}           = Asp.Generalizable
-defnToNameKind d@Function{}
-  | isProperProjection d                      = Asp.Field
-  | isMacro d                                 = Asp.Macro          -- AIM XL, issue #7324
-  | otherwise                                 = Asp.Function
-defnToNameKind   Datatype{}                   = Asp.Datatype
-defnToNameKind   Record{}                     = Asp.Record
-defnToNameKind   Constructor{ conSrcCon = c } = Asp.Constructor $ conInductive c
-defnToNameKind   Primitive{}                  = Asp.Primitive
-defnToNameKind   PrimitiveSort{}              = Asp.Primitive
-defnToNameKind   AbstractDefn{}               = Asp.Function
 
 -- Functors
 
