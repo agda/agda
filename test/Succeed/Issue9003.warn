@@ -1,0 +1,14 @@
+
+Issue9003.agda:42.3-14: warning: -W[no]UnusedImports
+Redundant opening of Single
+
+Issue9003.agda:51.3-14: warning: -W[no]UnusedImports
+Redundant opening of Single
+
+———— All done; warnings encountered ————————————————————————
+
+Issue9003.agda:42.3-14: warning: -W[no]UnusedImports
+Redundant opening of Single
+
+Issue9003.agda:51.3-14: warning: -W[no]UnusedImports
+Redundant opening of Single
