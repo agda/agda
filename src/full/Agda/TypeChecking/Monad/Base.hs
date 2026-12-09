@@ -3988,9 +3988,17 @@ data MutualBlock = MutualBlock
   { mutualInfo  :: MutualInfo
     -- ^ The original info of the mutual block.
   , mutualNames :: Set QName
-  , mutualIncoherentChecks :: [Closure QName]
-    -- ^ INCOHERENT pragmas to check at block completion, in reverse order.
+  , mutualIncoherentChecks :: [Closure IncoherentCheck]
+    -- ^ Checks to run at block completion, in reverse order.
   } deriving (Show, Generic)
+
+-- | A declaration that may introduce an incoherent overlap.
+data IncoherentCheck
+  = IncoherentPragma QName
+  | NewlyVisibleInstances (Set QName)
+  deriving (Show, Generic)
+
+instance NFData IncoherentCheck
 
 instance Null MutualBlock where
   empty = MutualBlock empty empty []

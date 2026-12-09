@@ -1122,12 +1122,9 @@ noGeneralizedVarsIfLetOpen :: OpenKind -> Scope -> Scope
 noGeneralizedVarsIfLetOpen TopOpenModule = id
 noGeneralizedVarsIfLetOpen LetOpenModule = disallowGeneralizedVars
 
--- | Open a module.
-openModule_ :: KwRange -> OpenKind -> C.QName -> C.ImportDirective -> ScopeM A.ImportDirective
-openModule_ kwr kind cm dir = openModule kwr kind Nothing cm dir
-
--- | Open a module, possibly given an already resolved module name.
-openModule :: KwRange -> OpenKind -> Maybe A.ModuleName  -> C.QName -> C.ImportDirective -> ScopeM A.ImportDirective
+-- | Open a module, returning the checked directive and the namespace merged
+-- into the current scope.
+openModule :: KwRange -> OpenKind -> Maybe A.ModuleName -> C.QName -> C.ImportDirective -> ScopeM (A.ImportDirective, NameSpace)
 openModule kwr kind mam cm dir = do
   current <- getCurrentModule
   m <- caseMaybe mam (amodName <$> resolveModule cm) return
@@ -1162,7 +1159,7 @@ openModule kwr kind mam cm dir = do
       Nothing -> x
       Just ys -> shadowLocal ys x
 
-  return adir
+  return (adir, allThingsInScope s')
 
   where
     -- Only checks for clashes that would lead to the same

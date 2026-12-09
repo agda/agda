@@ -15,6 +15,9 @@ Issue8958Pragma.agda:60.3-25: warning: -W[no]IncoherentInstanceOverlap
 INCOHERENT instance 'b' conflicts with 'a'; they have equally specific types
 when checking the pragma INCOHERENT b
 
+Issue8958Pragma.agda:72.5-18: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'old' conflicts with 'early'; they have equally specific types
+
 Issue8958Pragma.agda:79.1-29: warning: -W[no]IncoherentInstanceOverlap
 INCOHERENT instance 'duplicate' conflicts with 'Whatever-generic'; they have equally specific types
 when checking the pragma INCOHERENT duplicate
@@ -36,6 +39,9 @@ when checking the pragma INCOHERENT equal
 Issue8958Pragma.agda:60.3-25: warning: -W[no]IncoherentInstanceOverlap
 INCOHERENT instance 'b' conflicts with 'a'; they have equally specific types
 when checking the pragma INCOHERENT b
+
+Issue8958Pragma.agda:72.5-18: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'old' conflicts with 'early'; they have equally specific types
 
 Issue8958Pragma.agda:79.1-29: warning: -W[no]IncoherentInstanceOverlap
 INCOHERENT instance 'duplicate' conflicts with 'Whatever-generic'; they have equally specific types

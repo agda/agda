@@ -19,6 +19,7 @@ module Agda.TypeChecking.InstanceArguments
   , pruneTemporaryInstances
   , resolveInstanceHead
   , checkIncoherentPragma
+  , checkNewlyVisibleInstances
   , checkMutualIncoherentOverlaps
   ) where
 
@@ -29,6 +30,7 @@ import Control.Monad.Except (ExceptT(..), runExceptT, MonadError(..))
 import Data.Either (isRight)
 import Data.Foldable (toList, for_, foldlM, foldrM)
 import Data.Function (on)
+import Data.HashMap.Strict qualified as HMap
 import Data.List qualified as List
 import Data.Map.Strict qualified as Map
 import Data.Monoid hiding ((<>))
@@ -39,11 +41,11 @@ import Agda.Interaction.Options (optQualifiedInstances, lensOptExperimentalLazyI
 import Agda.Interaction.Options.Warnings (WarningName(IncoherentInstanceOverlap_))
 
 import Agda.Syntax.Common
-import Agda.Syntax.Concrete.Name (isQualified)
 import Agda.Syntax.Position
 import Agda.Syntax.Internal as I
 import Agda.Syntax.Internal.MetaVars
-import Agda.Syntax.Scope.Base (ScopeInfo, isNameInScope, inverseScopeLookupName', AllowAmbiguousNames(..))
+import Agda.Syntax.Info qualified as Info
+import Agda.Syntax.Scope.Base (ScopeInfo, instanceInScope, isNameInScope, inverseScopeLookupName', AllowAmbiguousNames(..))
 
 import Agda.TypeChecking.Monad.Benchmark qualified as Bench
 import Agda.TypeChecking.Conversion.Pure (pureBlockOrEqualTerm)
@@ -392,19 +394,6 @@ initialInstanceCandidates blockOverlap instTy = do
                   "dropping qualified instance" <+> prettyTCM q
 
 
--- | Check whether a global instance is visible to instance search.
--- Unqualified spellings may be ambiguous.
-instanceInScope
-  :: Bool       -- ^ Whether qualified instances are allowed.
-  -> ScopeInfo  -- ^ Scope in which to look up the instance.
-  -> QName      -- ^ Name of the instance.
-  -> Bool
-instanceInScope qualified scope q =
-  isNameInScope q scope &&
-    (qualified || maybe False (not . isQualified)
-      (listToMaybe $ inverseScopeLookupName' AmbiguousAnything q scope))
-
-
 -- | @findInstance m (v,a)s@ tries to instantiate on of the types @a@s
 --   of the candidate terms @v@s to the type @t@ of the metavariable @m@.
 --   If successful, meta @m@ is solved with the instantiation of @v@.
@@ -558,15 +547,51 @@ doesCandidateOverlap new old = if isOverlapping new || isOverlappable old
 checkIncoherentPragma
   :: QName  -- ^ Instance marked by the accepted pragma.
   -> TCM ()
-checkIncoherentPragma q = do
-  whenM (useTC $ stSingleWarning IncoherentInstanceOverlap_) do
-    viewTC eMutualBlock >>= \case
-      Nothing -> do
-        names <- registeredInstanceNames
-        warnIncoherentOverlap names (Set.singleton q) q
-      Just mid -> queueIncoherentCheck mid q
+checkIncoherentPragma q = runIncoherentCheck (IncoherentPragma q)
 
--- | Run deferred @INCOHERENT@ checks in pragma order, using their saved
+-- | Check for incoherent overlaps introduced by a change in scope.
+checkNewlyVisibleInstances
+  :: Info.ModuleInfo  -- ^ Declaration with the newly visible names and scope.
+  -> TCM ()
+checkNewlyVisibleInstances info = for_ (Info.minfoNewlyVisible info) \ (names, scope) -> do
+  local <- useTC $ stSignature . sigDefinitions
+  imported <- useTC $ stImports . sigDefinitions
+  let incoherent = Set.filter (\q -> hasIncoherentMode local q || hasIncoherentMode imported q) names
+  unless (Set.null incoherent) $ evalWithScope scope $
+    runIncoherentCheck (NewlyVisibleInstances incoherent)
+  where
+    -- Read overlap metadata only. The warning check checks accessibility.
+    hasIncoherentMode
+      :: Definitions  -- Local or imported signature entries.
+      -> QName        -- One of the newly visible names.
+      -> Bool
+    hasIncoherentMode defs q = maybe False (isIncoherent . instanceOverlap) $
+      HMap.lookup q defs >>= defInstance
+
+-- | Look up an accessible definition marked @INCOHERENT@.
+getIncoherentInstance
+  :: QName  -- ^ Name to look up, which may have no signature entry.
+  -> TCM (Maybe (Definition, InstanceInfo))
+getIncoherentInstance q = getConstInfo' q <&> \case
+  Right def
+    | Just info <- defInstance def
+    , isIncoherent (instanceOverlap info) -> Just (def, info)
+  _ -> Nothing
+
+-- | Run an overlap check once the affected instance types are ready.
+runIncoherentCheck
+  :: IncoherentCheck  -- ^ Check to run or defer to the end of the mutual block.
+  -> TCM ()
+runIncoherentCheck check = whenM (useTC $ stSingleWarning IncoherentInstanceOverlap_) do
+  viewTC eMutualBlock >>= \case
+    Nothing -> do
+      names <- registeredInstanceNames
+      case check of
+        IncoherentPragma q -> warnIncoherentOverlap names (Set.singleton q) q
+        NewlyVisibleInstances qs -> warnNewlyVisibleOverlaps names Set.empty qs
+    Just mid -> queueIncoherentCheck mid check
+
+-- | Run deferred @INCOHERENT@ checks in declaration order, using their saved
 -- scopes and the final instance types.
 checkMutualIncoherentOverlaps
   :: MutualId  -- ^ Completed mutual block whose checks should run.
@@ -574,12 +599,40 @@ checkMutualIncoherentOverlaps
 checkMutualIncoherentOverlaps mid = do
   unlessNullM (takeIncoherentChecks mid) \ checks -> do
     names <- registeredInstanceNames
-    let pending = Set.fromList $ map clValue checks
+    let pending = Set.fromList [ q | Closure { clValue = IncoherentPragma q } <- checks ]
     void $ foldlM (check names) pending checks
   where
-    check names pending pragma = enterClosure pragma \ q -> do
-      warnIncoherentOverlap names pending q
-      pure $ Set.delete q pending
+    -- Replay a declaration with the scope and context it had when checked.
+    check
+      :: Set QName               -- Registered instance names.
+      -> Set QName               -- Targets of pending incoherent pragmas.
+      -> Closure IncoherentCheck -- Next declaration to check.
+      -> TCM (Set QName)
+    check names pending event = enterClosure event \case
+      IncoherentPragma q -> do
+        warnIncoherentOverlap names pending q
+        pure $ Set.delete q pending
+      NewlyVisibleInstances qs -> do
+        warnNewlyVisibleOverlaps names pending qs
+        pure pending
+
+-- | Compare each pair involving a newly visible instance once.
+warnNewlyVisibleOverlaps
+  :: Set QName  -- ^ Registered instances.
+  -> Set QName  -- ^ Instances whose incoherent pragmas have yet to be checked.
+  -> Set QName  -- ^ Instances made visible by the same declaration.
+  -> TCM ()
+warnNewlyVisibleOverlaps names pending newlyVisible =
+  void $ foldlM check (pending <> newlyVisible) (newlyVisible Set.\\ pending)
+  where
+    -- Keep a checked instance available for comparison with later ones.
+    check
+      :: Set QName  -- Instances to skip in this comparison.
+      -> QName      -- Newly visible instance to check.
+      -> TCM (Set QName)
+    check skip q = do
+      warnIncoherentOverlap names skip q
+      pure $ Set.delete q skip
 
 -- | Collect registered local and imported instance names for a batch of
 -- warning checks. Read the leaves because the tree's keys can distinguish
@@ -617,10 +670,9 @@ warnIncoherentOverlap names pending q = when (Set.member q names) $ do
       -> TCM ()
     instanceType r inClass continuation = when (instanceInScope qualified scope r) $
       flip catchError ignoreMissing $ do
-        def <- getConstInfo r
-        for_ (defInstance def) \ info -> do
+        whenJustM (getIncoherentInstance r) \ (def, info) -> do
           let cls = instanceClass info
-          when (isIncoherent (instanceOverlap info) && inClass cls) $ do
+          when (inClass cls) $ do
             args <- freeVarsToApply r
             let t = defType def `piApply` args
             TelV tel _ <- telView t

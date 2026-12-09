@@ -34,9 +34,10 @@ Warnings
 * New warning `PragmaCompileDefined` when a `COMPILE GHC` pragma overrides
   the definition of a (non-abstract) function.
 
-* New warning `IncoherentInstanceOverlap` when an `INCOHERENT` pragma
-  marks an instance that is equally specific as another active
-  `INCOHERENT` instance ([#8958](https://github.com/agda/agda/issues/8958)).
+* New warning `IncoherentInstanceOverlap` when an `INCOHERENT` pragma,
+  import, open, or module application makes an `INCOHERENT` instance
+  available that is equally specific as another active `INCOHERENT`
+  instance ([#8958](https://github.com/agda/agda/issues/8958)).
 
 Syntax
 ------

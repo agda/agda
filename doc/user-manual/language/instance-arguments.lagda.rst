@@ -575,11 +575,12 @@ An instance ``c1 : ∀ {Γ} → C xs`` is **more specific** than an instance
 ``c1`` is **strictly** more specific than ``c2`` if ``c1`` is more
 specific than ``c2`` and ``c2`` is *not* more specific than ``c1``.
 
-When an ``INCOHERENT`` pragma marks an instance, Agda issues
-:option:`IncoherentInstanceOverlap` if an active ``INCOHERENT`` instance
-is equally specific. The instances are equally specific if each is at
-least as specific as the other. For pragmas inside a mutual block, Agda
-compares the types after checking the block.
+Agda issues :option:`IncoherentInstanceOverlap` when an ``INCOHERENT``
+pragma marks an instance, or an import, open, or module application
+makes an ``INCOHERENT`` instance available, if another active
+``INCOHERENT`` instance is equally specific. The instances are equally
+specific if each is at least as specific as the other. Inside a mutual
+block, Agda compares the types after checking the block.
 
 Returning to the ``Pretty`` example, we can make the more specific
 instance(s) be selected by marking the ``pretty-show`` instance

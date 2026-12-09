@@ -165,8 +165,12 @@ checkDecl d = setCurrentRange d $ do
       A.Primitive i x e        -> meta $ checkPrimitive i x e
       A.Mutual i ds            -> mutual i $ checkMutual i ds
       A.Section _r er x tel ds -> meta $ checkSection er x tel ds
-      A.Apply i er x mapp ci d -> meta $ checkSectionApplication i er x mapp ci d
-      A.Import _ _ dir         -> none $ checkImportDirective dir
+      A.Apply i er x mapp ci d -> meta do
+        checkSectionApplication i er x mapp ci d
+        checkNewlyVisibleInstances i
+      A.Import i _ dir         -> none do
+        checkImportDirective dir
+        checkNewlyVisibleInstances i
       A.Pragma i p             -> none $ checkPragma i p
       A.ScopedDecl scope ds    -> none $ setScope scope >> mapM_ checkDeclCached ds
       A.FunDef i x cs          -> impossible $ check x i $ checkFunDef i x $ List1.toList cs
@@ -197,12 +201,12 @@ checkDecl d = setCurrentRange d $ do
                                   -- immediately after the last field. Perhaps
                                   -- they should be (unless we're in a mutual
                                   -- block).
-      A.Open _ _ dir           -> none $ checkImportDirective dir
+      A.Open i _ dir           -> none do
+        checkImportDirective dir
+        checkNewlyVisibleInstances i
       A.UnfoldingDecl{}        -> none $ return ()
       A.PatternSynDef{}        -> none $ return ()
-                                  -- Open and PatternSynDef are just artifacts
-                                  -- from the concrete syntax, retained for
-                                  -- highlighting purposes.
+                                  -- PatternSynDef is retained for highlighting.
       -- Andreas, 2019-08-19, issue #4010, observe @abstract@ also for unquoting.
       -- TODO: is it possible that some of the unquoted declarations/definitions
       -- are abstract and some are not?  Then allowing all to look into abstract things,

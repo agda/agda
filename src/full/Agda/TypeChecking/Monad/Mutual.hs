@@ -56,16 +56,16 @@ setMutualBlock m@(MutualId i) x = do
 currentOrFreshMutualBlock :: TCM MutualId
 currentOrFreshMutualBlock = maybe fresh return =<< viewTC eMutualBlock
 
--- | Schedule a check in the context in which the pragma was accepted.
-queueIncoherentCheck :: MutualId -> QName -> TCM ()
+-- | Schedule a check in the context in which the declaration was accepted.
+queueIncoherentCheck :: MutualId -> IncoherentCheck -> TCM ()
 queueIncoherentCheck (MutualId i) q = do
   check <- buildClosure q
   modifyTCLens' stMutualBlocks $ IntMap.adjust
     (\ mb -> mb{ mutualIncoherentChecks = check : mutualIncoherentChecks mb })
     (fromIntegral i)
 
--- | Take the checks in pragma order and release their saved contexts.
-takeIncoherentChecks :: MutualId -> TCM [Closure QName]
+-- | Take the checks in declaration order and release their saved contexts.
+takeIncoherentChecks :: MutualId -> TCM [Closure IncoherentCheck]
 takeIncoherentChecks mid@(MutualId i) = do
   checks <- mutualIncoherentChecks <$> lookupMutualBlock mid
   unless (null checks) $
