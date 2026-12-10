@@ -1121,7 +1121,14 @@ getStoredInterface x file@(SourceFile fi) msrc = do
 
         lift $ chaseMsg "Loading " x $ Just ifp
         -- print imported warnings
-        reportWarningsForModule x $ iWarnings i
+        -- Issue #8886: the interface stores the warnings that were on
+        -- when it was written. Only print those that are on now,
+        -- under the options 'loadDecodedModule' sets for this module.
+        ws <- lift $ localTCState do
+          libOptions <- getLibraryOptions path x
+          mapM_ setOptionsFromPragma (libOptions ++ iFilePragmaOptions i)
+          applyFlagsToTCWarnings $ iWarnings i
+        reportWarningsForModule x ws
 
         loadDecodedModule file $ ModuleInfo
           { miInterface = i
