@@ -1,0 +1,6 @@
+Issue3857.agda:28.10-13: error: [UnequalTypes]
+The type
+  Set₁
+is not a subtype of
+  R (point nat) CHAR
+when checking that the expression Set has type R (point nat) CHAR
