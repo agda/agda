@@ -1,0 +1,10 @@
+EXECUTED_PROGRAM
+
+ret > ExitSuccess
+out > 3
+out > 128512;97;233;
+out > 128512|aé
+out > 97|😀
+out > 128512|
+out > 😀aé
+out >

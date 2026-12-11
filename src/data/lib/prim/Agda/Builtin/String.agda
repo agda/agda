@@ -22,12 +22,15 @@ primitive
   primShowString     : String → String
   primShowNat        : Nat → String
 
+-- A Char is a code point, so the JS bindings split strings by code point,
+-- not by UTF-16 code unit: a character outside the BMP is one Char (#8911).
 {-# COMPILE JS primStringUncons = function(x) {
    if (x === "") { return z_jAgda_Agda_Builtin_Maybe["Maybe"]["nothing"]; };
-   return z_jAgda_Agda_Builtin_Maybe["Maybe"]["just"](z_jAgda_Agda_Builtin_Sigma["_,_"](x.charAt(0))(x.slice(1)));
+   var c = String.fromCodePoint(x.codePointAt(0));
+   return z_jAgda_Agda_Builtin_Maybe["Maybe"]["just"](z_jAgda_Agda_Builtin_Sigma["_,_"](c)(x.slice(c.length)));
    }
  #-}
-{-# COMPILE JS primStringToList = function(x) { return x.split(""); } #-}
+{-# COMPILE JS primStringToList = function(x) { return Array.from(x); } #-}
 {-# COMPILE JS primStringFromList = function(x) { return x.join(""); } #-}
 {-# COMPILE JS primStringAppend = function(x) { return function(y) { return x+y; }; } #-}
 {-# COMPILE JS primStringEquality = function(x) { return function(y) { return x===y; }; } #-}
