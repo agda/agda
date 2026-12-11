@@ -1120,10 +1120,7 @@ getStoredInterface x file@(SourceFile fi) msrc = do
         isBuiltinMod <- isBuiltinModule fi
 
         lift $ chaseMsg "Loading " x $ Just ifp
-        -- print imported warnings
-        reportWarningsForModule x $ iWarnings i
-
-        loadDecodedModule file $ ModuleInfo
+        mi <- loadDecodedModule file $ ModuleInfo
           { miInterface = i
           , miWarnings = empty
           , miIsBuiltin = isBuiltinMod
@@ -1131,6 +1128,16 @@ getStoredInterface x file@(SourceFile fi) msrc = do
           , miSourceFile = file
           , miSourceModificationTime = modTime
           }
+
+        -- Print imported warnings.
+        -- Issue #8886: only do this once 'loadDecodedModule' has accepted the interface.
+        -- If the interface is rejected (e.g. because the options changed),
+        -- its warnings are stale: the module is rechecked and reports its own.
+        -- An accepted interface was written under the current warning options
+        -- ('recheckBecausePragmaOptionsChanged'), so its warnings are still wanted.
+        reportWarningsForModule x $ iWarnings i
+
+        return mi
 
   -- Check if we have cached the module.
   cachedE <- runExceptT $ maybeToExceptT "the interface has not been decoded" $ MaybeT $
