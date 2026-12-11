@@ -10,6 +10,6 @@ JSON> {"giveResult":{"paren":false},"interactionPoint":{"id":0,"range":[{"end":{
 {"interactionPoints":[{"id":1,"range":[{"end":{"col":4,"line":5,"pos":48},"start":{"col":3,"line":5,"pos":47}}]}],"kind":"InteractionPoints"}
 JSON> {"giveResult":{"paren":false},"interactionPoint":{"id":1,"range":[{"end":{"col":4,"line":5,"pos":48},"start":{"col":3,"line":5,"pos":47}}]},"kind":"GiveAction"}
 {"kind":"Status","status":{"checked":false,"showImplicitArguments":false,"showIrrelevantArguments":false}}
-{"info":{"errors":[],"invisibleGoals":[],"kind":"AllGoalsWarnings","visibleGoals":[{"constraintObj":{"id":2,"range":[{"end":{"col":5,"line":5,"pos":49},"start":{"col":4,"line":5,"pos":48}}]},"kind":"OfType","type":"Set₁"}],"warnings":[]},"kind":"DisplayInfo"}
-{"interactionPoints":[{"id":2,"range":[{"end":{"col":5,"line":5,"pos":49},"start":{"col":4,"line":5,"pos":48}}]}],"kind":"InteractionPoints"}
+{"info":{"errors":[],"invisibleGoals":[],"kind":"AllGoalsWarnings","visibleGoals":[{"constraintObj":{"id":2,"range":[{"end":{"col":7,"line":5,"pos":51},"start":{"col":6,"line":5,"pos":50}}]},"kind":"OfType","type":"Set₁"}],"warnings":[]},"kind":"DisplayInfo"}
+{"interactionPoints":[{"id":2,"range":[{"end":{"col":7,"line":5,"pos":51},"start":{"col":6,"line":5,"pos":50}}]}],"kind":"InteractionPoints"}
 JSON> 

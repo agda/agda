@@ -1029,8 +1029,11 @@ give_gen force ii rng0 s0 giveRefine = do
       -- Issue #5008: the trimmed input starts after the leading whitespace
       -- of the given string, and so must its range.  Otherwise the ranges of
       -- new interaction points and the highlighting are shifted backwards.
+      -- The end is kept, unless the new start lies behind it (posToRange
+      -- would swap the two); this can happen when the client sends no range.
       rng = case (rStart rng0, rEnd rng0) of
-        (Just p, Just q) -> posToRange (movePosByString p $ takeWhile Char.isSpace s0) q
+        (Just p, Just q) -> posToRange p' (max p' q)
+          where p' = movePosByString p $ takeWhile Char.isSpace s0
         _ -> rng0
   reportSDoc "interaction.give" 20 $ TCP.text ("give_gen  " ++ s) TCP.<+> TCP.pretty rng
   -- Issue #8858: the disambiguated names recorded while checking the
