@@ -1,0 +1,15 @@
+JSON> {"kind":"Status","status":{"checked":false,"showImplicitArguments":false,"showIrrelevantArguments":false}}
+{"kind":"ClearRunningInfo"}
+{"kind":"ClearHighlighting","tokenBased":"NotOnlyTokenBased"}
+{"kind":"Status","status":{"checked":false,"showImplicitArguments":false,"showIrrelevantArguments":false}}
+{"info":{"errors":[],"invisibleGoals":[],"kind":"AllGoalsWarnings","visibleGoals":[{"constraintObj":{"id":0,"range":[{"end":{"col":6,"line":5,"pos":52},"start":{"col":8,"line":4,"pos":44}}]},"kind":"OfType","type":"Set₁"}],"warnings":[]},"kind":"DisplayInfo"}
+{"interactionPoints":[{"id":0,"range":[{"end":{"col":6,"line":5,"pos":52},"start":{"col":8,"line":4,"pos":44}}]}],"kind":"InteractionPoints"}
+JSON> {"giveResult":{"paren":false},"interactionPoint":{"id":0,"range":[{"end":{"col":6,"line":5,"pos":52},"start":{"col":8,"line":4,"pos":44}}]},"kind":"GiveAction"}
+{"kind":"Status","status":{"checked":false,"showImplicitArguments":false,"showIrrelevantArguments":false}}
+{"info":{"errors":[],"invisibleGoals":[],"kind":"AllGoalsWarnings","visibleGoals":[{"constraintObj":{"id":1,"range":[{"end":{"col":4,"line":5,"pos":48},"start":{"col":3,"line":5,"pos":47}}]},"kind":"OfType","type":"Set₁"}],"warnings":[]},"kind":"DisplayInfo"}
+{"interactionPoints":[{"id":1,"range":[{"end":{"col":4,"line":5,"pos":48},"start":{"col":3,"line":5,"pos":47}}]}],"kind":"InteractionPoints"}
+JSON> {"giveResult":{"paren":false},"interactionPoint":{"id":1,"range":[{"end":{"col":4,"line":5,"pos":48},"start":{"col":3,"line":5,"pos":47}}]},"kind":"GiveAction"}
+{"kind":"Status","status":{"checked":false,"showImplicitArguments":false,"showIrrelevantArguments":false}}
+{"info":{"errors":[],"invisibleGoals":[],"kind":"AllGoalsWarnings","visibleGoals":[{"constraintObj":{"id":2,"range":[{"end":{"col":5,"line":5,"pos":49},"start":{"col":4,"line":5,"pos":48}}]},"kind":"OfType","type":"Set₁"}],"warnings":[]},"kind":"DisplayInfo"}
+{"interactionPoints":[{"id":2,"range":[{"end":{"col":5,"line":5,"pos":49},"start":{"col":4,"line":5,"pos":48}}]}],"kind":"InteractionPoints"}
+JSON> 

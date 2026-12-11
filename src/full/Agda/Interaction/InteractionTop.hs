@@ -684,8 +684,9 @@ interpret (Cmd_intro pmLambda ii rng _) = do
       display_info $ Info_Intro_ConstructorUnknown ss
 
 interpret (Cmd_refine_or_intro pmLambda ii r s) = interpret $
-  let s' = trim s
-  in (if null s' then Cmd_intro pmLambda else Cmd_refine) ii r s'
+  -- Issue #5008: pass the untrimmed input on to refine, so that
+  -- give_gen can account for its leading whitespace in the ranges.
+  if null (trim s) then Cmd_intro pmLambda ii r "" else Cmd_refine ii r s
 
 interpret (Cmd_autoOne norm ii rng str) = do
   rng <- syncInteractionRange ii rng
@@ -1023,8 +1024,14 @@ give_gen
   -> String
   -> GiveRefine
   -> CommandM ()
-give_gen force ii rng s0 giveRefine = do
+give_gen force ii rng0 s0 giveRefine = do
   let s = trim s0
+      -- Issue #5008: the trimmed input starts after the leading whitespace
+      -- of the given string, and so must its range.  Otherwise the ranges of
+      -- new interaction points and the highlighting are shifted backwards.
+      rng = case (rStart rng0, rEnd rng0) of
+        (Just p, Just q) -> posToRange (movePosByString p $ takeWhile Char.isSpace s0) q
+        _ -> rng0
   reportSDoc "interaction.give" 20 $ TCP.text ("give_gen  " ++ s) TCP.<+> TCP.pretty rng
   -- Issue #8858: the disambiguated names recorded while checking the
   -- given expression have ranges inside the old goal.
