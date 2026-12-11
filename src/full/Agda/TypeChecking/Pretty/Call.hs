@@ -211,7 +211,7 @@ instance PrettyTCM Call where
         pwords "when checking the module application" ++
         [prettyA $ A.Apply info erased m1 modapp copy empty]
       where
-      info = A.ModuleInfo noRange noRange Nothing empty Nothing
+      info = A.ModuleInfo noRange noRange Nothing empty Nothing Nothing
       copy = ScopeCopyInfo { renNames = mempty, renModules = mempty }
 
     ModuleContents -> fsep $ pwords "when retrieving the contents of a module"

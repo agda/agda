@@ -330,6 +330,7 @@ data WarningName
   | IllegalDeclarationInDataDefinition_
   | IllformedAsClause_
   | InstanceArgWithExplicitArg_
+  | IncoherentInstanceOverlap_
   | InstanceWithExplicitArg_
   | InstanceNoOutputTypeName_
   | InteractionMetaBoundaries_
@@ -594,6 +595,7 @@ warningNameDescription = \case
   IllformedAsClause_               -> "Illformed `as'-clauses in `import' statements."
   InstanceNoOutputTypeName_        -> "Instance arguments whose type does not end in a named or variable type; those are never considered by instance search."
   InstanceArgWithExplicitArg_      -> "Instance arguments with explicit arguments; those are never considered by instance search."
+  IncoherentInstanceOverlap_       -> "Active INCOHERENT instances that are equally specific."
   InstanceWithExplicitArg_         -> "`instance` declarations with explicit arguments; those are never considered by instance search."
   InversionDepthReached_           -> "Inversions of pattern-matching failures due to exhausted inversion depth."
   ModuleDoesntExport_              -> "Imported names that are not actually exported."

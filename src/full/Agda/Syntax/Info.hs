@@ -12,10 +12,12 @@ module Agda.Syntax.Info where
 import Prelude hiding (null)
 
 import Control.DeepSeq
+import Data.Set (Set)
 
 import GHC.Generics (Generic)
 
 import qualified Agda.Syntax.Concrete.Name as C
+import qualified Agda.Syntax.Abstract.Name as A
 import Agda.Syntax.Common
 import Agda.Syntax.Position
 import Agda.Syntax.Concrete
@@ -149,6 +151,9 @@ data ModuleInfo = ModuleInfo
   , minfoOpenShort :: OpenShortHand
   , minfoDirective :: Maybe ImportDirective
     -- ^ Retained for @abstractToConcrete@ of 'ModuleMacro'.
+  , minfoNewlyVisible :: Maybe (Set A.QName, ScopeInfo)
+    -- ^ Names made visible to instance search and the scope in which to
+    -- check them. Let bindings need their own scope for the check.
   }
   deriving (Eq, Show, Generic)
 
