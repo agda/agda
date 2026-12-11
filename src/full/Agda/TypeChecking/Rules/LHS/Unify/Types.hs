@@ -125,8 +125,8 @@ instance PrettyTCM UnifyState where
   prettyTCM state = "UnifyState" $$ nest 2 (vcat $
     [ "variable tel:  " <+> prettyTCM gamma
     , "flexible vars: " <+> pshow (map flexVarF $ flexVars state)
-    , "equation tel:  " <+> addContext gamma (prettyTCM delta)
-    , "equations:     " <+> addContext gamma (prettyList_ (zipWith prettyEquality (eqLHS state) (eqRHS state)))
+    , "equation tel:  " <+> addContextSafe gamma (prettyTCM delta)
+    , "equations:     " <+> addContextSafe gamma (prettyList_ (zipWith prettyEquality (eqLHS state) (eqRHS state)))
     ])
     where
       flexVarF fi = (flexVar fi, flexForced fi)
@@ -448,6 +448,9 @@ data UnifyOutput = UnifyOutput
     -- For solution steps, the dependency-preserving reordering of varΓ generated
     -- by instantiateTelescope (used by LeftInverse). Works on de Bruijn levels.
   , unifySolutionPerm :: Maybe Permutation
+  , unifyRewsValid :: RewsValid
+  -- ^ Does the unification substitution invalidate any local rewrite rules?
+  --   This should only ever happen if "--smart-with" is enabled.
   }
 
 instance Semigroup UnifyOutput where
@@ -455,10 +458,11 @@ instance Semigroup UnifyOutput where
     { unifySubst = unifySubst y `composeS` unifySubst x
     , unifyProof = unifyProof y `composeS` unifyProof x
     , unifySolutionPerm = unifySolutionPerm x <|> unifySolutionPerm y
+    , unifyRewsValid = unifyRewsValid x <> unifyRewsValid y
     }
 
 instance Monoid UnifyOutput where
-  mempty  = UnifyOutput IdS IdS Nothing
+  mempty  = UnifyOutput IdS IdS Nothing mempty
   mappend = (<>)
 
 type UnifyLogT m a = WriterT UnifyLog' m a
@@ -473,6 +477,9 @@ tellUnifyProof sub = tell $ mempty { unifyProof = sub }
 
 tellUnifySolutionPerm :: MonadWriter UnifyOutput m => Permutation -> m ()
 tellUnifySolutionPerm perm = tell $ mempty { unifySolutionPerm = Just perm }
+
+tellUnifyRewsValid :: MonadWriter UnifyOutput m => RewsValid -> m ()
+tellUnifyRewsValid rv = tell $ mempty { unifyRewsValid = rv }
 
 writeUnifyLog ::
   MonadWriter UnifyLog' m => (UnifyLogEntry, UnifyState) -> m ()

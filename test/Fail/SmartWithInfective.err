@@ -1,0 +1,6 @@
+SmartWithInfective.agda:1.1-38: error: [InfectiveImport]
+Importing module
+SmartWithInfective.Import (at SmartWithInfective/Import.agda:1.1)
+using the --smart-with flag from a module which does not.
+when scope checking the declaration
+  open import SmartWithInfective.Import

@@ -1032,8 +1032,9 @@ metaHelperType norm ii rng s = withInteractionId ii do
       TelV atel _ <- telView a
       let arity = size atel
           (delta1, delta2, _, a', vtys') = splitTelForWith tel a vtys
+          nwithargs = countWithArgs (IsPlainWith ()) (fmap (snd . unArg) vtys')
       a <- runInPrintingEnvironment $ do
-        reify =<< cleanupType arity args =<< normalForm norm =<< fst <$> withFunctionType delta1 vtys' delta2 a' empty
+        reify =<< cleanupType arity args =<< normalForm norm =<< withFunctionType delta1 vtys' nwithargs delta2 a' empty
       reportSDoc "interaction.helper" 10 do
         let extractOtherType = \case { OtherType a -> a; _ -> __IMPOSSIBLE__ }
         let (vs, as)   = List1.unzipWith (fmap extractOtherType . unArg) vtys

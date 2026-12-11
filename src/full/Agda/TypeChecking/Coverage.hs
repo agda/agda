@@ -89,6 +89,7 @@ import Agda.Utils.Size
 import Agda.Utils.Tuple
 
 import Agda.Utils.Impossible
+import Agda.Utils.CallStack (HasCallStack)
 
 type CoverM = ExceptT SplitError TCM
 
@@ -825,13 +826,15 @@ fixTargetType q tag sc@SClause{ scTel = sctel, scSubst = sigma } target = do
 -- | Add more patterns to split clause if the target type is a function type.
 --   Returns the domains of the function type (if any).
 insertTrailingArgs
-  :: Bool         -- ^ Force insertion even when there is a 'domTactic'?
+  :: HasCallStack
+  => Bool         -- ^ Force insertion even when there is a 'domTactic'?
   -> SplitClause
   -> TCM (Telescope, SplitClause)
 insertTrailingArgs force sc@SClause{ scTel = sctel, scPats = ps, scSubst = sigma, scCheckpoints = cps, scTarget = target } = do
   let fallback = return (empty, sc)
   caseMaybe target fallback $ \ a -> do
     if isJust (domTactic a) && not force then fallback else do
+    reportSDoc "tc.cover.target" 30 $ "sctel: " <+> prettyTCM sctel
     (TelV tel b) <- addContext sctel $ telViewUpTo (-1) $ unDom a
     reportSDoc "tc.cover.target" 15 $ sep
       [ "target type telescope: " <+> do
@@ -934,8 +937,15 @@ computeHCompSplit delta1 n delta2 d pars ixs hix tel ps cps = do
                    ++! applySubst rho2 (teleNamedArgs gamma) -- rho0?
       -- Compute final context and substitution
       let rho3    = consS defp rho1            -- Δ₁' ⊢ ρ₃ : Δ₁(x:D)
-          delta2' = applySplitPSubst rho3 delta2  -- Δ₂' = Δ₂ρ₃
-          delta'  = delta1' `abstract` delta2' -- Δ'  = Δ₁'Δ₂'
+
+      -- Δ₂' = Δ₂ρ₃
+      -- We do not need to recheck local rewrite rules here ('substTelrecheck')
+      -- because 'computeHCompSplit' is only called for non-rewrite-invaliding
+      -- splits
+      let delta2' = applySubst (fromPatternSubstitution $ fromSplitPSubst rho3)
+            delta2
+
+      let delta'  = delta1' `abstract` delta2' -- Δ'  = Δ₁'Δ₂'
           rho     = liftS (size delta2) rho3   -- Δ' ⊢ ρ : Δ₁(x:D)Δ₂
 
       -- debugTel "delta'" delta'
@@ -951,9 +961,10 @@ computeHCompSplit delta1 n delta2 d pars ixs hix tel ps cps = do
       return $ Just . (SplitCon hCompName,) $ SClause delta' ps' rho cps' Nothing -- target fixed later
 
 
--- | @computeNeighbourhood delta1 delta2 d pars ixs hix tel ps con@
+-- | @computeNeighbourhood rv delta1 delta2 d pars ixs hix tel ps con@
 --
 --   @
+--      rv       Does the split invalidate any local rewrite rules?
 --      delta1   Telescope before split point
 --      n        Name of pattern variable at split point
 --      delta2   Telescope after split point
@@ -968,7 +979,9 @@ computeHCompSplit delta1 n delta2 d pars ixs hix tel ps cps = do
 --   @
 --   @dtype == d pars ixs@
 computeNeighbourhood
-  :: Telescope                    -- ^ Telescope before split point.
+  :: RewsValid                    -- ^ Does the split invalidate any local
+                                  --   rewrite rules?
+  -> Telescope                    -- ^ Telescope before split point.
   -> PatVarName                   -- ^ Name of pattern variable at split point.
   -> Telescope                    -- ^ Telescope after split point.
   -> QName                        -- ^ Name of datatype to split at.
@@ -980,7 +993,7 @@ computeNeighbourhood
   -> Map CheckpointId Substitution -- ^ Current checkpoints
   -> QName                        -- ^ Constructor to fit into hole.
   -> CoverM (Maybe (SplitClause, IInfo))   -- ^ New split clause if successful.
-computeNeighbourhood delta1 n delta2 d pars ixs hix tel ps cps c = do
+computeNeighbourhood rv delta1 n delta2 d pars ixs hix tel ps cps c = do
 
   -- Get the type of the datatype
   dtype <- liftTCM $ (`piApply` pars) . defType <$> getConstInfo d
@@ -1067,14 +1080,14 @@ computeNeighbourhood delta1 n delta2 d pars ixs hix tel ps cps c = do
 
     UnifyStuck errs -> stuck Nothing errs
 
-    Unifies (delta1',rho0,eqs,getTauInv) -> do
+    Unifies (delta1',rv',rho0,eqs,getTauInv) -> do
       tauInv <- withKIfStrict $ lift getTauInv
 
       let unifyInfo | Type _ <- dsort     -- only types of sort Type l have trX constructors:
                                           -- re #3733: update if we add transp for other sorts.
                     , not $ null $ conIxs -- no point propagating this info if trivial?
                     , Right (tau,leftInv) <- tauInv
-            = TheInfo $ UE delta1Gamma delta1' eqTel (map' unArg conIxs) (map' unArg givenIxs) rho0 tau leftInv
+            = TheInfo (rv <> rv') $ UE delta1Gamma delta1' eqTel (map' unArg conIxs) (map' unArg givenIxs) rho0 tau leftInv
                     | otherwise
             = NoInfo
 
@@ -1105,9 +1118,13 @@ computeNeighbourhood delta1 n delta2 d pars ixs hix tel ps cps c = do
 
       -- Compute final context and substitution
       let rho3    = consS conp rho1            -- Δ₁' ⊢ ρ₃ : Δ₁(x:D)
-          delta2' = applySplitPSubst rho3 delta2  -- Δ₂' = Δ₂ρ₃
-          delta'  = delta1' `abstract` delta2' -- Δ'  = Δ₁'Δ₂'
           rho     = liftS (size delta2) rho3   -- Δ' ⊢ ρ : Δ₁(x:D)Δ₂
+
+      -- Δ₂' = Δ₂ρ₃
+      delta2' <- addContext delta1' $ liftTCM $
+        substTelRecheck (rv <> rv') (fromSplitPSubst rho3) delta2
+
+      let delta'  = delta1' `abstract` delta2' -- Δ'  = Δ₁'Δ₂'
 
       debugTel "delta'" delta'
       debugSubst "rho" rho
@@ -1293,9 +1310,10 @@ split' :: CheckEmpty
        -> BlockingVar
        -> TCM (Either SplitError (Either SplitClause Covering))
 split' checkEmpty ind allowPartialCover inserttrailing
-       sc@(SClause tel ps _ cps target) (BlockingVar x pcons' plits overlap lazy) =
- liftTCM $ runExceptT $ do
+       sc@(SClause tel ps _ cps target) (BlockingVar x pcons' plits overlap lazy) = liftTCM $ runExceptT $ do
   debugInit tel x ps cps
+
+  rv <- validRewVarSplit x tel
 
   -- Split the telescope at the variable
   -- t = type of the variable,  Δ₁ ⊢ t
@@ -1315,11 +1333,16 @@ split' checkEmpty ind allowPartialCover inserttrailing
           CheckEmpty   -> ifM (liftTCM $ inContextOfT $ isEmptyType t)
                             (pure []) (pure cons')
           NoCheckEmpty -> pure cons'
+
         mns  <- forM cons $ \ con -> fmap (SplitCon con,) <$>
-          computeNeighbourhood delta1 n delta2 d pars ixs x tel ps cps con
-        hcompsc <- if isFib && (isHIT == YesHIT || not (null ixs)) && not (null mns) && inserttrailing == DoInsertTrailing
-                   then computeHCompSplit delta1 n delta2 d pars ixs x tel ps cps
-                   else return Nothing
+          computeNeighbourhood rv delta1 n delta2 d pars ixs x tel ps cps con
+
+        hcompsc <-
+          if isFib && (isHIT == YesHIT || not (null ixs)) && not (null mns) &&
+             inserttrailing == DoInsertTrailing && rewsValid rv
+          then computeHCompSplit delta1 n delta2 d pars ixs x tel ps cps
+          else return Nothing
+
         let ns = catMaybes mns
         return ( dr
                , s
@@ -1335,11 +1358,12 @@ split' checkEmpty ind allowPartialCover inserttrailing
           liftTCM $ dontAssignMetas $ tryConversion $ equalType (unDom t) t'
         unless typeOk $ throwError . NotADatatype =<< do liftTCM $ buildClosure (unDom t)
         ns <- forM plits $ \lit -> do
-          let delta2' = subst 0 (Lit lit) delta2
-              delta'  = delta1 `abstract` delta2'
-              rho     = liftS x $ consS (litP lit) idS
-              ps'     = applySubst rho ps
-              cps'    = applySplitPSubst rho cps
+          delta2' <- addContext delta1 $ liftTCM $
+            substTelRecheck rv (consS (litP lit) idS) delta2
+          let delta' = delta1 `abstract` delta2'
+              rho    = singletonS x (litP lit)
+              ps'    = applySubst rho ps
+              cps'   = applySplitPSubst rho cps
           return (SplitLit lit , SClause delta' ps' rho cps' Nothing)
         ca <- do
           let delta' = tel -- telescope is unchanged for catchall branch
@@ -1409,12 +1433,12 @@ split' checkEmpty ind allowPartialCover inserttrailing
           rho = liftS x $ consS absurdp $ raiseS 1
           ps' = applySubst rho ps
       return $ Left $ SClause
-               { scTel  = tel
-               , scPats = ps'
-               , scSubst              = __IMPOSSIBLE__ -- not used
-               , scCheckpoints        = __IMPOSSIBLE__ -- not used
-               , scTarget             = Nothing
-               }
+              { scTel  = tel
+              , scPats = ps'
+              , scSubst              = __IMPOSSIBLE__ -- not used
+              , scCheckpoints        = __IMPOSSIBLE__ -- not used
+              , scTarget             = Nothing
+              }
 
     -- Andreas, 2018-10-17: If more than one constructor matches, we cannot erase.
     n | n > 1 && not erased && not (usableQuantity t) ->
@@ -1477,8 +1501,10 @@ split' checkEmpty ind allowPartialCover inserttrailing
 
   where
     inContextOfT, inContextOfDelta2 :: (MonadAddContext tcm) => tcm a -> tcm a
-    inContextOfT      = addContext tel . escapeContext impossible (x + 1)
-    inContextOfDelta2 = addContext tel . escapeContext impossible x
+    inContextOfT      = addContext tel .
+      refreshLocalRewriteRules . escapeContext impossible (x + 1)
+    inContextOfDelta2 = addContext tel .
+      refreshLocalRewriteRules . escapeContext impossible x
 
     -- Debug printing
     debugInit tel x ps cps = liftTCM $ inTopContext $ do

@@ -531,10 +531,15 @@ warningHighlighting' b w = case tcWarning w of
   RewriteMaybeNonConfluent{} -> confluenceErrorHighlighting w
   RewriteAmbiguousRules{}    -> confluenceErrorHighlighting w
   RewriteMissingRule{}       -> confluenceErrorHighlighting w
-  IllegalRewriteRule (GlobalRewrite x)    _ -> deadcodeHighlighting x
-  IllegalRewriteRule (LocalRewrite _ x _) _ -> deadcodeHighlighting x
+  IllegalRewriteRule (GlobalRewrite x)                         _
+    -> deadcodeHighlighting x
+  IllegalRewriteRule (LocalRewrite (LRewInfoUserWritten _ x _)) _
+    -> deadcodeHighlighting x
+  IllegalRewriteRule (LocalRewrite (LRewInfoSmartWith _ _)) _
+    -> mempty
   NotARewriteRule x _        -> deadcodeHighlighting x
   InferredLocalRewrite _ _   -> mempty
+  SmartWithIdiom x           -> deadcodeHighlighting x
   PragmaCompileDefined{}     -> deadcodeHighlighting w
   PragmaCompileErased{}      -> deadcodeHighlighting w
   PragmaCompileList{}        -> deadcodeHighlighting w
