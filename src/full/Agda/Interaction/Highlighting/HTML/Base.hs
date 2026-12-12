@@ -24,7 +24,8 @@ import Control.Monad.Trans.Reader ( ReaderT(runReaderT), ask )
 import Data.Foldable (toList, concatMap)
 import Data.Maybe
 import qualified Data.IntMap as IntMap
-import Data.List.Split (splitWhen)
+import qualified Data.List as List
+import Data.List.Split (splitOn, splitWhen)
 import Data.Text.Lazy (Text)
 import qualified Data.Text.Lazy as T
 
@@ -68,6 +69,7 @@ import qualified Agda.Utils.IO.UTF8 as UTF8
 import Agda.Syntax.Common.Pretty
 
 import Agda.Utils.Impossible
+import Agda.Utils.String ( ltrim, trim )
 
 -- | The Agda data directory containing the files for the HTML backend.
 
@@ -316,15 +318,46 @@ code onlyCode fileType = mconcat . if onlyCode
          AgdaFileType  -> map mkHtml
          OrgFileType   -> map mkOrg . splitByMarkup
          TreeFileType  -> map mkMd . splitByMarkup
-         -- Two useless cases, probably will never used by anyone
-         TexFileType   -> map mkMd . splitByMarkup
+         TexFileType   -> map mkMd . dropHiddenTeXCode . splitByMarkupKeep
+         -- One useless case, probably will never used by anyone
          TypstFileType -> map mkMd . splitByMarkup
   else map mkHtml
   where
   trd (_, _, a) = a
 
+  isMarkup :: TokenInfo -> Bool
+  isMarkup = (== Just Markup) . aspect . trd
+
   splitByMarkup :: [TokenInfo] -> [[TokenInfo]]
-  splitByMarkup = splitWhen $ (== Just Markup) . aspect . trd
+  splitByMarkup = splitWhen isMarkup
+
+  -- Like 'splitByMarkup', but each run comes with the text of the
+  -- markup right before it.
+  splitByMarkupKeep :: [TokenInfo] -> [(String, [TokenInfo])]
+  splitByMarkupKeep = go ""
+    where
+    go m ts = case break isMarkup ts of
+      (run, [])   -> [(m, run)]
+      (run, rest) -> (m, run) : go m' rest'
+        where
+        (ms, rest') = span isMarkup rest
+        m' = concatMap (\ (_, s, _) -> List1.toList s) ms
+
+  -- Issue #3630: leave out the code of LaTeX code blocks that have the
+  -- @hide@ option, as in @\\begin{code}[hide]@.
+  dropHiddenTeXCode :: [(String, [TokenInfo])] -> [[TokenInfo]]
+  dropHiddenTeXCode = map snd . filter (not . hideOption . fst)
+
+  -- Does @\\begin{code}[...]@ have the @hide@ option (@hide@ or
+  -- @hide=true@, as in agda.sty)?
+  hideOption :: String -> Bool
+  hideOption m = case ltrim <$> List.stripPrefix "\\begin{code}" (ltrim m) of
+    Just ('[' : opts) -> any isHide $ splitOn "," $ takeWhile (/= ']') opts
+    _                 -> False
+    where
+    isHide opt = case break (== '=') opt of
+      (key, "")        -> trim key == "hide"
+      (key, _ : value) -> trim key == "hide" && trim value == "true"
 
   mkHtml :: TokenInfo -> Html
   mkHtml (pos, s, mi) =

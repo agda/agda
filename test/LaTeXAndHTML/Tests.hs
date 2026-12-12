@@ -100,6 +100,10 @@ taggedListOfAllTests agdaBin testDir = do
     , k <- HTML : concat [ [ LaTeX, QuickLaTeX ]
                          | any (`List.isSuffixOf` takeExtensions f)
                                [".lagda",".lagda.tex"]
+                           -- The HTML output of these tests is a .tex
+                           -- file, which would clash with the LaTeX
+                           -- golden files.
+                         , not $ "TexHighlight" `List.isPrefixOf` takeFileName f
                          ]
     ]
 
@@ -151,6 +155,8 @@ mkLaTeXOrHTMLTest k copy agdaBin testDir inp =
                   then "org"
                   else if "TreeHighlight" `List.isPrefixOf` inFileName
                   then "tree"
+                  else if "TexHighlight" `List.isPrefixOf` inFileName
+                  then "tex"
                   else "html"
 
   flags :: FilePath -> [String]
