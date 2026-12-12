@@ -75,6 +75,11 @@ Changes to type checker and other components defining the Agda language.
   for example a postulate `i : I` or `h n` with `h : Nat → I`,
   Agda now compares such elements without η.
 
+* With `--cubical-compatible`, the transport clauses that Agda generates
+  for a match on an indexed family are, in the common cases, no longer
+  exponential in the number of indices
+  (see [#8090](https://github.com/agda/agda/issues/8090)).
+
 Builtins
 --------
 
