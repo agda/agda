@@ -29,6 +29,7 @@ PARALLEL_TESTS ?= $(shell getconf _NPROCESSORS_ONLN)
 
 AGDA_BIN_SUFFIX ?= -$(VERSION)
 AGDA_TESTS_OPTIONS ?=-i -j$(PARALLEL_TESTS)
+AGDA_SMOKE_OPTIONS ?= --timeout=30s
 
 # A cabal/stack dictionary
 
@@ -576,6 +577,13 @@ test-using-std-lib : std-lib-test \
 
 .PHONY : test-quick ## Run successful and failing tests.
 test-quick : common succeed fail
+
+.PHONY : smoke-test ## Run the standalone Agda CLI smoke tests.
+smoke-test :
+	@$(call decorate, "Agda CLI smoke tests", \
+	  $(if $(AGDA_SMOKE_BIN), \
+	    AGDA_BIN="$(AGDA_BIN)" "$(AGDA_SMOKE_BIN)" $(AGDA_SMOKE_OPTIONS), \
+	    $(CABAL) run $(CABAL_OPTS) exe:agda-smoke -- $(AGDA_SMOKE_OPTIONS)))
 
 .PHONY : check-encoding ## Make sure that Parser.y is ASCII. [Issue #5465]
 check-encoding :
