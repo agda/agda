@@ -81,8 +81,8 @@ absolute f = mkAbsolute <$> do
     dir <- canonicalizePath (takeDirectory f)
     return (dir </> takeFileName f)
    else do
-    cwd <- getCurrentDirectory
-    return (cwd </> f)
+    -- Andreas, 2026-12-12, issue #9017 (Windows)
+    makeAbsolute f
 
 -- | Resolve symlinks etc.  Preserves 'sameFile'.
 

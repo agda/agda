@@ -309,6 +309,13 @@ Testing and documentation
 * Run the test-suite, using `make test`.
   Maybe you want to build Agda first, using `make` or `make install-bin`.
 
+* Run the standalone CLI smoke tests with `make smoke-test`, or run
+  `cabal run exe:agda-smoke -- --timeout=30s` from PowerShell or another
+  shell. Cabal supplies the checkout's Agda executable by default and uses
+  the project's build settings. To run a prebuilt smoke runner through
+  Make, set `AGDA_SMOKE_BIN` and `AGDA_BIN` to the paths of the matching
+  executables. Add basic native CLI regression tests in `test/Smoke`.
+
 * To persist local Makefile options, create a file called `mk/config.mk`.
   This path is `.gitignored` and will be loaded if it exists. Put custom
   overrides there.

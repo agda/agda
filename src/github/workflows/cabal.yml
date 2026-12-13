@@ -11,6 +11,7 @@ on:
     - 'src/full/**'
     - 'src/main/**'
     - 'test/**.hs'
+    - 'test/Smoke/**'
   pull_request:
     paths: *trigger_path_list
 
@@ -212,10 +213,11 @@ jobs:
         # shellcheck disable=SC2086
         cabal build ${FLAGS}
 
-    - name: Run agda --version
-      run: |
-        # shellcheck disable=SC2086
-        cabal run ${FLAGS} agda -- --version
+    # Covered by smoke test
+    # - name: Run agda --version
+    #   run: |
+    #     # shellcheck disable=SC2086
+    #     cabal run ${FLAGS} agda -- --version
 
     - name: Run agda --setup
       run: |
@@ -233,6 +235,25 @@ jobs:
       run: |
         $cabalFlags = $env:FLAGS.Trim() -split '\s+'
         cabal run @cabalFlags agda -- --help
+
+    - name: Run CLI smoke tests
+      # if: env.GHC_VER == '9.14.1'
+      run: |
+        # shellcheck disable=SC2086
+        AGDA_BIN=$(cabal list-bin ${FLAGS} exe:agda)
+        export AGDA_BIN
+        # shellcheck disable=SC2086
+        cabal run ${FLAGS} exe:agda-smoke -- --timeout=30s
+
+    - name: Run CLI smoke tests in Powershell (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $cabalFlags = $env:FLAGS.Trim() -split '\s+'
+        $agdaBin = cabal list-bin @cabalFlags exe:agda
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        $env:AGDA_BIN = $agdaBin
+        cabal run @cabalFlags exe:agda-smoke -- --timeout=30s
 
     - name: Run doctest
       if: matrix.doctest
