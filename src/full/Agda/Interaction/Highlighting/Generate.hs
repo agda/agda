@@ -500,6 +500,7 @@ warningHighlighting' b w = case tcWarning w of
     -- #4154, TODO: clashing renamings are not dead code, but introduce problems.
     -- Should we have a different color?
   WrongInstanceDeclaration kwr  -> instanceProblemHighlighting kwr <> instanceProblemHighlighting w
+  IncoherentInstanceOverlap{}  -> instanceProblemHighlighting w
   InstanceWithExplicitArg kwr _ -> instanceProblemHighlighting kwr <> instanceProblemHighlighting w
   InstanceNoOutputTypeName{}   -> instanceProblemHighlighting w
   InstanceArgWithExplicitArg{} -> instanceProblemHighlighting w

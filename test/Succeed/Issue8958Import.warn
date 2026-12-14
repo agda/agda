@@ -1,0 +1,26 @@
+
+Issue8958Import.agda:6.5-20: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'Copy.a' conflicts with 'A.a'; they have equally specific types
+
+Issue8958Import.agda:11.3-36: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'B.b' conflicts with 'A.a'; they have equally specific types
+
+Issue8958Import.agda:17.3-40: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'B.b' conflicts with 'A.a'; they have equally specific types
+
+Issue8958Import.agda:21.3-53: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'Second.second' conflicts with 'A.First.first'; they have equally specific types
+
+———— All done; warnings encountered ————————————————————————
+
+Issue8958Import.agda:6.5-20: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'Copy.a' conflicts with 'A.a'; they have equally specific types
+
+Issue8958Import.agda:11.3-36: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'B.b' conflicts with 'A.a'; they have equally specific types
+
+Issue8958Import.agda:17.3-40: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'B.b' conflicts with 'A.a'; they have equally specific types
+
+Issue8958Import.agda:21.3-53: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'Second.second' conflicts with 'A.First.first'; they have equally specific types

@@ -3993,10 +3993,21 @@ data MutualBlock = MutualBlock
   { mutualInfo  :: MutualInfo
     -- ^ The original info of the mutual block.
   , mutualNames :: Set QName
-  } deriving (Show, Eq, Generic)
+  , mutualIncoherentChecks :: [Closure IncoherentCheck]
+    -- ^ Checks to run at block completion, in reverse order.
+  } deriving (Show, Generic)
+
+-- | A declaration that may introduce an incoherent overlap.
+data IncoherentCheck
+  = IncoherentPragma QName
+  | NewlyVisibleInstances (Set QName)
+  deriving (Show, Generic)
+
+instance NFData IncoherentCheck
 
 instance Null MutualBlock where
-  empty = MutualBlock empty empty
+  empty = MutualBlock empty empty []
+  null (MutualBlock info names checks) = null info && null names && null checks
 
 ----------------------------------------------------------------------------------------------------
 -- ** Statistics
@@ -5262,6 +5273,8 @@ data Warning
     -- ^ A tactic attribute applied to a non-hidden (visible or instance) argument.
   | WrongInstanceDeclaration KwRange
     -- ^ The 'KwRange' is the range of the @instance@ keyword.
+  | IncoherentInstanceOverlap QName QName
+    -- ^ Two active incoherent instances of equal specificity.
   | InstanceWithExplicitArg  KwRange QName
     -- ^ An instance was declared with an implicit argument, which means it
     --   will never actually be considered by instance search.
@@ -5468,6 +5481,7 @@ warningName = \case
   IgnoringRew{}                -> MisplacedRewrite_
   IllformedAsClause{}          -> IllformedAsClause_
   WrongInstanceDeclaration{}   -> WrongInstanceDeclaration_
+  IncoherentInstanceOverlap{}  -> IncoherentInstanceOverlap_
   InstanceWithExplicitArg{}    -> InstanceWithExplicitArg_
   InstanceNoOutputTypeName{}   -> InstanceNoOutputTypeName_
   InstanceArgWithExplicitArg{} -> InstanceArgWithExplicitArg_

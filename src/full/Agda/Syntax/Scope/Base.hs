@@ -1400,6 +1400,20 @@ isNameInScope q scope =
   billToPure [ Scoping, InverseInScope ] $
   Set.member q (scope ^. scopeInScope)
 
+-- | Check whether a global instance is visible to instance search.
+-- Unqualified spellings may be ambiguous.
+instanceInScope
+  :: Bool       -- ^ Whether qualified instances are allowed.
+  -> ScopeInfo  -- ^ Scope in which to look up the instance.
+  -> A.QName    -- ^ Name of the instance.
+  -> Bool
+instanceInScope qualified scope q =
+  isNameInScope q scope &&
+    (qualified || maybe False (any (not . isQualified) . qnameConcrete)
+      (HMap.lookup (A.nameId q) (scope ^. scopeInverseName)))
+    -- With ambiguity allowed, inverse lookup keeps all aliases and sorts
+    -- unqualified aliases first. Only their existence matters here.
+
 isNameInScopeUnqualified :: A.QName -> ScopeInfo -> Bool
 isNameInScopeUnqualified q scope =
   case inverseScopeLookupName' AmbiguousNothing q scope of
@@ -1507,11 +1521,20 @@ inverseScopeLookupModule' amb m scope = billToPure [ Scoping , InverseModuleLook
     unambiguousModule q = amb == AmbiguousAnything || unique (scopeLookup q scope :: [AbstractModule])
 
 recomputeInScopeSet :: ScopeInfo -> Set A.QName
-recomputeInScopeSet scope = fst $ St2.execState goCurrent (Set.empty, Set.empty) where
+recomputeInScopeSet scope = namesFromScopes scope True $
+  current : scopeParents (scopeOfModule scope current)
+  where current = scope ^. scopeCurrent
+
+-- | Collect names from module scopes, following their public submodules.
+namesFromScopes
+  :: ScopeInfo       -- ^ Scope containing the modules to look up.
+  -> Bool            -- ^ Include private names and imports of the starting modules.
+  -> [A.ModuleName]  -- ^ Modules from which to start the traversal.
+  -> Set A.QName
+namesFromScopes scope includePrivate roots =
+  fst $ St2.execState (forM_ roots (go includePrivate)) (Set.empty, Set.empty) where
   !mods     = scope ^. scopeModules
-  !s0       = scope ^. scopeCurrent
   look m    = fromMaybe __IMPOSSIBLE__ $ Map.lookup m mods
-  goCurrent = go True s0 *> forM_ (scopeParents (look s0)) (go True)
 
   go :: Bool -> ModuleName -> St2.State (Set A.QName) (Set ModuleName) ()
   go !isCurrent !m = do
