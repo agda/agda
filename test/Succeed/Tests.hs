@@ -90,6 +90,7 @@ fdebugTestFilter =
   , disable "Succeed/Issue3971"
   , disable "Succeed/Issue1740"
   , disable "Succeed/Issue4020"
+  , disable "Succeed/Issue8991"
   ]
   where disable = RFInclude
 

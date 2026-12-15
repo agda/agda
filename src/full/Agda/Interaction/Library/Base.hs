@@ -200,7 +200,7 @@ emptyLibFile = AgdaLibFile
 lensConfigAbove :: Lens' ProjectConfig Int
 lensConfigAbove f = \case
   DefaultProjectConfig -> DefaultProjectConfig <$ f 0
-  c@ProjectConfig{} -> f (configAbove c) <&> \ !i -> c{ configAbove = i }
+  c@ProjectConfig{ configAbove } -> f configAbove <&> \ !i -> c{ configAbove = i }
 
 -- ** Lenses for 'AgdaLibFile'
 

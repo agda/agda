@@ -499,36 +499,7 @@ compareTerm' !cmp !a !m !n =
           let mkUnglue m = apply unglue $ (map' (setHiding Hidden) args) ++! [argN m]
           reportSDoc "conv.glue" 20 $ prettyTCM (aty,mkUnglue m,mkUnglue n)
 
-          -- Amy, 2023-01-04: Here and in hcompu below we *used to*
-          -- also compare whatever the glued terms would evaluate to
-          -- on φ. This is very loopy (consider φ = f i or φ = i0:
-          -- both generate empty substitutions so get us back to
-          -- exactly the same conversion problem)!
-          --
-          -- But is there a reason to do this comparison? The
-          -- answer, it turns out, is no!
-          --
-          -- Suppose you had
-          --    Γ ⊢ x = glue [φ → t] xb : Glue T S
-          --    Γ ⊢ y = glue [φ → s] yb : Glue T S
-          --    Γ ⊢ xb = yb : T
-          -- Is there a need to check whether Γ φ ⊢ t = s : S? No!
-          -- That's because the typing rule for glue is something like
-          --   glue φ : (s : PartialP φ S) (t : T [ φ → s ]) → Glue T S
-          -- where the bracket notation stands for an "implicit
-          -- Sub"-type, i.e. Γ, φ ⊢ t = s (definitionally)
-          --
-          -- So if we have a glued element, and we have xb = yb, we
-          -- can be sure that
-          --   Γ , φ ⊢ t = xb = yb = s
-          --
-          -- But what about the general case, where we're not
-          -- looking at a literal glue? Well, eta for Glue
-          -- means x = glue [φ → x] (unglue x), so the logic above
-          -- still applies. On φ, for the reducts to agree, it's
-          -- enough for the bases to agree.
-
-          compareTerm cmp aty (mkUnglue m) (mkUnglue n)
+          cmpGlued (unArg phi) a' m n $ compareTerm cmp aty (mkUnglue m) (mkUnglue n)
 
         Def q es
           | Just q == mHComp, Just (sl:s:args@[phi,u,u0]) <- allApplyElims es
@@ -539,7 +510,7 @@ compareTerm' !cmp !a !m !n =
           let bA = subIn `apply` [sl,s,phi,u0]
           let mkUnglue m = apply unglueU $! [argH l] ++! map' (setHiding Hidden) [phi,u] ++! [argH bA,argN m]
           reportSDoc "conv.hcompU" 20 $ prettyTCM (ty,mkUnglue m,mkUnglue n)
-          compareTerm cmp ty (mkUnglue m) (mkUnglue n)
+          cmpGlued (unArg phi) a' m n $ compareTerm cmp ty (mkUnglue m) (mkUnglue n)
 
         Def q es | Just q == mSub, Just args@(l:a:_) <- allApplyElims es -> do
           ty <- el' (pure $ unArg l) (pure $ unArg a)
@@ -549,6 +520,28 @@ compareTerm' !cmp !a !m !n =
 
         Def q [] | Just q == mI -> compareInterval cmp a' m n
         _ -> compareAtom cmp (AsTermsOf a') m n
+
+    -- Compare elements m and n of a', a Glue type or an hcomp in the
+    -- universe, with face φ.  The last argument compares their unglue
+    -- images.
+    --
+    -- By η, m = glue [φ ↦ m] (unglue m).  So m = n if their unglue
+    -- images agree and m = n on φ.  The images alone are not enough
+    -- (issue #8974): on φ, unglue m is e m for the equivalence e, and
+    -- e m = e n does not give m = n.
+    --
+    -- To compare on φ, we substitute for the variables of each
+    -- disjunct of φ.  A disjunct without variables, such as f i, gives
+    -- the identity substitution, and so this same problem again (issue
+    -- #5955).  If φ has such a disjunct, we compare m and n without η.
+    cmpGlued :: Term -> Type -> Term -> Term -> TCM () -> TCM ()
+    cmpGlued phi a' m n cmpUnglued = do
+      faces <- decomposeInterval phi
+      if any (IntMap.null . fst) faces
+        then compareAtom cmp (AsTermsOf a') m n
+        else do
+          compareTermOnFace cmp phi a' m n
+          cmpUnglued
 
 compareAtomDir :: CompareDirection -> CompareAs -> Term -> Term -> TCM ()
 compareAtomDir dir a = dirToCmp (`compareAtom` a) dir

@@ -968,8 +968,10 @@ reduceTm rEnv bEnv !constInfo !localRewr normalisation = compileAndRun . traceDo
 
     -- If there's a non-standard equality (for instance doubly-indexed) we fall back to slow reduce
     -- for primErase and "unbind" refl.
-    refl = refl0 >>= \ c -> if cconArity (cdefDef $ constInfo $ conName c) == 0
-                            then Just c else Nothing
+    refl = refl0 >>= \ c ->
+             case cdefDef $ constInfo $ conName c of
+               CCon _ ar | ar == 0 -> Just c
+               _ -> Nothing
 
     -- The entry point of the machine.
     compileAndRun :: Term -> Blocked Term

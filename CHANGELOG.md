@@ -44,6 +44,37 @@ Language
 
 Changes to type checker and other components defining the Agda language.
 
+* The internal type checker now checks the cubical boundaries:
+  the endpoints of path lambdas and path applications, and the side
+  conditions of `primComp`, `primHComp`, `primTransp`, `primPOr`,
+  `prim^glue` and `prim^glueU`
+  (see [#8689](https://github.com/agda/agda/issues/8689)).
+  Agda uses this checker for the types of with-functions, for
+  `--double-check`, and in some other places, for example for
+  `withReconstructed` in reflection.
+
+  Thus Cubical Agda now rejects ill-typed with-abstractions that it
+  accepted before, for example the `_UsingEq` idiom of the
+  development version of the cubical library.
+
+  Agda can now also reject some well-typed with-abstractions.
+  The type of a with-function is normalised, so it can contain the
+  side condition of a primitive that you did not write.  The
+  conversion checker cannot always check such a side condition if its
+  face contains an interval term that is neutral but not a variable,
+  for example a postulate `i : I` or `h n` with `h : Nat → I`.
+
+* The conversion checker now compares elements of a `Glue` type, or of
+  an `hcomp` in the universe, on the face `φ` as well, not only their
+  `unglue` images
+  (see [#8974](https://github.com/agda/agda/issues/8974)).
+  Without this check Agda accepted a proof of the empty type under
+  `--cubical --safe`.
+
+  If `φ` contains a neutral interval term that is not a variable,
+  for example a postulate `i : I` or `h n` with `h : Nat → I`,
+  Agda now compares such elements without η.
+
 Builtins
 --------
 
@@ -66,6 +97,9 @@ Interaction and emacs mode
 
 * The Emacs mode is now less eager to "pop up" the Agda information
   buffer.
+
+  One can also choose between different policies, see the
+  customisation option `agda2-information-window-policy`.
 
 Backends
 --------

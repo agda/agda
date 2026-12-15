@@ -33,6 +33,7 @@ toAtoms m = map toAtom (Set.toList $ otherAspects m)
     map kindToAtom (maybeToList mKind) ++ opAtom
     where opAtom | op        = ["operator"]
                  | otherwise = []
+  toAtoms' (Just (URL u)) = ["url " ++ show u]
   toAtoms' (Just a) = [toAtom a]
 
 -- | Choose which method to use based on HighlightingInfo and HighlightingMethod

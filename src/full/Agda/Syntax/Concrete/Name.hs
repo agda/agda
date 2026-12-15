@@ -163,7 +163,7 @@ isSimpleName = \case
 -- | Don't use on 'NoName{}'.
 lensNameParts :: Lens' Name NameParts
 lensNameParts f = \case
-  n@Name{} -> f (nameNameParts n) <&> \ ps -> n { nameNameParts = ps }
+  n@Name{ nameNameParts } -> f nameNameParts <&> \ ps -> n { nameNameParts = ps }
   NoName{} -> __IMPOSSIBLE__
 
 nameToRawName :: Name -> RawName
