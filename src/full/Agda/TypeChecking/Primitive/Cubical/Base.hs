@@ -14,7 +14,7 @@ module Agda.TypeChecking.Primitive.Cubical.Base
   , combineSys, combineSys'
   , fiber, hfill
   , decomposeInterval', decomposeInterval
-  , reduce2Lam
+  , reduce2Lam, underBinder
   , isCubicalSubtype
   )
   where
@@ -41,7 +41,7 @@ import Agda.TypeChecking.Monad.Context
 import Agda.TypeChecking.Monad.Pure
 import Agda.TypeChecking.Monad.Base
 
-import Agda.TypeChecking.Substitute.Class (absBody, raise, apply)
+import Agda.TypeChecking.Substitute.Class (Subst, absBody, raise, apply)
 
 import Agda.TypeChecking.Reduce (Reduce(..), reduceB', reduce', reduce)
 import Agda.TypeChecking.Names (NamesT, runNamesT, ilam, lam)
@@ -392,6 +392,14 @@ reduce2Lam t = do
   where
     lam2Abs rel (Lam _ t) = absBody t <$ t
     lam2Abs rel t         = Abs "y" (raise 1 t `apply` [setRelevance rel $ argN $ var 0])
+
+-- | Run a computation, such as a reduction, on the body of a binder in
+--   the binder's own context.  Reduction can use rules that depend on the
+--   context, such as local rewrite rules, so it must see the binder.  Like
+--   'absBody', the result lives under the binder.
+underBinder :: (Subst a, Subst b, MonadAddContext m) => Abs a -> (a -> m b) -> m b
+underBinder b@Abs{}     k = underAbstraction_ b k
+underBinder (NoAbs _ v) k = raise 1 <$> k v
 
 -- | Are we looking at an application of the 'Sub' type? If so, return:
 -- * The type we're an extension of
