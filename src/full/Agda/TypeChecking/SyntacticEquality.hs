@@ -240,6 +240,7 @@ moduleCopyForward f target es = do
       , null (namedClausePats cl), EmptyTel <- clauseTel cl
       , Just (Def g fixed) <- clauseBody cl, g == target
       , definitelyNonRecursive_ def
+      , all isProperApplyElim fixed
       , all isProperApplyElim es -> do
           allowed <- viewTC eAllowedReductions
           permitted <- shouldReduceDef f
