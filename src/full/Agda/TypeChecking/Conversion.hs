@@ -163,7 +163,7 @@ compareAs !cmp !a !u !v = do
   -- let equal = u == v
 
   -- Check syntactic equality. This actually saves us quite a bit of work.
-  guardPointerEquality u v "pointer equality: terms" $ SynEq.checkSyntacticEquality u v
+  guardPointerEquality u v "pointer equality: terms" $ SynEq.checkSyntacticEqualityModuleCopy u v
     (\_ _ -> whenProfile Profile.Conversion $ tick "compare equal") $
     \u v -> do
       reportSDoc "tc.conv.term" 15 $ sep $
