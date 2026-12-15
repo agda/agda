@@ -32,7 +32,7 @@ import Agda.TypeChecking.Primitive.Cubical.Base
 import Agda.TypeChecking.Reduce
   ( reduceB', reduceB )
 import Agda.TypeChecking.Substitute
-  ( apply, sort, applyE )
+  ( absBody, apply, sort, applyE )
 
 import Agda.Utils.Maybe
 import Agda.Utils.Monad
@@ -282,7 +282,7 @@ prim_unglueU' = do
               sbA <- reduceB bA
               case unArg $ ignoreBlocking sbA of
                 Lam _ t -> do
-                  st <- underBinder t reduceB'
+                  st <- fmap absBody <$> reduceB' t
                   case ignoreBlocking st of
                     Def h es | Just [la,_,phi,bT,bA] <- allApplyElims es, Just h == mHCompU -> do
                       redReturn . fromMaybe __IMPOSSIBLE__ =<<

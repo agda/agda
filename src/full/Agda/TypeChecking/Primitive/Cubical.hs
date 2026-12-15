@@ -226,14 +226,11 @@ doPiKanOp cmd t ab = do
   -- Its level lB lives in the codomain's own context: Γ , x : A for
   -- hcomp, and Γ , i : I , x : A[i] for transp.
   let
-    toLevel' t = do
-      s <- reduce $ getSort t
-      case s of
-        Type l -> return (Just l)
-        _      -> return Nothing
+    toLevel (Type l) = Just l
+    toLevel _        = Nothing
     codLevel = case ab of
-      IsNot (_, b) -> underBinder b toLevel'
-      IsFam (_, b) -> underBinder (Abs t b) (`underBinder` toLevel')
+      IsNot (_, b) -> toLevel . absBody <$> reduce (getSort <$> b)
+      IsFam (_, b) -> toLevel . absBody . absBody <$> reduce (fmap getSort <$> Abs t b)
 
   caseMaybeM codLevel (return Nothing) $ \ lB -> do
   runNamesT [] $ do
@@ -249,7 +246,7 @@ doPiKanOp cmd t ab = do
           IsNot (a, _) -> (a, id)
       -- The domain of a family lives under the binder of the line.
       s <- case ab of
-        IsFam _ -> lift $ underBinder (Abs t x) (reduce . getSort)
+        IsFam _ -> absBody <$> reduce (getSort <$> Abs t x)
         IsNot _ -> reduce $ getSort x
       case s of
         -- We're looking at a fibrant Pi with fibrant domain: Transport
@@ -473,7 +470,7 @@ primTransHComp cmd ts nelims = do
     -- Reduce the type whose Kan operations we're composing over:
     sbA <- reduceB' bA
     t <- case unArg <$> ignoreBlocking sbA of
-      IsFam (Lam _ t) -> Just . fmap IsFam <$> underBinder t reduceB'
+      IsFam (Lam _ t) -> Just . fmap (IsFam . absBody) <$> reduceB' t
       IsFam _         -> pure Nothing
       IsNot t         -> pure . Just . fmap IsNot $ (t <$ sbA)
 
