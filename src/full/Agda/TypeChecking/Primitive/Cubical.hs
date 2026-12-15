@@ -223,14 +223,14 @@ doPiKanOp cmd t ab = do
 
   -- We must guarantee that the codomain is a fibrant type, i.e. one
   -- that supports hcomp and transp. Otherwise, what are we even doing!
-  -- Its level lB lives in the codomain's own context: Γ , x : A for
-  -- hcomp, and Γ , i : I , x : A[i] for transp.
+  -- Like the codomain b, its level lB binds x : A, in Γ for hcomp and
+  -- in Γ , i : I for transp.
   let
     toLevel (Type l) = Just l
     toLevel _        = Nothing
-    codLevel = case ab of
-      IsNot (_, b) -> toLevel . absBody <$> reduce (getSort <$> b)
-      IsFam (_, b) -> toLevel . absBody . absBody <$> reduce (fmap getSort <$> Abs t b)
+    codLevel = traverse toLevel <$> case ab of
+      IsNot (_, b) -> reduce $ getSort <$> b
+      IsFam (_, b) -> addContext (t, __DUMMY_DOM__) $ reduce $ getSort <$> b
 
   caseMaybeM codLevel (return Nothing) $ \ lB -> do
   runNamesT [] $ do
@@ -246,7 +246,7 @@ doPiKanOp cmd t ab = do
           IsNot (a, _) -> (a, id)
       -- The domain of a family lives under the binder of the line.
       s <- case ab of
-        IsFam _ -> absBody <$> reduce (getSort <$> Abs t x)
+        IsFam _ -> addContext (t, __DUMMY_DOM__) $ reduce $ getSort x
         IsNot _ -> reduce $ getSort x
       case s of
         -- We're looking at a fibrant Pi with fibrant domain: Transport
@@ -295,7 +295,7 @@ doPiKanOp cmd t ab = do
         -- hcomp u u0 x = hcomp (λ i o → u i o x) (u0 x). Short and sweet :)
         (HCompOp _ u _, IsNot (a , b)) -> do
           bT <- (raise 1 b `absApp`) <$> u1
-          lT <- (raise 1 (Abs (absName b) lB) `absApp`) <$> u1
+          lT <- (raise 1 lB `absApp`) <$> u1
           u <- open (raise 1 (unArg u))
           pure tHComp
             <#> pure (Level lT)
@@ -316,7 +316,7 @@ doPiKanOp cmd t ab = do
             v i = trA (imax i . ineg) (imax phi i) u1
             bB v = consS v (liftS 1 $ raiseS 1) `applySubst`
               (absBody b {- Γ , i : I , x : A[i] -})
-            lBv v = consS v (liftS 1 $ raiseS 1) `applySubst` lB
+            lBv v = consS v (liftS 1 $ raiseS 1) `applySubst` absBody lB
 
             -- Compute B @0 v, in the right scope
             tLam = FLam defaultArgInfo
