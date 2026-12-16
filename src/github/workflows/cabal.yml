@@ -56,8 +56,8 @@ jobs:
 
           # Linux, with GHC 10.0.0
           - os: ubuntu-26.04
-            description: Linux GHC 10.0.0 alpha1
-            ghc-ver: '10.0.0.20260917'
+            description: Linux GHC 10.0.0 rc1
+            ghc-ver: '10.0.0.20261210'
             cabal-flags: '--project-file=cabal.project.ghc-10.0.0'
             doctest: false
 

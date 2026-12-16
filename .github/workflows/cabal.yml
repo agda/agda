@@ -154,9 +154,9 @@ jobs:
         - 9.2.8
         include:
         - cabal-flags: --project-file=cabal.project.ghc-10.0.0
-          description: Linux GHC 10.0.0 alpha1
+          description: Linux GHC 10.0.0 rc1
           doctest: false
-          ghc-ver: 10.0.0.20260917
+          ghc-ver: 10.0.0.20261210
           os: ubuntu-26.04
         - cabal-flags: --disable-tests
           description: Linux doctest
