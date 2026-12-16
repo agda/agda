@@ -221,10 +221,15 @@ doPiKanOp cmd t ab = do
   tIMax <- getTermLocal builtinIMax
   iz    <- getTermLocal builtinIZero
 
-  -- We must guarantee that the codomain is a fibrant type, i.e. one
-  -- that supports hcomp and transp. Otherwise, what are we even doing!
-  -- Like the codomain b, its level lB binds x : A, in Γ for hcomp and
-  -- in Γ , i : I for transp.
+  -- The codomain must be fibrant so that it supports hcomp and transp.
+  -- Like the codomain b, its level lB binds x : A in Γ for hcomp and
+  -- in Γ, i : I for transp.
+  --
+  -- Apply the same substitution to b and lB. After substitution, the
+  -- PiSort dependency check may use the original sort with rewriting
+  -- disabled (CodomainSortOld). Recomputing the sort of b can then
+  -- yield Setω even though we found Set ℓ here.
+  -- See test/Succeed/Issue9024-pisort.agda.
   let
     toLevel (Type l) = Just l
     toLevel _        = Nothing
