@@ -48,7 +48,7 @@ jobs:
       matrix:
         os: [ubuntu-26.04]
         description: [Linux]      ## This just for pretty-printing the job name.
-        ghc-ver: [9.14.1, 9.12.4, 9.10.3, 9.8.4, 9.6.7, 9.4.8, 9.2.8]
+        ghc-ver: [9.14.1, 9.12.5, 9.10.3, 9.8.4, 9.6.7, 9.4.8, 9.2.8]
         cabal-flags: ['--enable-tests --flags=enable-cluster-counting']
         doctest: [false]
         include:
