@@ -20,6 +20,7 @@ module Agda.TypeChecking.SyntacticEquality
   , checkSyntacticEquality
   , checkSyntacticEquality'
   , syntacticEqualityFuelRemains
+  , sameSyntacticArgInfo
   )
   where
 
@@ -264,8 +265,14 @@ instance SynEq a => SynEq (Dom a) where
                                <**> pure2 t <**> pure (r, r') <**> synEq a a'
       | otherwise -> ret $ inequal (d, d')
 
+-- | The argument-info comparison used by syntactic equality.  Unlike
+-- 'sameArgInfo', this also distinguishes hiding and annotation details.
+{-# INLINE sameSyntacticArgInfo #-}
+sameSyntacticArgInfo :: ArgInfo -> ArgInfo -> Bool
+sameSyntacticArgInfo (ArgInfo h m _ _ a) (ArgInfo h' m' _ _ a') =
+  h == h' && sameModality m m' && a == a'
+
 instance SynEq ArgInfo where
-  synEq ai ai' = expand \ret -> case (ai, ai') of
-    (ai@(ArgInfo h r o _ a), ai'@(ArgInfo h' r' o' _ a'))
-      | h == h', sameModality r r', a == a' -> ret $ pure2 ai
-      | otherwise                           -> ret $ inequal (ai, ai')
+  synEq ai ai' = expand \ret ->
+    if sameSyntacticArgInfo ai ai' then ret $ pure2 ai
+                                  else ret $ inequal (ai, ai')
