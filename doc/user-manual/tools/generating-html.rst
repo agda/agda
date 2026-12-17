@@ -47,6 +47,8 @@ option, which makes the Agda compiler:
   `.md`, `.lagda.rst` becomes `.rst`)
 - for reStructuredText, a ``.. raw:: html`` will be inserted
   before every code blocks
+- for LaTeX, code blocks with the ``hide`` option
+  (``\begin{code}[hide]``) are left out
 
 This will affect all the files involved in one compilation, making
 pure Agda code files rendered without HTML footer/header as well.
