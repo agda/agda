@@ -898,14 +898,21 @@ compareDom cmp0 dom1@(unDom -> a1) dom2@(unDom -> a2) b1 b2 err cont = do
 antiUnify :: ProblemId -> Type -> Term -> Term -> TCM Term
 antiUnify pid a u v = do
   SynEq.checkSyntacticEquality u v (\u _ -> return u) $ \u v -> do
-  (u, v) <- reduce (u, v)
+  buv <- reduceB (u, v)
+  let (u, v) = ignoreBlocking buv
   reportSDoc "tc.conv.antiUnify" 30 $ vcat
     [ "antiUnify"
     , "a =" <+> prettyTCM a
     , "u =" <+> prettyTCM u
     , "v =" <+> prettyTCM v
     ]
-  case (u, v) of
+  case buv of
+   -- Issue #8485: do not look for shared structure below a blocked term.
+   -- Conversion postpones the comparison of such terms as a single
+   -- constraint.  Descending here unfolds both terms and creates a blocked
+   -- term for each leaf where they differ.
+   Blocked{}    -> fallback
+   NotBlocked{} -> case (u, v) of
     (Pi ua ub, Pi va vb) -> do
       wa0 <- antiUnifyType pid (unDom ua) (unDom va)
       let wa = wa0 <$ ua
