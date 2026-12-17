@@ -282,7 +282,7 @@ prim_unglueU' = do
               sbA <- reduceB bA
               case unArg $ ignoreBlocking sbA of
                 Lam _ t -> do
-                  st <- reduceB' (absBody t)
+                  st <- fmap absBody <$> reduceB' t
                   case ignoreBlocking st of
                     Def h es | Just [la,_,phi,bT,bA] <- allApplyElims es, Just h == mHCompU -> do
                       redReturn . fromMaybe __IMPOSSIBLE__ =<<

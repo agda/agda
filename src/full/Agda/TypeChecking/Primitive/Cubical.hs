@@ -221,18 +221,23 @@ doPiKanOp cmd t ab = do
   tIMax <- getTermLocal builtinIMax
   iz    <- getTermLocal builtinIZero
 
-  -- We must guarantee that the codomain is a fibrant type, i.e. one
-  -- that supports hcomp and transp. Otherwise, what are we even doing!
+  -- The codomain must be fibrant so that it supports hcomp and transp.
+  -- Like the codomain b, its level lB binds x : A in Γ for hcomp and
+  -- in Γ, i : I for transp.
+  --
+  -- Apply the same substitution to b and lB. After substitution, the
+  -- PiSort dependency check may use the original sort with rewriting
+  -- disabled (CodomainSortOld). Recomputing the sort of b can then
+  -- yield Setω even though we found Set ℓ here.
+  -- See test/Succeed/Issue9024-pisort.agda.
   let
-    toLevel' t = do
-      s <- reduce $ getSort t
-      case s of
-        Type l -> return (Just l)
-        _      -> return Nothing
-    -- But this case is actually impossible:
-    toLevel t = fromMaybe __IMPOSSIBLE__ <$> toLevel' t
+    toLevel (Type l) = Just l
+    toLevel _        = Nothing
+    codLevel = traverse toLevel <$> case ab of
+      IsNot (_, b) -> reduce $ getSort <$> b
+      IsFam (_, b) -> addContext (t, __DUMMY_DOM__) $ reduce $ getSort <$> b
 
-  caseMaybeM (toLevel' . absBody . snd . famThing $ ab) (return Nothing) $ \ _ -> do
+  caseMaybeM codLevel (return Nothing) $ \ lB -> do
   runNamesT [] $ do
 
     -- When doing transport in Pi types, we need to distinguish a couple
@@ -244,7 +249,10 @@ doPiKanOp cmd t ab = do
         (x, f) = case ab of
           IsFam (a, _) -> (a, \ a -> runNames [] $ lam "i" (const (pure a)))
           IsNot (a, _) -> (a, id)
-      s <- reduce $ getSort x
+      -- The domain of a family lives under the binder of the line.
+      s <- case ab of
+        IsFam _ -> addContext (t, __DUMMY_DOM__) $ reduce $ getSort x
+        IsNot _ -> reduce $ getSort x
       case s of
         -- We're looking at a fibrant Pi with fibrant domain: Transport
         -- backwards along the domain.
@@ -292,9 +300,10 @@ doPiKanOp cmd t ab = do
         -- hcomp u u0 x = hcomp (λ i o → u i o x) (u0 x). Short and sweet :)
         (HCompOp _ u _, IsNot (a , b)) -> do
           bT <- (raise 1 b `absApp`) <$> u1
+          lT <- (raise 1 lB `absApp`) <$> u1
           u <- open (raise 1 (unArg u))
           pure tHComp
-            <#> (Level <$> toLevel bT)
+            <#> pure (Level lT)
             <#> pure (unEl bT)
             <#> phi
             <@> lam "i" (\ i -> ilam "o" $ \ o -> gApply (getHiding a) (u <@> i <..> o) u1)
@@ -312,6 +321,7 @@ doPiKanOp cmd t ab = do
             v i = trA (imax i . ineg) (imax phi i) u1
             bB v = consS v (liftS 1 $ raiseS 1) `applySubst`
               (absBody b {- Γ , i : I , x : A[i] -})
+            lBv v = consS v (liftS 1 $ raiseS 1) `applySubst` absBody lB
 
             -- Compute B @0 v, in the right scope
             tLam = FLam defaultArgInfo
@@ -319,9 +329,10 @@ doPiKanOp cmd t ab = do
           -- We know how to substitute v into B, but it's open in a
           -- variable, so we close over it here:
           bT <- bind "i" $ \ x -> fmap bB . v $ x
+          lT <- bind "i" $ \ x -> fmap lBv . v $ x
 
           pure tTrans
-            <#> (tLam <$> traverse (fmap Level . toLevel) bT)
+            <#> pure (tLam $ Level <$> lT)
             <@> (pure . tLam $ unEl <$> bT)
             <@> phi
             <@> gApply (getHiding a) u0 (v (pure iz))
@@ -464,7 +475,7 @@ primTransHComp cmd ts nelims = do
     -- Reduce the type whose Kan operations we're composing over:
     sbA <- reduceB' bA
     t <- case unArg <$> ignoreBlocking sbA of
-      IsFam (Lam _ t) -> Just . fmap IsFam <$> reduceB' (absBody t)
+      IsFam (Lam _ t) -> Just . fmap (IsFam . absBody) <$> reduceB' t
       IsFam _         -> pure Nothing
       IsNot t         -> pure . Just . fmap IsNot $ (t <$ sbA)
 
