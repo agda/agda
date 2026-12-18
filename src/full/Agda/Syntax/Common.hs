@@ -2048,30 +2048,42 @@ prettyLock a = (pretty (getLock a) <+>)
 -- * Rewrite arguments
 ---------------------------------------------------------------------------
 
+-- | Status of the local rewrite rule
+data RewState
+  = RewInvalidated -- ^ The local rewrite rule has been invalidated by a
+                   --   substitution
+  | RewDropped     -- ^ The local rewrite rule has been explicitly dropped
+                   --   (either it failed to typecheck or was dropped
+                   --   internally in some part of the codebase which shouldn't
+                   --   care about rewrite rules)
+  | RewFine        -- ^ The rewrite rule has been checked and is valid
+  deriving (Show, Generic)
+
 data RewriteAnn
   = IsNotRewrite
-  | IsRewrite Range
+  | IsRewrite Range RewState
   deriving (Show, Generic)
 
 defaultRewrite :: RewriteAnn
 defaultRewrite = IsNotRewrite
 
--- | Equality ignoring meta information ('Range').
+-- | Equality ignoring meta information ('Range') and state of the rewrite rule
+--   ('RewState').
 sameRewriteAnn :: RewriteAnn -> RewriteAnn -> Bool
 sameRewriteAnn = curry \case
   (IsNotRewrite, IsNotRewrite) -> True
-  (IsRewrite _ , IsRewrite _ ) -> True
+  (IsRewrite{} , IsRewrite{} ) -> True
   _ -> False
 
 instance HasRange RewriteAnn where
   getRange = \case
-    IsRewrite r  -> r
-    IsNotRewrite -> noRange
+    IsRewrite r _ -> r
+    IsNotRewrite  -> noRange
 
 instance SetRange RewriteAnn where
   setRange r = \case
-    IsRewrite _  -> IsRewrite r
-    IsNotRewrite -> IsNotRewrite
+    IsRewrite _ s -> IsRewrite r s
+    IsNotRewrite  -> IsNotRewrite
 
 instance KillRange RewriteAnn where
   killRange = setRange noRange
@@ -2087,12 +2099,14 @@ instance Null RewriteAnn where
 
 instance NFData RewriteAnn where
   rnf IsNotRewrite  = ()
-  rnf (IsRewrite _) = ()
+  rnf (IsRewrite {}) = ()
 
 instance Pretty RewriteAnn where
   pretty = \case
-    (IsRewrite _) -> "@rewrite"
-    IsNotRewrite  -> empty
+    (IsRewrite _ RewInvalidated) -> "@rewrite (invalidated)"
+    (IsRewrite _ RewDropped)     -> "@rewrite (dropped)"
+    (IsRewrite _ RewFine)        -> "@rewrite"
+    IsNotRewrite                 -> empty
 
 class LensRewriteAnn a where
 
@@ -2121,7 +2135,7 @@ instance LensRewriteAnn (Arg t) where
 
 isRewrite :: LensRewriteAnn a => a -> Bool
 isRewrite a = case getRewriteAnn a of
-  IsRewrite _  -> True
+  IsRewrite{}  -> True
   IsNotRewrite -> False
 
 ignoreRew :: Monad m => LensRewriteAnn a => (RewriteAnn  -> m ()) -> a -> m a

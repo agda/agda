@@ -97,6 +97,7 @@ import Agda.Utils.String    ( rtrim )
 
 import Agda.Utils.Impossible
 import Agda.TypeChecking.Conversion.Errors
+import Agda.TypeChecking.Rewriting.Errors (prettyIllegal)
 
 ---------------------------------------------------------------------------
 -- * Top level function
@@ -1680,6 +1681,14 @@ instance PrettyTCM TypeError where
         , "because its type does not end in a sort, but in "
           <+> do inTopContext $ addContext tel $ prettyTCM core
         ]
+
+    IllegalSmartWithRewriteRule i r -> vcat
+      [ fsep $ pwords "Illegal '--smart-with' rewrite rule:"
+      -- 'nest 2' seemingly absorbs one empty line??
+      , "" , ""
+      , nest 2 $ prettyIllegal (LocalRewrite i) r
+      , ""
+      ]
 
     UnexpectedParameter par -> do
       text "Unexpected parameter" <+> prettyA par

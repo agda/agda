@@ -61,6 +61,7 @@ import Agda.Utils.VarSet qualified as VarSet
 import Agda.Utils.StrictState
 
 import Agda.Utils.Impossible
+import Agda.Utils.CallStack (HasCallStack)
 
 
 -- | Monad for non-linear matching.
@@ -453,7 +454,7 @@ checkPostponedEquations sub eqs = forM' eqs $
 nonLinMatch :: (PureTCM m, Match a b)
             => Telescope -> TypeOf b -> a -> b -> m (Either Blocked_ Substitution)
 nonLinMatch gamma t p v = do
-  let no msg b = traceSDoc "rewriting.match" 10 (sep
+  let no msg b = traceSDoc "rewriting.match" 20 (sep
                    [ "matching failed during" <+> text msg
                    , "blocking: " <+> text (show b) ]) $ return (Left b)
   caseEitherM (runNLM $ match relevant gamma empty t p v) (no "matching") $ \ s -> do
@@ -493,7 +494,7 @@ getTypedHead x = do
 
 -- | Utility function for getting the type of a head term. Includes a case
 --   for variables (which are valid heads of local rewrite rules)
-getLocalHeadType :: PureTCM m => Term -> m (Maybe (Maybe QName, Type))
+getLocalHeadType :: (PureTCM m, HasCallStack) => Term -> m (Maybe (Maybe QName, Type))
 getLocalHeadType =  \case
   Def f []   -> Just . (Just f,) . defType <$> getConstInfo f
   Con (ConHead { conName = c }) _ [] -> do

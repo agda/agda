@@ -121,20 +121,26 @@ splitTelForWith delta t vtys = let
 -- | Abstract with-expressions @vs@ to generate type for with-helper function.
 --
 -- Each @EqualityType@, coming from a @rewrite@, will turn into 2 abstractions.
-
-withFunctionType
-  :: Telescope                          -- ^ @Δ₁@                        context for types of with-expressions.
-  -> List1 (Arg (Term, EqualityView))   -- ^ @Δ₁,Δ₂ ⊢ vs : raise Δ₂ as@  with and rewrite-expressions and their type.
-  -> Telescope                          -- ^ @Δ₁ ⊢ Δ₂@                   context extension to type with-expressions.
-  -> Type                               -- ^ @Δ₁,Δ₂ ⊢ b@                 type of rhs.
-  -> Boundary                           -- ^ @Δ₁,Δ₂ ⊢ [(i,(u0,u1))] : b@ boundary of rhs.
-  -> TCM (Type, (Nat1, Nat))
+withFunctionType ::
+     Telescope
+    -- ^ @Δ₁@ context for types of with-expressions.
+  -> List1 (Arg (Term, EqualityView))
+    -- ^ @Δ₁,Δ₂ ⊢ vs : raise Δ₂ as@  with and rewrite-expressions and their
+    --   type.
+  -> Int
+    -- ^ number of with args.
+  -> Telescope
+    -- ^ @Δ₁ ⊢ Δ₂@ context extension to type with-expressions.
+  -> Type
+    -- ^ @Δ₁,Δ₂ ⊢ b@ type of rhs.
+  -> Boundary
+    -- ^ @Δ₁,Δ₂ ⊢ [(i,(u0,u1))] : b@ boundary of rhs.
+  -> TCM Type
     -- ^ @Δ₁ → wtel → Δ₂′ → b′@ such that
-    --     @[vs/wtel]wtel = as@ and
-    --     @[vs/wtel]Δ₂′ = Δ₂@ and
-    --     @[vs/wtel]b′ = b@.
-    -- Plus the final number of with-arguments and the number of visible ones.
-withFunctionType delta1 vtys delta2 b bndry = addContext delta1 $ do
+    --   @[vs/wtel]wtel = as@ and
+    --   @[vs/wtel]Δ₂′ = Δ₂@ and
+    --   @[vs/wtel]b′ = b@.
+withFunctionType delta1 vtys nwithargs delta2 b bndry = addContext delta1 $ do
 
   reportSLn "tc.with.abstract" 20 $ "preparing for with-abstraction"
 
@@ -155,9 +161,6 @@ withFunctionType delta1 vtys delta2 b bndry = addContext delta1 $ do
   wd2b <- foldrM piAbstract d2b vtys
   dbg 30 "wΓ → Δ₂ → B" wd2b
 
-  let nwithargs = countWithArgs $ fmap (snd . unArg) vtys
-  let nwithpats = countWithPats vtys
-
   TelV wtel _ <- telViewUpTo nwithargs wd2b
 
   -- select the boundary for "Δ₁" abstracting over "wΓ.Δ₂"
@@ -169,22 +172,64 @@ withFunctionType delta1 vtys delta2 b bndry = addContext delta1 $ do
 
   dbg 30 "Δ₁ → wΓ → Δ₂ → B" d1wd2b
 
-  return (d1wd2b, (nwithargs, nwithpats))
+  return d1wd2b
+
+-- | Construct type of --smart-with helper function
+smartWithFunctionType ::
+     Telescope
+    -- ^ context
+  -> List1 (Arg (Term, EqualityView))
+    -- ^ with and rewrite-expressions and their type.
+  -> Int
+    -- ^ number of with args.
+  -> Type
+    -- ^ type of rhs.
+  -> Boundary
+    -- ^ boundary of rhs.
+  -> TCM Type
+smartWithFunctionType delta vtys nwithargs b bndry = do
+  b' <- addContext delta $ foldrM piSmartAbstract b vtys
+
+  TelV wtel _ <- telViewUpTo nwithargs b'
+
+  let bndry' = Boundary [(i,(lams u0, lams u1)) | (i,(u0,u1)) <- theBoundary bndry]
+        where lams = teleNoAbs wtel
+
+  b'' <- telePiPath_ delta b' bndry'
+
+  return b''
+
+
+data IsSmartWith' a = IsSmartWith | IsPlainWith a
+  deriving Functor
+
+type IsSmartWith = IsSmartWith' ()
+
+
+isSmartWith :: IsSmartWith' a -> Bool
+isSmartWith IsSmartWith   = True
+isSmartWith IsPlainWith{} = False
+
+isPlainWith :: IsSmartWith' a -> Bool
+isPlainWith IsSmartWith   = False
+isPlainWith IsPlainWith{} = True
 
 -- | Count the number of arguments introduced into the type of the with-function.
-countWithArgs :: (Functor f, Foldable f) => f EqualityView -> Nat1
-countWithArgs = sum . fmap countArgs
+countWithArgs :: (Functor f, Foldable f)
+  => IsSmartWith' a -> f EqualityView -> Nat1
+countWithArgs smart = sum . fmap countArgs
   where
-    countArgs OtherType{}    = 1
+    countArgs OtherType{}    = if isPlainWith smart then 1 else 2
     countArgs IdiomType{}    = 2
-    countArgs EqualityType{} = 2
+    countArgs EqualityType{} = if isPlainWith smart then 2 else 4
 
 -- | Count the number of with-patterns in the with-clause
 --   that need to be transformed to regular patterns
 --   in the **current round** of with-abstraction
 --   (important for nested with).
-countWithPats :: (Functor f, Foldable f) => f (Arg (Term, EqualityView)) -> Nat1
-countWithPats = sum . fmap \case
+countWithPats :: (Functor f, Foldable f) =>
+  IsSmartWith' a -> f (Arg (Term, EqualityView)) -> Nat1
+countWithPats smart = sum . fmap \case
     -- Andreas, 2025-04-08, see issue #7788.
     Arg ai (_, OtherType   {}) -> if visible ai then 1 else 0
       -- A hidden @with@ (issue #500) does not have a with-pattern in the abstract syntax.
@@ -194,23 +239,34 @@ countWithPats = sum . fmap \case
       -- The desugaring of @rewrite@ produces two new with-patterns in the abstract syntax.
       -- They are always @NotHidden@.
 
-
 -- | From a list of @with@ and @rewrite@ expressions and their types,
---   compute the list of final @with@ expressions (after expanding the @rewrite@s).
-withArguments :: List1 (Arg (Term, EqualityView)) ->
-                 TCM (List1 (Arg Term))
-withArguments vtys = do
+--   compute the list of final @with@ expressions (after expanding the
+--   @rewrite@s).
+withArguments ::
+  IsSmartWith -> List1 (Arg (Term, EqualityView)) -> TCM (List1 (Arg Term))
+withArguments smart vtys = do
+  -- Pair of argument and reflexivity
+  let reflPair (Arg info v) = do
+      mkRefl <- getRefl
+      return $ v :| mkRefl (Arg info v) : []
+
+  -- Plain with just takes the argument by itself, but --smart-with requires
+  -- passing both the argument and a reflexivity proof (to instantiate the
+  -- local rewrite rule)
+  let withArgs (Arg info v)
+        | isPlainWith smart = pure $! singleton v
+        | otherwise         = reflPair $ Arg info v
+
   sconcat <$> do
-    forM vtys $ \ (Arg info ts) -> do
+    forM vtys $ \ (Arg info ts) ->
       fmap (Arg info) <$> do
         case ts of
-          (v, OtherType a) -> do
-            return $ singleton v
-          (prf, eqt@(EqualityType _r _s _eq _pars _t v _v')) -> do
-            return $ unArg v :| prf : []
-          (v, IdiomType t) -> do
-            mkRefl <- getRefl
-            return $ v :| mkRefl (defaultArg v) : []
+          (v, OtherType a) -> withArgs (Arg info v)
+          (prf, eqt@(EqualityType _r _s _eq _pars _t v _v')) ->
+            liftA2 (<>) (withArgs v) (withArgs (Arg info prf))
+          -- Both plain and --smart-with take a 'reflPair' when the inspect
+          -- idiom is used
+          (v, IdiomType t) -> reflPair (defaultArg v)
 
 -- | Compute the clauses for the with-function given the original patterns.
 buildWithFunction
@@ -290,19 +346,6 @@ buildWithFunction cxtNames f aux t delta qs npars withSub perm n1 n cs = mapM bu
     permuteNamedDots (A.Clause lhs strippedPats rhs wh catchall) =
       A.Clause lhs (applySubst withSub strippedPats) rhs wh catchall
 
-
--- The arguments of @stripWithClausePatterns@ are documented
--- at its type signature.
--- The following is duplicate information, but may help reading the examples below.
---
--- [@Δ@]   context bound by lhs of original function.
--- [@f@]   name of @with@-function.
--- [@t@]   type of the original function.
--- [@qs@]  internal patterns for original function.
--- [@np@]  number of module parameters in @qs@
--- [@π@]   permutation taking @vars(qs)@ to @support(Δ)@.
--- [@ps@]  patterns in with clause (eliminating type @t@).
--- [@ps'@] patterns for with function (presumably of type @Δ@).
 
 {-| @stripWithClausePatterns cxtNames parent f t Δ qs np π ps = ps'@
 
@@ -387,9 +430,17 @@ stripWithClausePatterns cxtNames parent f t delta qs npars perm ps = do
     , nest 2 $ "perm= " <+> text (show perm)
     ]
 
+  -- We drop all local rewrite rules from the type so we don't need to recheck
+  -- them in 'strip'
+  -- This should be safe, because by the time we reach the parts of the type
+  -- that require local rewrite rules, we will have substituted those
+  -- variables for ones in 'delta'
+  t' <- dropRewDomsType DropAll t
+  reportSDoc "tc.with.strip" 10 $ "t' = " <+> prettyTCM t'
+
   -- Andreas, 2015-11-09 Issue 1710: self starts with parent-function, not with-function!
   (ps', strippedPats) <- runWriterT $ addContext delta $
-    strip (Def parent []) t psi qs
+    strip (Def parent []) t' psi qs
   unless (null strippedPats) $ reportSDoc "tc.with.strip" 50 $ nest 2 $
     "strippedPats:" <+> vcat [ prettyA p <+> "=" <+> prettyTCM v <+> ":" <+> prettyTCM a | A.ProblemEq p v a <- strippedPats ]
   let psp = permute perm ps'
@@ -630,6 +681,7 @@ stripWithClausePatterns cxtNames parent f t delta qs npars perm ps = do
                  , "np  = " <+> text (show np)
                  , "us  = " <+> prettyList (map prettyTCM us)
                  , "us' = " <+> prettyList (map prettyTCM $ take np us)
+                 , "b   = " <+> prettyTCM b
                  ]
 
           -- TODO Andrea: preserve IApplyP patterns in v, see _boundary?

@@ -5,7 +5,7 @@ module Agda.TypeChecking.Rules.Term where
 import Prelude hiding ( null )
 
 import Control.Monad.Except ( MonadError(..) )
-import Control.Monad.Trans.Maybe ( runMaybeT )
+import Control.Monad.Trans.Maybe ( runMaybeT, MaybeT (..) )
 
 import Data.Maybe
 import qualified Data.DList as DL
@@ -58,7 +58,7 @@ import Agda.TypeChecking.Quote
 import Agda.TypeChecking.RecordPatterns
 import Agda.TypeChecking.Records
 import Agda.TypeChecking.Reduce
-import Agda.TypeChecking.Rewriting (checkEquationValid, checkLocalRewriteRule)
+import Agda.TypeChecking.Rewriting ( checkLocalRewriteRule, checkSmartWithRewriteRule, checkIsRewriteRelation, isRewriteRelation )
 import Agda.TypeChecking.Rules.LHS
 import Agda.TypeChecking.Rules.LHS.Problem
 import Agda.TypeChecking.SizedTypes
@@ -89,6 +89,7 @@ import Agda.Utils.Singleton
 import Agda.Utils.Size
 import Agda.Utils.Tuple
 
+import Agda.Utils.Applicative (forA)
 import Agda.Utils.Impossible
 import Agda.Utils.Boolean (implies)
 
@@ -303,29 +304,23 @@ checkDomain lamOrPi n xs e = do
 
         equalSort (getSort t) LockUniv
 
-    cxt <- getContext
-    let s = LocalRewrite cxt n t
-
   -- For now, we disallow '@rewrite' domains on pi types
   -- In the future, this should be allowed only when the pi type is not in
   -- higher-order position (checked syntactically)
+
+    cxt <- getContext
+    let i = LRewInfoUserWritten cxt n t
+
     r <- case lamOrPi of
       PiNotLam | isRewrite r -> IsNotRewrite <$
-        runMaybeT (illegalRule s LocalRewriteOutsideTelescope)
-      _                      -> pure r
+        warnRule (LocalRewrite i) LocalRewriteOutsideTelescope
+      _                                        -> pure r
 
-    eq  <- checkEquationValid s r t
-    rew <- traverse (checkLocalRewriteRule s) eq
-    -- We do not (currently) distinguish failing to elaborate to a LocalEquation
-    -- from failing to elaborate to a RewriteRule. In the case we have
-    -- a valid LocalEquation, but failed to produce a RewriteRule, we could
-    -- technically still store the LocalEquation and check the convertibility
-    -- constraint at call sites. I don't think this is super important, but
-    -- maybe worth trying in future.
-    let rDom = RewDom <$> eq <*> fmap pure (join rew)
-    whenJust rDom \rDom' -> reportSDoc "rewriting" 30 $
-      "Successfully elaborated: " <+> prettyTCM (rewDomEq rDom') <+>
-        " into a rewrite rule"
+    rDom <- if isRewrite r then do
+        eq  <- runMaybeT $ checkIsRewriteRelation (LocalRewrite i) t
+        rew <- forA eq \ eq' -> checkLocalRewriteRule i eq'
+        pure $ RewDom LRewUserWritten <$> eq <*> fmap pure (join rew)
+      else pure Nothing
 
     return (rDom, t)
   where
@@ -336,7 +331,8 @@ checkDomain lamOrPi n xs e = do
         modEnv (LamNotPi _) = workOnTypes
         modEnv PiNotLam     = id
 
-checkPiDomain :: (LensLock a, LensModality a,  LensRewriteAnn a, LensRelevance a)
+checkPiDomain :: ( LensLock a, LensModality a,  LensRewriteAnn a
+                 , LensRelevance a)
               => Maybe Name -> List1 a -> A.Expr -> TCM (Maybe RewDom, Type)
 checkPiDomain = checkDomain PiNotLam
 
