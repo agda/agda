@@ -154,6 +154,7 @@ instance EmbPrj Warning where
     InferredLocalRewrite a b                    -> icodeN 78 InferredLocalRewrite a b
     ShouldBeEtaRecordPattern                    -> icodeN 79 ShouldBeEtaRecordPattern
     UnguardedEtaRecordW a                       -> icodeN 80 UnguardedEtaRecordW a
+    IncoherentInstanceOverlap a b               -> icodeN 81 IncoherentInstanceOverlap a b
 
   value = vcase $ \ case
     N3 0 a b      -> valuN UnreachableClauses a b
@@ -238,6 +239,7 @@ instance EmbPrj Warning where
     N3 78 a b     -> valuN InferredLocalRewrite a b
     N1 79         -> valuN ShouldBeEtaRecordPattern
     N2 80 a       -> valuN UnguardedEtaRecordW a
+    N3 81 a b     -> valuN IncoherentInstanceOverlap a b
     _ -> malformed
 
 instance EmbPrj UselessPublicReason

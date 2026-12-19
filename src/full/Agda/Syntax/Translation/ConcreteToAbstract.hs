@@ -303,6 +303,7 @@ checkModuleMacro apply kind r p e x modapp open dir = do
       [ text $ "scope checking ModuleMacro " ++ prettyShow x
       ]
     dir <- notPublicWithoutOpen open dir
+    before <- getScope
 
     m0 <- toAbstract (NewModuleName x)
     reportSDoc "scope.decl" 90 $ "NewModuleName: m0 =" <+> prettyA m0
@@ -337,7 +338,7 @@ checkModuleMacro apply kind r p e x modapp open dir = do
     adir <- case open of
       DontOpen -> return adir'
       DoOpen kwr -> do
-        adir'' <- openModule kwr kind (Just m0) (C.QName x) openDir
+        (adir'', _) <- openModule kwr kind (Just m0) (C.QName x) openDir
         -- Andreas, 2020-05-14, issue #4656
         -- Keep the more meaningful import directive for highlighting
         -- (the other one is a defaultImportDir).
@@ -347,10 +348,20 @@ checkModuleMacro apply kind r p e x modapp open dir = do
     reportSDoc "scope.decl" 90 $ "after open   : m0 =" <+> prettyA m0
 
     stripNoNames
+    newlyVisible <- newlyVisibleNames before \_ _ ->
+      Set.fromList $ concatMap List1.toList $ Map.elems $ renNames copyInfo
     printScope "mod.inst.strip" 30 $ "after stripping"
     reportSDoc "scope.decl" 90 $ "after stripNo: m0 =" <+> prettyA m0
 
-    let m      = m0 `withRangesOf` singleton x
+    let info   = ModuleInfo
+                   { minfoRange  = r
+                   , minfoAsName = Nothing
+                   , minfoAsTo   = renamingRange dir
+                   , minfoOpenShort = open
+                   , minfoDirective = Just dir
+                   , minfoNewlyVisible = newlyVisible
+                   }
+        m      = m0 `withRangesOf` singleton x
         adecl  = apply info e m modapp' copyInfo adir
 
     reportSDoc "scope.decl" 70 $ vcat $
@@ -362,14 +373,6 @@ checkModuleMacro apply kind r p e x modapp open dir = do
     reportS    "scope.decl" 90 $ pretty copyInfo
     reportSDoc "scope.decl" 70 $ nest 2 $ prettyA adecl
     return adecl
-  where
-    info = ModuleInfo
-             { minfoRange  = r
-             , minfoAsName = Nothing
-             , minfoAsTo   = renamingRange dir
-             , minfoOpenShort = open
-             , minfoDirective = Just dir
-             }
 
 -- | The @public@ keyword must only be used together with @open@.
 
@@ -397,7 +400,8 @@ checkOpen
   -> Maybe A.ModuleName   -- ^ Resolution of concrete module name (if already resolved).
   -> C.QName              -- ^ Module to open.
   -> C.ImportDirective    -- ^ Scope modifier.
-  -> ScopeM (ModuleInfo, A.ModuleName, A.ImportDirective) -- ^ Arguments of 'A.Open'
+  -> ScopeM (ModuleInfo, A.ModuleName, A.ImportDirective, NameSpace)
+     -- ^ Arguments of 'A.Open' and the opened namespace.
 checkOpen kwr mam x dir = do
   cm <- getCurrentModule
   reportSDoc "scope.decl" 70 $ do
@@ -412,7 +416,7 @@ checkOpen kwr mam x dir = do
 
   m <- caseMaybe mam (toAbstract (OldModuleName x)) return
   printScope "open" 40 $ "opening " ++ prettyShow x
-  adir <- openModule kwr TopOpenModule (Just m) x dir
+  (adir, ns) <- openModule kwr TopOpenModule (Just m) x dir
   printScope "open" 40 $ "result:"
   let minfo = ModuleInfo
         { minfoRange     = getRange (kwr, x, dir)
@@ -420,12 +424,47 @@ checkOpen kwr mam x dir = do
         , minfoAsTo      = renamingRange dir
         , minfoOpenShort = DoOpen kwr
         , minfoDirective = Just dir
+        , minfoNewlyVisible = Nothing
         }
   let adecls = [A.Open minfo m adir]
   reportSDoc "scope.decl" 70 $ vcat $
     text ( "scope checked NiceOpen " ++ prettyShow x
          ) : map (nest 2 . prettyA) adecls
-  return (minfo, m, adir)
+  return (minfo, m, adir, ns)
+
+-- | Collect the names contributed by an import or opening.
+importedNames
+  :: [A.ModuleName]    -- ^ Modules whose exported scopes were installed.
+  -> Maybe NameSpace   -- ^ Namespace merged by an opening, if present.
+  -> Bool              -- ^ Whether qualified instances are allowed.
+  -> ScopeInfo         -- ^ Scope in which to follow the module bindings.
+  -> Set A.QName
+importedNames modules opened qualified scope =
+  direct <> if qualified then namesFromScopes scope False (modules ++ submodules) else Set.empty
+  where
+    direct = maybe Set.empty nsInScope opened
+    submodules = case opened of
+      Nothing -> []
+      Just ns -> map amodName $ concatMap List1.toList $ Map.elems $
+        Map.filterWithKey (\x _ -> isInScope x == InScope) (nsModules ns)
+
+-- | Save the visibility changes among the names contributed by a declaration.
+newlyVisibleNames
+  :: ScopeInfo                         -- ^ Scope before the declaration.
+  -> (Bool -> ScopeInfo -> Set A.QName) -- ^ Candidates given qualification and the resulting scope.
+  -> ScopeM (Maybe (Set A.QName, ScopeInfo))
+newlyVisibleNames before candidates = do
+  enabled <- useTC $ stSingleWarning IncoherentInstanceOverlap_
+  if not enabled then pure Nothing else do
+    qualified <- optQualifiedInstances <$> pragmaOptions
+    after <- getScope
+    let contributed = candidates qualified after
+        names
+          | qualified = (contributed Set.\\ (before ^. scopeInScope))
+                          `Set.intersection` (after ^. scopeInScope)
+          | otherwise = Set.filter (\q -> instanceInScope False after q &&
+                                      not (instanceInScope False before q)) contributed
+    pure $ if Set.null names then Nothing else Just (names, after)
 
 -- | Check a literal, issuing an error warning for bad literals.
 checkLiteral :: Literal -> ScopeM ()
@@ -1646,13 +1685,16 @@ scopeCheckLetDef wh d = setCurrentRange d do
     NiceOpen kwr x dir -> do
       dir  <- uselessPublic UselessPublicLet dir
       m    <- toAbstract (OldModuleName x)
-      adir <- openModule_ kwr LetOpenModule x dir
+      before <- getScope
+      (adir, ns) <- openModule kwr LetOpenModule (Just m) x dir
+      newlyVisible <- newlyVisibleNames before $ importedNames [] (Just ns)
       let minfo = ModuleInfo
             { minfoRange  = getRange (kwr, x, dir)
             , minfoAsName = Nothing
             , minfoAsTo   = renamingRange dir
             , minfoOpenShort = DoOpen kwr
             , minfoDirective = Just dir
+            , minfoNewlyVisible = newlyVisible
             }
       return $ singleton $ A.LetOpen minfo m adir
 
@@ -1917,8 +1959,10 @@ instance ToAbstract NiceDeclaration where
       return $ singleton adecl
 
     NiceOpen kwr x dir -> do
-      (minfo, m, adir) <- checkOpen kwr Nothing x dir
-      return $ singleton $ A.Open minfo m adir
+      before <- getScope
+      (minfo, m, adir, ns) <- checkOpen kwr Nothing x dir
+      newlyVisible <- newlyVisibleNames before $ importedNames [] (Just ns)
+      return $ singleton $ A.Open minfo{ minfoNewlyVisible = newlyVisible } m adir
 
     NicePragma r p -> do
       ps <- toAbstract p  -- could result in empty list of pragmas
@@ -2467,6 +2511,7 @@ scopeCheckImport r x as open dir =
         -- before the module declaration)
         return (m0 `withRangesOfQ` x, Map.delete noModuleName i)
 
+      before <- getScope
       -- Bind the desired module name to the right abstract name.
       (name, theAsSymbol, theAsName) <- case as of
 
@@ -2480,7 +2525,7 @@ scopeCheckImport r x as open dir =
            return (x, noRange, Nothing)
 
       -- Open if specified, otherwise apply import directives
-      adir <- case open of
+      (adir, modules, opened) <- case open of
 
         -- With @open@ import directives apply to the opening.
         -- The module is thus present in its qualified form without restrictions.
@@ -2516,8 +2561,8 @@ scopeCheckImport r x as open dir =
           -- @
           -- will not work, as @M@ is now ambiguous in @open M@;
           -- the information that @M@ is external is lost here.
-          (_minfo, _m, adir) <- checkOpen kwr (Just m) name dir
-          return adir
+          (_minfo, _m, adir, ns) <- checkOpen kwr (Just m) name dir
+          return (adir, Map.keys i, Just ns)
 
         -- If not opening, import directives are applied to the original scope.
         DontOpen -> do
@@ -2526,8 +2571,9 @@ scopeCheckImport r x as open dir =
           -- We merge the new imports without deleting old imports, to be monotone.
           modifyScopes $ \ ms -> Map.unionWith mergeScope ms i'
           recomputeInverseScope
-          return adir
+          return (adir, Map.keys i', Nothing)
 
+      newlyVisible <- newlyVisibleNames before $ importedNames modules opened
       printScope "import" 30 "merged imported sig:"
       let minfo = ModuleInfo
             { minfoRange     = r
@@ -2535,6 +2581,7 @@ scopeCheckImport r x as open dir =
             , minfoAsTo      = getRange (theAsSymbol, renamingRange dir)
             , minfoOpenShort = open
             , minfoDirective = Just dir
+            , minfoNewlyVisible = newlyVisible
             }
       return [ A.Import minfo m adir ]
 

@@ -1898,9 +1898,10 @@ checkLetBinding' (A.LetApply i erased x modapp copyInfo dir) ret = do
     -- checkSectionApplication to throw an error if the import
     -- directive does contain "open public".
     dir{ publicOpen = Nothing }
-  withAnonymousModule x new ret
--- LetOpen and (WAS:) LetDeclaredVariable are only used for highlighting.
-checkLetBinding' A.LetOpen{} ret = ret
+  withAnonymousModule x new do
+    checkNewlyVisibleInstances i
+    ret
+checkLetBinding' (A.LetOpen i _ _) ret = checkNewlyVisibleInstances i >> ret
 
 -- | Version of checkLetBinding which traces the fact that we're
 -- checking each binding in the Call.
