@@ -1,0 +1,7 @@
+Issue3632.agda:8.5-8: error: [NotInScope]
+Not in scope:
+  _⇒_ at Issue3632.agda:8.5-8
+    (did you mean
+       'A._⇒_' or
+       'B._⇒_'?)
+when scope checking _⇒_

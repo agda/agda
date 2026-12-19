@@ -134,7 +134,8 @@ data ParseSections = ParseSections | DoNotParseSections
 -- | Runs a parser. If sections should be parsed, then identifiers
 -- with at least two name parts are split up into multiple tokens,
 -- using 'PositionInName' to record the tokens' original positions
--- within their respective identifiers.
+-- within their respective identifiers. Infix names like @_+_@ are
+-- left intact because all their holes are already placeholders.
 
 parse :: IsExpr e => (ParseSections, Parser e a) -> [e] -> [a]
 parse (DoNotParseSections, p) es = P.parse p (map noPlaceholder es)
@@ -148,6 +149,7 @@ parse (ParseSections,      p) es = P.parse p (List1.concat $ map splitExpr es)
     noSplit = singleton $ noPlaceholder e
 
     splitName n = case List1.last ns of
+      x | isInfix x              -> noSplit
       Name r nis ps@(_ :| _ : _) -> splitParts r nis (List1.init ns) Beginning ps
       _                          -> noSplit
       where
