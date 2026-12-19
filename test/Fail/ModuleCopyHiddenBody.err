@@ -1,0 +1,7 @@
+ModuleCopyHiddenBody.agda:12.9-13: error: [UnequalTerms]
+The terms
+  Copy.f x
+and
+  x
+are not equal at type Nat
+when checking that the expression refl has type Copy.f x ≡ x

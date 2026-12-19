@@ -6,8 +6,8 @@
 {-# OPTIONS_GHC -Wunused-imports #-}
 {-# OPTIONS_GHC -Wno-redundant-bang-patterns #-}
 
--- | A syntactic equality check that takes meta instantiations into account,
---   but does not reduce.  It replaces
+-- | An equality check that takes meta instantiations into account.  It does
+--   not perform general reduction.  It replaces
 --   @
 --      (v, v') <- instantiateFull (v, v')
 --      v == v'
@@ -19,12 +19,14 @@ module Agda.TypeChecking.SyntacticEquality
   ( SynEq
   , checkSyntacticEquality
   , checkSyntacticEquality'
+  , checkSyntacticEqualityModuleCopy
   , syntacticEqualityFuelRemains
   )
   where
 
 import Control.Monad
 import Control.Monad.Trans      ( lift )
+import Data.Maybe (isJust, isNothing)
 
 import Agda.Syntax.Common
 import Agda.Syntax.Internal
@@ -39,10 +41,11 @@ import Agda.Utils.Monad         ( ifM )
 import Agda.Utils.Unsafe        ( unsafeComparePointers )
 import Agda.Utils.Tuple         ( (***) )
 import Agda.Utils.StrictState
+import qualified Agda.Utils.SmallSet as SmallSet
 
 
--- | Syntactic equality check for terms. If syntactic equality
--- checking has fuel left, then 'checkSyntacticEquality' behaves as if
+-- | Syntactic equality check for terms.
+-- When syntactic equality checking has fuel left, 'checkSyntacticEquality' behaves as if
 -- it were implemented in the following way (which does not match the
 -- given type signature), only that @v@ and @v'@ are only fully
 -- instantiated to the depth where they are equal (and the amount of
@@ -78,9 +81,25 @@ checkSyntacticEquality
                       --   syntactic equality checking has been turned
                       --   off.
   -> m b
-checkSyntacticEquality u v s f =
+checkSyntacticEquality = checkSyntacticEqualityIn NoModuleCopy
+
+-- | Like 'checkSyntacticEquality', but a mismatch @Def f es@ against
+--   @Def g ws@ is also accepted if one side is a module copy that forwards
+--   to the other side and the forwarded eliminations are syntactically equal.
+--   The continuations receive the original terms, which are definitionally
+--   but not necessarily syntactically equal.  A failed comparison is only
+--   a failure of this shortcut, not of conversion.
+checkSyntacticEqualityModuleCopy
+  :: (Instantiate a, SynEq a, MonadReduce m)
+  => a -> a -> (a -> a -> m b) -> (a -> a -> m b) -> m b
+checkSyntacticEqualityModuleCopy = checkSyntacticEqualityIn ForwardModuleCopies
+
+checkSyntacticEqualityIn
+  :: (Instantiate a, SynEq a, MonadReduce m)
+  => CopyMode -> a -> a -> (a -> a -> m b) -> (a -> a -> m b) -> m b
+checkSyntacticEqualityIn mode u v s f =
   ifM syntacticEqualityFuelRemains
-  {-then-} (checkSyntacticEquality' u v s (\u v -> localTC decreaseFuel (f u v)))
+  {-then-} (checkSyntacticEqualityIn' mode u v s (\u v -> localTC decreaseFuel (f u v)))
   {-else-} (uncurry f =<< instantiate (u, v))
   where
   decreaseFuel env =
@@ -96,8 +115,13 @@ checkSyntacticEquality'
   -> (a -> a -> m b)  -- ^ Continuation used upon success.
   -> (a -> a -> m b)  -- ^ Continuation used upon failure.
   -> m b
-checkSyntacticEquality' u v s f = do
-  ((u, v), equal) <- liftReduce $ synEq u v `runStateT` True
+checkSyntacticEquality' = checkSyntacticEqualityIn' NoModuleCopy
+
+checkSyntacticEqualityIn'
+  :: (SynEq a, MonadReduce m)
+  => CopyMode -> a -> a -> (a -> a -> m b) -> (a -> a -> m b) -> m b
+checkSyntacticEqualityIn' mode u v s f = do
+  ((u, v), SynEqState equal _) <- liftReduce $ synEq u v `runStateT` SynEqState True mode
   if equal then s u v else f u v
 
 -- | Does the syntactic equality check have any remaining fuel?
@@ -110,11 +134,17 @@ syntacticEqualityFuelRemains = do
     Strict.Just n  -> n > 0
 
 -- | Monad for checking syntactic equality
-type SynEqM = StateT Bool ReduceM
+type SynEqM = StateT SynEqState ReduceM
+
+-- | Are module-copy forwarding clauses followed?
+data CopyMode = NoModuleCopy | ForwardModuleCopies
+
+-- | Are the terms seen so far equal, and which mode are we in?
+data SynEqState = SynEqState !Bool !CopyMode
 
 -- | Return, flagging inequalty.
 inequal :: a -> SynEqM a
-inequal a = put False >> return a
+inequal a = modify (\(SynEqState _ m) -> SynEqState False m) >> return a
 
 -- Since List2 is only Applicative, not a monad, I cannot
 -- define a List2T monad transformer, so we do it manually:
@@ -145,7 +175,7 @@ class SynEq a where
   {-# INLINE synEq' #-}
   synEq' :: a -> a -> SynEqM (a, a)
   synEq' a a' = do
-    eq <- get
+    SynEqState eq _ <- get
     expand \ret -> if eq then ret $ synEq a a'
                          else ret $ pure (a, a')
 
@@ -163,6 +193,18 @@ instance SynEq Term where
       (Var   i vs, Var   i' vs')  | i == i' -> ret $ Var' i   <$$> synEq vs vs'
       (Con c i vs, Con c' i' vs') | c == c' -> ret $ Con c (bestConInfo i i') <$$> synEq vs vs'
       (Def   f vs, Def   f' vs')  | f == f' -> ret $ Def f   <$$> synEq vs vs'
+      (Def f vs, Def g ws) -> ret do
+        SynEqState eq mode <- get
+        let forwarded cmp = cmp >> pure (v, v')
+        case mode of
+          ForwardModuleCopies | eq -> do
+            left <- lift $ moduleCopyForward f g vs
+            right <- if isJust left then pure Nothing else lift $ moduleCopyForward g f ws
+            case (left, right) of
+              (Just fixed, _) -> forwarded $ synEq (fixed ++ vs) ws
+              (_, Just fixed) -> forwarded $ synEq vs (fixed ++ ws)
+              _               -> inequal (v, v')
+          _ -> inequal (v, v')
       (MetaV x vs, MetaV x' vs')  | x == x' -> ret $ MetaV x <$$> synEq vs vs'
       (Lit   l   , Lit   l'    )  | l == l' -> ret $ pure2 $ v
       (FLam  h b , FLam  h' b' )            -> ret $ FLam <$$> synEq h h' <**> synEq b b'
@@ -178,6 +220,42 @@ instance SynEq Term where
          -- unsolved, so it is better to go under the DontCare.
       (Dummy{}   , Dummy{}     )            -> ret $ pure (v, v')
       _                                     -> ret $ inequal (v, v')
+
+-- | @moduleCopyForward f g es@ returns @fixed@ if @f@ is a module copy whose
+--   only clause is the zero-pattern forwarding clause @f = g fixed@, so that
+--   @f es@ unfolds to @g (fixed ++ es)@ without any substitution.
+--   The unfolding must be permitted as in 'unfoldDefinitionStep'
+--   (we only accept the non-recursive function case, which is implied by
+--   the conditions there).  Projection-like definitions are excluded on
+--   both sides, and the target is never unfolded, so abstraction is respected.
+moduleCopyForward :: QName -> QName -> Elims -> ReduceM (Maybe Elims)
+moduleCopyForward f target es = do
+  info <- getConstInfo f
+  case theDef info of
+    def@Function{ funClauses = [cl] }
+      | defCopy info, not (isIrrelevant info)
+      , not (defNonterminating info)
+      , isNothing (isProjection_ def)
+      , knownNonProp (getSort $ defType info)
+      , null (namedClausePats cl), EmptyTel <- clauseTel cl
+      , Just (Def g fixed) <- clauseBody cl, g == target
+      , definitelyNonRecursive_ def
+      , all isProperApplyElim fixed
+      , all isProperApplyElim es -> do
+          allowed <- viewTC eAllowedReductions
+          permitted <- shouldReduceDef f
+          if not permitted || FunctionReductions `SmallSet.notMember` allowed
+            then pure Nothing
+            else do
+              -- Look through 'AbstractDefn' for the metadata only.
+              targetDef <- theDef <$> getConstInfo g
+              let hidden = case targetDef of { AbstractDefn d -> d; d -> d }
+              pure $ if isJust (isProjection_ hidden) then Nothing else Just fixed
+    _ -> pure Nothing
+  where
+    knownNonProp s@Univ{} = not (isProp s)
+    knownNonProp s@Inf{}  = not (isProp s)
+    knownNonProp _        = False
 
 instance SynEq Level where
   synEq l l' = expand \ret -> case (l, l') of
