@@ -512,9 +512,9 @@ primTransHComp cmd ts nelims = do
 
           -- Glue types have their own implementation of Kan operations
           -- which are implemented in a different module:
-          Def q [Apply la, Apply lb, Apply bA, Apply phi', Apply bT, Apply e] | Just q == mGlue -> do
+          Def q [Apply la, Apply bA, Apply phi', Apply bT, Apply e] | Just q == mGlue -> do
             maybe fallback redReturn =<< doGlueKanOp
-              operation ((la, lb, bA, phi', bT, e) <$ t) Head
+              operation ((la, bA, phi', bT, e) <$ t) Head
 
           -- Formal homogeneous compositions in the universe: Our family
           -- is @hcomp {A = Type l}@, so we defer to the implementation

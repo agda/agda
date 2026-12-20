@@ -493,7 +493,7 @@ compareTerm' !cmp !a !m !n =
       mSubIn   <- getBuiltin' builtinSubIn
       case ty of
         Def q es | Just q == mIsOne -> return ()
-        Def q es | Just q == mGlue, Just args@(l:_:a:phi:_) <- allApplyElims es -> do
+        Def q es | Just q == mGlue, Just args@(l:a:phi:_) <- allApplyElims es -> do
           aty <- el' (pure $ unArg l) (pure $ unArg a)
           unglue <- prim_unglue
           let mkUnglue m = apply unglue $ (map' (setHiding Hidden) args) ++! [argN m]
@@ -728,18 +728,18 @@ compareAtom cmp t m n =
               return True
             _  -> return False
         compareUnglueApp q es es' = do
-          let (as,bs) = splitAt' 7 es; (as',bs') = splitAt' 7 es'
+          let (as,bs) = splitAt' 6 es; (as',bs') = splitAt' 6 es'
           case (allApplyElims as, allApplyElims as') of
-            (Just [la,lb,bA,phi,bT,e,b], Just [la',lb',bA',phi',bT',e',b']) -> do
+            (Just [la,bA,phi,bT,e,b], Just [la',bA',phi',bT',e',b']) -> do
               tGlue <- getPrimitiveTerm builtinGlue
               -- Andrea, 28-07-16:
               -- comparing the types is most probably wasteful,
               -- since b and b' should be neutral terms, but it's a
               -- precondition for the compareAtom call to make
               -- sense.
-              -- equalType (El (tmSort (unArg lb)) $ apply tGlue $ [la,lb] ++ map (setHiding NotHidden) [bA,phi,bT,e])
-              --           (El (tmSort (unArg lb')) $ apply tGlue $ [la',lb'] ++ map (setHiding NotHidden) [bA',phi',bT',e'])
-              compareAtom cmp (AsTermsOf $ El (tmSort (unArg lb)) $ apply tGlue $! [la,lb] ++! map' (setHiding NotHidden) [bA,phi,bT,e])
+              -- equalType (El (tmSort (unArg la)) $ apply tGlue $ la : map (setHiding NotHidden) [bA,phi,bT,e])
+              --           (El (tmSort (unArg la')) $ apply tGlue $ la' : map (setHiding NotHidden) [bA',phi',bT',e'])
+              compareAtom cmp (AsTermsOf $ El (tmSort (unArg la)) $ apply tGlue $! la : map' (setHiding NotHidden) [bA,phi,bT,e])
                               (unArg b) (unArg b')
               () <- compareElims [] [] (El (tmSort (unArg la)) (unArg bA)) (Def q as) bs bs'
               return True

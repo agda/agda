@@ -84,8 +84,8 @@ mkGComp s = do
 doGlueKanOp
   :: forall m. PureTCM m
   => KanOperation -- ^ Are we composing or transporting?
-  -> FamilyOrNot (Arg Term, Arg Term, Arg Term, Arg Term, Arg Term, Arg Term)
-  -- ^ The data of the Glue operation: The levels of @A@ and @T@, @A@
+  -> FamilyOrNot (Arg Term, Arg Term, Arg Term, Arg Term, Arg Term)
+  -- ^ The data of the Glue operation: The level of @A@ and @T@, @A@
   -- itself, the extent of @T@, @T@ itself, and the family of
   -- equivalences.
   -> TermPosition
@@ -93,11 +93,11 @@ doGlueKanOp
   -- @unglue@?
   -> m (Maybe Term)
 
-doGlueKanOp (HCompOp psi u u0) (IsNot (la, lb, bA, phi, bT, e)) tpos = do
--- hcomp {psi} u u0 : Glue {la} {lb} bA {φ} (bT, e)
--- ... |- la, lb : Level
+doGlueKanOp (HCompOp psi u u0) (IsNot (la, bA, phi, bT, e)) tpos = do
+-- hcomp {psi} u u0 : Glue {la} bA {φ} (bT, e)
+-- ... |- la : Level
 -- ... |- bA : Type la
--- ... |- bT : Partial φ (Type lB)
+-- ... |- bT : Partial φ (Type la)
 -- ... |- e : PartialP φ λ o → bT o ≃ bA
   let getTermLocal :: IsBuiltin a => a -> m Term
       getTermLocal = getTerm $ getBuiltinId builtinHComp ++ " for " ++ getBuiltinId builtinGlue
@@ -113,7 +113,6 @@ doGlueKanOp (HCompOp psi u u0) (IsNot (la, lb, bA, phi, bT, e)) tpos = do
     u   <- open . unArg $ u
     u0  <- open . unArg $ u0
     la  <- open . unArg $ la
-    lb  <- open . unArg $ lb
     bA  <- open . unArg $ bA
     phi <- open . unArg $ phi
     bT  <- open . unArg $ bT
@@ -121,13 +120,13 @@ doGlueKanOp (HCompOp psi u u0) (IsNot (la, lb, bA, phi, bT, e)) tpos = do
 
     ifM (headStop tpos phi) (return Nothing) $ Just <$> do
     let
-      tf i o   = hfill lb (bT <..> o) psi u u0 i
-      unglue g = pure tunglue <#> la <#> lb <#> bA <#> phi <#> bT <#> e <@> g
+      tf i o   = hfill la (bT <..> o) psi u u0 i
+      unglue g = pure tunglue <#> la <#> bA <#> phi <#> bT <#> e <@> g
 
       a1 = pure tHComp <#> la <#> bA <#> (imax psi phi)
         <@> lam "i" (\i -> combineSys la bA
             [ (psi, ilam "o" (\o -> unglue (u <@> i <..> o)))
-            , (phi, ilam "o" (\o -> pure tEFun <#> lb <#> la <#> (bT <..> o) <#> bA <@> (e <..> o) <@> tf i o))
+            , (phi, ilam "o" (\o -> pure tEFun <#> la <#> la <#> (bT <..> o) <#> bA <@> (e <..> o) <@> tf i o))
             ])
         <@> unglue u0
 
@@ -138,9 +137,9 @@ doGlueKanOp (HCompOp psi u u0) (IsNot (la, lb, bA, phi, bT, e)) tpos = do
       Eliminated -> a1
 
 -- ...    |- psi, u0
--- ..., i |- la, lb, bA, phi, bT, e
-doGlueKanOp (TranspOp psi u0) (IsFam (la, lb, bA, phi, bT, e)) tpos = do
--- transp (λ i → Glue {la} {lb} bA {φ} (bT , e)) ψ u0
+-- ..., i |- la, bA, phi, bT, e
+doGlueKanOp (TranspOp psi u0) (IsFam (la, bA, phi, bT, e)) tpos = do
+-- transp (λ i → Glue {la} bA {φ} (bT , e)) ψ u0
   let
     localUse = getBuiltinId builtinTrans ++ " for " ++ getBuiltinId builtinGlue
     getTermLocal :: IsBuiltin a => a -> m Term
@@ -154,7 +153,6 @@ doGlueKanOp (TranspOp psi u0) (IsFam (la, lb, bA, phi, bT, e)) tpos = do
   tunglue <- getTermLocal builtin_unglue
   io      <- getTermLocal builtinIOne
   iz      <- getTermLocal builtinIZero
-  tLMax   <- getTermLocal builtinLevelMax
   tTransp <- getTermLocal builtinTranspProof
   tItIsOne <- getTermLocal builtinItIsOne
   kit <- fromMaybe __IMPOSSIBLE__ <$> getSigmaKit
@@ -173,7 +171,6 @@ doGlueKanOp (TranspOp psi u0) (IsFam (la, lb, bA, phi, bT, e)) tpos = do
     u0  <- open . unArg $ u0
     let lami = open . runNames [] . lam "i" . const . pure . unArg
     la  <- lami la
-    lb  <- lami lb
     bA  <- lami bA
     phi <- lami phi
     bT  <- lami bT
@@ -187,14 +184,14 @@ doGlueKanOp (TranspOp psi u0) (IsFam (la, lb, bA, phi, bT, e)) tpos = do
     --
     -- See: https://github.com/agda/agda/issues/5755#issuecomment-1043797776
 
-    -- unglue_u0 i = unglue la[i/i] lb[i/i] bA[i/i] phi[i/i] bT[i/i] e[i/e] u0
-    let unglue_u0 i = foldl (<#>) (pure tunglue) (map (<@> i) [la, lb, bA, phi, bT, e]) <@> u0
+    -- unglue_u0 i = unglue la[i/i] bA[i/i] phi[i/i] bT[i/i] e[i/e] u0
+    let unglue_u0 i = foldl (<#>) (pure tunglue) (map (<@> i) [la, bA, phi, bT, e]) <@> u0
 
     view <- intervalView'
 
     ifM (headStop tpos (phi <@> pure io)) (return Nothing) $ Just <$> do
     let
-      tf i o = transpFill lb (lam "i" $ \ i -> bT <@> i <..> o) psi u0 i
+      tf i o = transpFill la (lam "i" $ \ i -> bT <@> i <..> o) psi u0 i
       t1 o = tf (pure io) o
 
       -- compute "forall. phi"
@@ -210,19 +207,18 @@ doGlueKanOp (TranspOp psi u0) (IsFam (la, lb, bA, phi, bT, e)) tpos = do
           ])
         (unglue_u0 (pure iz))
 
-      max l l' = pure tLMax <@> l <@> l'
       sigCon x y = pure (Con (sigmaCon kit) ConOSystem []) <@> x <@> y
 
       -- The underlying function of our partial equivalence at the given
       -- endpoint of the interval, together with proof (o : IsOne φ).
-      w i o = pure tEFun <#> (lb <@> i)
+      w i o = pure tEFun <#> (la <@> i)
                          <#> (la <@> i)
                          <#> (bT <@> i <..> o)
                          <#> (bA <@> i)
                          <@> (e <@> i <..> o)
 
       -- Type of fibres of the partial equivalence over a1.
-      fiberT o = fiber (lb <@> pure io) (la <@> pure io)
+      fiberT o = fiber (la <@> pure io) (la <@> pure io)
         (bT <@> (pure io) <..> o) (bA <@> pure io)
         (w (pure io) o)
         a1
@@ -231,7 +227,7 @@ doGlueKanOp (TranspOp psi u0) (IsFam (la, lb, bA, phi, bT, e)) tpos = do
       -- here (to implement "ghcomp") as it is taken care off by
       -- tEProof in t1'alpha below
       pe o = -- o : IsOne φ
-        combineSys (max (la <@> pure io) (lb <@> pure io)) (fiberT o)
+        combineSys (la <@> pure io) (fiberT o)
           [ (psi       , ilam "o" $ \_ -> sigCon u0     (pathLam "_" $ \_ -> a1))
           , (forallphi , ilam "o" $ \o -> sigCon (t1 o) (pathLam "_" $ \_ -> a1))
           ]
@@ -243,11 +239,11 @@ doGlueKanOp (TranspOp psi u0) (IsFam (la, lb, bA, phi, bT, e)) tpos = do
       t1'alpha o = -- o : IsOne φ
          -- Because @e i1 1=1@ is an equivalence, we can extend the
          -- partial fibre @pe@ to an actual fibre of (e i1 1=1) over a1.
-         pure toutS <#> (max (la <@> pure io) (lb <@> pure io)) <#> fiberT o
+         pure toutS <#> (la <@> pure io) <#> fiberT o
           <#> imax psi forallphi
           <#> pe o
           <@> (pure tEProof
-                <#> (lb <@> pure io)        <#> (la <@> pure io)
+                <#> (la <@> pure io)        <#> (la <@> pure io)
                 <@> (bT <@> pure io <..> o) <@> (bA <@> pure io)
                 <@> (e <@> pure io <..> o)  <@> a1
                 <@> (imax psi forallphi)
@@ -276,29 +272,28 @@ primGlue' :: TCM PrimitiveImpl
 primGlue' = do
   requireCubical CFull
   -- primGlue
-  --   : {la lb : Level} (A : Type la) {φ : I}
-  --   → (T : Partial φ (Type lb)
-  --   → (e : PartialP φ λ o → A ≃ T o)
-  --   → Type lb
+  --   : {la : Level} (A : Type la) {φ : I}
+  --   → (T : Partial φ (Type la))
+  --   → (e : PartialP φ λ o → T o ≃ A)
+  --   → Type la
   t <- runNamesT [] $
-       hPi' "la" (el $ cl primLevel) (\ la ->
-       hPi' "lb" (el $ cl primLevel) $ \ lb ->
+       hPi' "la" (el $ cl primLevel) $ \ la ->
        nPi' "A" (sort . tmSort <$> la) $ \ a ->
        hPi' "φ" primIntervalType $ \ φ ->
-       nPi' "T" (pPi' "o" φ $ \ o -> el' (cl primLevelSuc <@> lb) (Sort . tmSort <$> lb)) $ \ t ->
-       pPi' "o" φ (\ o -> el' (cl primLevelMax <@> la <@> lb) $ cl primEquiv <#> lb <#> la <@> (t <@> o) <@> a)
-       --> (sort . tmSort <$> lb))
+       nPi' "T" (pPi' "o" φ $ \ o -> el' (cl primLevelSuc <@> la) (Sort . tmSort <$> la)) $ \ t ->
+       pPi' "o" φ (\ o -> el' la $ cl primEquiv <#> la <#> la <@> (t <@> o) <@> a)
+       --> (sort . tmSort <$> la)
   view <- intervalView'
   one <- primItIsOne
-  return $ PrimImpl t $ primFun __IMPOSSIBLE__ 6 $ \ts ->
+  return $ PrimImpl t $ primFun __IMPOSSIBLE__ 5 $ \ts ->
     case ts of
-     [la,lb,a,phi,t,e] -> do
+     [la,a,phi,t,e] -> do
        sphi <- reduceB' phi
        -- If @φ = i1@ then we reduce to @T 1=1@, since @Glue@ is also a Kan operation.
        case view $ unArg $ ignoreBlocking $ sphi of
          IOne -> redReturn $ unArg t `apply` [argN one]
          -- Otherwise we're a regular ol' type.
-         _    -> return (NoReduction $ map notReduced [la,lb,a] ++ [reduced sphi] ++ map notReduced [t,e])
+         _    -> return (NoReduction $ map notReduced [la,a] ++ [reduced sphi] ++ map notReduced [t,e])
      _ -> __IMPOSSIBLE__
 
 -- | The implementation of 'prim_glue', the introduction form for @Glue@
@@ -307,26 +302,25 @@ prim_glue' :: TCM PrimitiveImpl
 prim_glue' = do
   requireCubical CFull
   t <- runNamesT [] $
-       hPi' "la" (el $ cl primLevel) (\ la ->
-       hPi' "lb" (el $ cl primLevel) $ \ lb ->
+       hPi' "la" (el $ cl primLevel) $ \ la ->
        hPi' "A" (sort . tmSort <$> la) $ \ a ->
        hPi' "φ" primIntervalType $ \ φ ->
-       hPi' "T" (pPi' "o" φ $ \ o ->  el' (cl primLevelSuc <@> lb) (Sort . tmSort <$> lb)) $ \ t ->
-       hPi' "e" (pPi' "o" φ $ \ o -> el' (cl primLevelMax <@> la <@> lb) $ cl primEquiv <#> lb <#> la <@> (t <@> o) <@> a) $ \ e ->
-       pPi' "o" φ (\ o -> el' lb (t <@> o)) --> (el' la a --> el' lb (cl primGlue <#> la <#> lb <@> a <#> φ <@> t <@> e)))
+       hPi' "T" (pPi' "o" φ $ \ o ->  el' (cl primLevelSuc <@> la) (Sort . tmSort <$> la)) $ \ t ->
+       hPi' "e" (pPi' "o" φ $ \ o -> el' la $ cl primEquiv <#> la <#> la <@> (t <@> o) <@> a) $ \ e ->
+       pPi' "o" φ (\ o -> el' la (t <@> o)) --> (el' la a --> el' la (cl primGlue <#> la <@> a <#> φ <@> t <@> e))
 
   -- Takes a partial element of @t : T@ and an element of the base type @A@
   -- which extends @e t@, and makes it into a Glue.
   view <- intervalView'
   one <- primItIsOne
-  return $ PrimImpl t $ primFun __IMPOSSIBLE__ 8 $ \case
-    [la, lb, bA, phi, bT, e, t, a] -> do
+  return $ PrimImpl t $ primFun __IMPOSSIBLE__ 7 $ \case
+    [la, bA, phi, bT, e, t, a] -> do
       sphi <- reduceB' phi
       -- When @φ = 1@ then @t : T@ is totally defined.
       case view $ unArg $ ignoreBlocking $ sphi of
         IOne -> redReturn $ unArg t `apply` [argN one]
         -- Otherwise we'll just wait to get unglued.
-        _    -> return (NoReduction $ map notReduced [la,lb,bA] ++ [reduced sphi] ++ map notReduced [bT,e,t,a])
+        _    -> return (NoReduction $ map notReduced [la,bA] ++ [reduced sphi] ++ map notReduced [bT,e,t,a])
     _ -> __IMPOSSIBLE__
 
 -- | The implementation of 'prim_unglue', the elimination form for
@@ -335,16 +329,15 @@ prim_unglue' :: TCM PrimitiveImpl
 prim_unglue' = do
   requireCubical CFull
   t <- runNamesT [] $
-       hPi' "la" (el $ cl primLevel) (\ la ->
-       hPi' "lb" (el $ cl primLevel) $ \ lb ->
+       hPi' "la" (el $ cl primLevel) $ \ la ->
        hPi' "A" (sort . tmSort <$> la) $ \ a ->
        hPi' "φ" primIntervalType $ \ φ ->
-       hPi' "T" (pPi' "o" φ $ \ o ->  el' (cl primLevelSuc <@> lb) (Sort . tmSort <$> lb)) $ \ t ->
-       hPi' "e" (pPi' "o" φ $ \ o -> el' (cl primLevelMax <@> la <@> lb) $ cl primEquiv <#> lb <#> la <@> (t <@> o) <@> a) $ \ e ->
-       (el' lb (cl primGlue <#> la <#> lb <@> a <#> φ <@> t <@> e)) --> el' la a)
+       hPi' "T" (pPi' "o" φ $ \ o ->  el' (cl primLevelSuc <@> la) (Sort . tmSort <$> la)) $ \ t ->
+       hPi' "e" (pPi' "o" φ $ \ o -> el' la $ cl primEquiv <#> la <#> la <@> (t <@> o) <@> a) $ \ e ->
+       (el' la (cl primGlue <#> la <@> a <#> φ <@> t <@> e)) --> el' la a
 
   -- Takes an element @b : Glue φ A (T, e)@ to an element of @A@ which,
-  -- under @φ@, agrees with @e b@. Recall that @φ ⊢ e : A → T@ and @φ ⊢
+  -- under @φ@, agrees with @e b@. Recall that @φ ⊢ e : T → A@ and @φ ⊢
   -- Glue φ A (T, e) = T@ so this is well-typed.
   view <- intervalView'
   one <- primItIsOne
@@ -352,8 +345,8 @@ prim_unglue' = do
   mglue <- getPrimitiveName' builtin_glue
   mtransp <- getPrimitiveName' builtinTrans
   mhcomp <- getPrimitiveName' builtinHComp
-  return $ PrimImpl t $ primFun __IMPOSSIBLE__ 7 $ \case
-    [la, lb, bA, phi, bT, e, b] -> do
+  return $ PrimImpl t $ primFun __IMPOSSIBLE__ 6 $ \case
+    [la, bA, phi, bT, e, b] -> do
       sphi <- reduceB' phi
       case view $ unArg $ ignoreBlocking $ sphi of
         -- When @φ = i1@ we have @Glue i1 A (T , e) = T@ so @b : T@,
@@ -362,19 +355,19 @@ prim_unglue' = do
         IOne -> do
           let argOne = setRelevance irrelevant $ argN one
           tEFun <- getTerm (getBuiltinId builtin_unglue) builtinEquivFun
-          redReturn $ tEFun `apply` [lb,la,argH $ unArg bT `apply` [argOne],bA, argN $ unArg e `apply` [argOne],b]
+          redReturn $ tEFun `apply` [la,la,argH $ unArg bT `apply` [argOne],bA, argN $ unArg e `apply` [argOne],b]
 
         -- Otherwise we're dealing with a proper glued thing.
         -- Definitely a sticky situation!
         _    -> do
           sb <- reduceB' b
-          let fallback sbA = return (NoReduction $ map notReduced [la,lb] ++ map reduced [sbA, sphi] ++ map notReduced [bT,e] ++ [reduced sb])
+          let fallback sbA = return (NoReduction $ notReduced la : map reduced [sbA, sphi] ++ map notReduced [bT,e] ++ [reduced sb])
           case unArg $ ignoreBlocking $ sb of
             -- Case 1: unglue (glue a) = a. This agrees with the @φ =
             -- i1@ reduction because under @φ@, the argument to
             -- @glue@ must be in the image of the equivalence.
             Def q es
-              | Just [_, _, _, _, _, _, _, a] <- allApplyElims es
+              | Just [_, _, _, _, _, _, a] <- allApplyElims es
               , Just q == mglue -> redReturn $ unArg a
 
             -- Case 2: unglue (transp (λ i → Glue ...) r u0).
@@ -389,9 +382,9 @@ prim_unglue' = do
                   case ignoreBlocking st of
                     -- In this case, we use the Glue data extracted from
                     -- the family we're transporting over.
-                    Def g es | Just [la', lb', bA', phi', bT', e'] <- allApplyElims es, Just g == mGlue -> do
+                    Def g es | Just [la', bA', phi', bT', e'] <- allApplyElims es, Just g == mGlue -> do
                         redReturn . fromMaybe __IMPOSSIBLE__ =<<
-                          doGlueKanOp (TranspOp (notBlocked r) u0) (IsFam (la',lb',bA',phi',bT',e')) Eliminated
+                          doGlueKanOp (TranspOp (notBlocked r) u0) (IsFam (la',bA',phi',bT',e')) Eliminated
                     _ -> fallback (st *> sbA)
                 _ -> fallback sbA
 
@@ -402,10 +395,10 @@ prim_unglue' = do
               case unArg $ ignoreBlocking sbA of
                 -- Idem: use the Glue data from the type we're doing
                 -- hcomp in.
-                Def g es | Just [la', lb', bA', phi', bT', e'] <- allApplyElims es, Just g == mGlue -> do
+                Def g es | Just [la', bA', phi', bT', e'] <- allApplyElims es, Just g == mGlue -> do
                   redReturn . fromMaybe __IMPOSSIBLE__ =<<
-                    doGlueKanOp (HCompOp (notBlocked r) u u0) (IsNot (la',lb',bA',phi',bT',e')) Eliminated
+                    doGlueKanOp (HCompOp (notBlocked r) u u0) (IsNot (la',bA',phi',bT',e')) Eliminated
                 _ -> fallback sbA
 
-            _ -> return (NoReduction $ map notReduced [la,lb,bA] ++ [reduced sphi] ++ map notReduced [bT,e] ++ [reduced sb])
+            _ -> return (NoReduction $ map notReduced [la,bA] ++ [reduced sphi] ++ map notReduced [bT,e] ++ [reduced sb])
     _ -> __IMPOSSIBLE__

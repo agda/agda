@@ -572,8 +572,8 @@ a partial family of types that are equivalent to the base type ``A``:
 
 ::
 
-  Glue : ∀ {ℓ ℓ'} (A : Set ℓ) {φ : I}
-       → Partial φ (Σ[ T ∈ Set ℓ' ] T ≃ A) → Set ℓ'
+  Glue : ∀ {ℓ} (A : Set ℓ) {φ : I}
+       → Partial φ (Σ[ T ∈ Set ℓ ] T ≃ A) → Set ℓ
 
 ..
   ::
@@ -584,10 +584,10 @@ These come with a constructor and eliminator:
 
 .. code-block:: agda
 
-  glue : ∀ {ℓ ℓ'} {A : Set ℓ} {φ : I} {Te : Partial φ (Σ[ T ∈ Set ℓ' ] T ≃ A)}
+  glue : ∀ {ℓ} {A : Set ℓ} {φ : I} {Te : Partial φ (Σ[ T ∈ Set ℓ ] T ≃ A)}
        → PartialP φ T → A → Glue A Te
 
-  unglue : ∀ {ℓ ℓ'} {A : Set ℓ} (φ : I) {Te : Partial φ (Σ[ T ∈ Set ℓ' ] T ≃ A)}
+  unglue : ∀ {ℓ} {A : Set ℓ} (φ : I) {Te : Partial φ (Σ[ T ∈ Set ℓ ] T ≃ A)}
          → Glue A Te → A
 
 
@@ -1220,14 +1220,14 @@ The Glue types are exported by ``Agda.Builtin.Cubical.Glue``:
   open import Agda.Builtin.Cubical.Equiv public
 
   primitive
-    primGlue    : ∀ {ℓ ℓ'} (A : Set ℓ) {φ : I}
-      → (T : Partial φ (Set ℓ')) → (e : PartialP φ (λ o → T o ≃ A))
-      → Set ℓ'
-    prim^glue   : ∀ {ℓ ℓ'} {A : Set ℓ} {φ : I}
-      → {T : Partial φ (Set ℓ')} → {e : PartialP φ (λ o → T o ≃ A)}
+    primGlue    : ∀ {ℓ} (A : Set ℓ) {φ : I}
+      → (T : Partial φ (Set ℓ)) → (e : PartialP φ (λ o → T o ≃ A))
+      → Set ℓ
+    prim^glue   : ∀ {ℓ} {A : Set ℓ} {φ : I}
+      → {T : Partial φ (Set ℓ)} → {e : PartialP φ (λ o → T o ≃ A)}
       → PartialP φ T → A → primGlue A T e
-    prim^unglue : ∀ {ℓ ℓ'} {A : Set ℓ} {φ : I}
-      → {T : Partial φ (Set ℓ')} → {e : PartialP φ (λ o → T o ≃ A)}
+    prim^unglue : ∀ {ℓ} {A : Set ℓ} {φ : I}
+      → {T : Partial φ (Set ℓ)} → {e : PartialP φ (λ o → T o ≃ A)}
       → primGlue A T e → A
     primFaceForall : (I → I) → I
 
@@ -1236,7 +1236,7 @@ them more pleasant to use:
 
 .. code-block:: agda
 
-  Glue : ∀ {ℓ ℓ'} (A : Set ℓ) {φ : I}
-       → (Te : Partial φ (Σ[ T ∈ Set ℓ' ] T ≃ A))
-       → Set ℓ'
+  Glue : ∀ {ℓ} (A : Set ℓ) {φ : I}
+       → (Te : Partial φ (Σ[ T ∈ Set ℓ ] T ≃ A))
+       → Set ℓ
   Glue A Te = primGlue A (λ x → Te x .fst) (λ x → Te x .snd)

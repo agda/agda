@@ -16,9 +16,9 @@ idEquiv : ∀ {ℓ} (A : Set ℓ) → Σ _ (isEquiv {A = A} {B = A})
 idEquiv A .fst = \ x → x
 idEquiv A .snd = idIsEquiv A
 
-Glue : ∀ {ℓ ℓ'} (A : Set ℓ) {φ : I}
-       → (Te : Partial φ (Σ (Set ℓ') \ T → Σ _ (isEquiv {A = T} {B = A})))
-       → Set ℓ'
+Glue : ∀ {ℓ} (A : Set ℓ) {φ : I}
+       → (Te : Partial φ (Σ (Set ℓ) \ T → Σ _ (isEquiv {A = T} {B = A})))
+       → Set ℓ
 Glue A Te = primGlue A (λ x → Te x .fst) (λ x → Te x .snd)
 
 ua : ∀ {ℓ} {A B : Set ℓ} → A ≃ B → A ≡ B

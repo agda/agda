@@ -6,14 +6,14 @@ open import Agda.Builtin.Sigma
 open import Agda.Builtin.Cubical.Sub  renaming (primSubOut to outS)
 open import Agda.Builtin.Cubical.Glue using    (primGlue; _≃_)
 
-Glue : ∀ {ℓ ℓ'} (A : Type ℓ) {φ : I}
-       → (Te : Partial φ (Σ (Type ℓ') (_≃ A)))
-       → Type ℓ'
+Glue : ∀ {ℓ} (A : Type ℓ) {φ : I}
+       → (Te : Partial φ (Σ (Type ℓ) (_≃ A)))
+       → Type ℓ
 Glue A Te = primGlue A (λ x → Te x .fst) (λ x → Te x .snd)
 
 compGlue :
-  {ℓ ℓ' : Level}
-  (Y    : I → Type ℓ')
+  {ℓ : Level}
+  (Y    : I → Type ℓ)
   (φ    : I → I)
   (Te   : (i : I) → Partial (φ i) (Σ (Type ℓ) (_≃ Y i)))
   (ψ    : I)
