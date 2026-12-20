@@ -12,6 +12,6 @@ open import Agda.Builtin.Bool
 --
 -- In the future we might want to allow the constructor glue itself as
 -- a pattern.
-test : ∀ φ → primGlue {ℓ' = lzero} Bool {φ = φ} ? ? → Bool
+test : ∀ φ → primGlue {ℓ = lzero} Bool {φ = φ} ? ? → Bool
 test _ true = ?
 test _ false = ?

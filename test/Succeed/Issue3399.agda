@@ -65,9 +65,9 @@ open import Agda.Builtin.Cubical.Glue public
            ; prim^unglue to unglue)
 
 -- We uncurry Glue to make it a bit more pleasant to use
-Glue : ∀ {ℓ ℓ'} (A : Set ℓ) {φ : I}
-       → (Te : Partial φ (Σ (Set ℓ') \ T →  T ≃ A))
-       → Set ℓ'
+Glue : ∀ {ℓ} (A : Set ℓ) {φ : I}
+       → (Te : Partial φ (Σ (Set ℓ) \ T →  T ≃ A))
+       → Set ℓ
 Glue A Te = primGlue A (λ x → Te x .fst) (λ x → Te x .snd)
 
 
@@ -77,7 +77,7 @@ Glue A Te = primGlue A (λ x → Te x .fst) (λ x → Te x .snd)
 -- primitives compute to some well-typed terms helps catching typing
 -- bugs.
 
-module TestHComp {ℓ ℓ'} (A : Set ℓ) {φ : I} (Te : Partial φ (Σ (Set ℓ') \ T →  T ≃ A))
+module TestHComp {ℓ} (A : Set ℓ) {φ : I} (Te : Partial φ (Σ (Set ℓ) \ T →  T ≃ A))
          (ψ : I) (u : I → Partial ψ (Glue A Te)) (u0 : Sub (Glue A Te) ψ (u i0) ) where
   result : Glue A Te
   result = glue {φ = φ} (\ { (φ = i1) → primHComp {A = Te itIsOne .fst} u (primSubOut u0) })
@@ -92,7 +92,7 @@ module TestHComp {ℓ ℓ'} (A : Set ℓ) {φ : I} (Te : Partial φ (Σ (Set ℓ
   test i = primHComp {A = Glue A Te} {ψ} u (primSubOut u0)
 
 
-module TestTransp {ℓ ℓ'} (A : Set ℓ) {φ : I} (Te : Partial φ (Σ (Set ℓ') \ T →  T ≃ A))
+module TestTransp {ℓ} (A : Set ℓ) {φ : I} (Te : Partial φ (Σ (Set ℓ) \ T →  T ≃ A))
          (u0 : (Glue A Te)) where
   ψ = i0
 
