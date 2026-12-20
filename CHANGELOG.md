@@ -75,6 +75,13 @@ Changes to type checker and other components defining the Agda language.
   for example a postulate `i : I` or `h n` with `h : Nat → I`,
   Agda now compares such elements without η.
 
+* `primFaceForall` now preserves inconsistent disjuncts such as `x ∧ ~ x`
+  during reduction rather than discarding them
+  (see [#9032](https://github.com/agda/agda/issues/9032)).
+  Because `primFaceForall` returns an interval element rather than a face,
+  discarding `x ∧ ~ x` made its reduction unstable under substitution and
+  allowed deriving an inconsistency under `--safe --cubical=no-glue`.
+
 Builtins
 --------
 
