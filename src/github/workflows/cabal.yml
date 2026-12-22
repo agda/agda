@@ -11,6 +11,7 @@ on:
     - 'src/full/**'
     - 'src/main/**'
     - 'test/**.hs'
+    - 'test/Smoke/**'
   pull_request:
     paths: *trigger_path_list
 
@@ -47,7 +48,7 @@ jobs:
       matrix:
         os: [ubuntu-26.04]
         description: [Linux]      ## This just for pretty-printing the job name.
-        ghc-ver: [9.14.1, 9.12.4, 9.10.3, 9.8.4, 9.6.7, 9.4.8, 9.2.8]
+        ghc-ver: [9.14.1, 9.12.5, 9.10.3, 9.8.4, 9.6.7, 9.4.8, 9.2.8]
         cabal-flags: ['--enable-tests --flags=enable-cluster-counting']
         doctest: [false]
         include:
@@ -55,8 +56,8 @@ jobs:
 
           # Linux, with GHC 10.0.0
           - os: ubuntu-26.04
-            description: Linux GHC 10.0.0 alpha1
-            ghc-ver: '10.0.0.20260917'
+            description: Linux GHC 10.0.0 rc1
+            ghc-ver: '10.0.0.20261210'
             cabal-flags: '--project-file=cabal.project.ghc-10.0.0'
             doctest: false
 
@@ -212,10 +213,11 @@ jobs:
         # shellcheck disable=SC2086
         cabal build ${FLAGS}
 
-    - name: Run agda --version
-      run: |
-        # shellcheck disable=SC2086
-        cabal run ${FLAGS} agda -- --version
+    # Covered by smoke test
+    # - name: Run agda --version
+    #   run: |
+    #     # shellcheck disable=SC2086
+    #     cabal run ${FLAGS} agda -- --version
 
     - name: Run agda --setup
       run: |
@@ -233,6 +235,25 @@ jobs:
       run: |
         $cabalFlags = $env:FLAGS.Trim() -split '\s+'
         cabal run @cabalFlags agda -- --help
+
+    - name: Run CLI smoke tests
+      # if: env.GHC_VER == '9.14.1'
+      run: |
+        # shellcheck disable=SC2086
+        AGDA_BIN=$(cabal list-bin ${FLAGS} exe:agda)
+        export AGDA_BIN
+        # shellcheck disable=SC2086
+        cabal run ${FLAGS} exe:agda-smoke -- --timeout=30s
+
+    - name: Run CLI smoke tests in Powershell (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $cabalFlags = $env:FLAGS.Trim() -split '\s+'
+        $agdaBin = cabal list-bin @cabalFlags exe:agda
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        $env:AGDA_BIN = $agdaBin
+        cabal run @cabalFlags exe:agda-smoke -- --timeout=30s
 
     - name: Run doctest
       if: matrix.doctest

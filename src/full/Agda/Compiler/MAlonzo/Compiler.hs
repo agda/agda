@@ -1068,8 +1068,8 @@ compilePrim s = HS.Var $ hsName $ treelessPrimName s
 alt :: Int -> T.TAlt -> CC HS.Alt
 alt sc a = do
   case a of
-    T.TACon {T.aCon = c} -> do
-      intros (T.aArity a) $ \ xs -> do
+    T.TACon {T.aCon = c, aArity } -> do
+      intros aArity \ xs -> do
         erased <- liftCC $ getErasedConArgs c
         env    <- liftCC askGHCEnv
         hConNm <-
@@ -1092,7 +1092,7 @@ alt sc a = do
       l <- literal l
       mkGuarded (treelessPrimName T.PEqF) l b
     T.TALit { T.aLit = LitString s , T.aBody = b } -> mkGuarded "(==)" (litString s) b
-    T.TALit {} -> mkAlt (HS.PLit $ hslit $ T.aLit a)
+    T.TALit { aLit } -> mkAlt (HS.PLit $ hslit aLit)
   where
     mkGuarded eq lit b = do
       b  <- term b

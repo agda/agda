@@ -1,0 +1,8 @@
+Issue8974HCompU.agda:36.12-16: error: [UnequalTerms]
+The terms
+  s
+and
+  s′
+are not equal at type T
+when checking that the expression refl has type
+prim^glueU (λ ._ → s) tt₁ ≡ prim^glueU (λ ._ → s′) tt₁

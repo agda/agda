@@ -17,7 +17,7 @@ import Agda.Syntax.Concrete
 
 import Agda.Utils.AffineHole
 import Agda.Utils.Functor
-import Agda.Utils.Impossible
+import Agda.Utils.Lens
 import Agda.Utils.List
 import Agda.Utils.List1  ( List1, pattern (:|), (<|) )
 import Agda.Utils.List2  ( List2 )
@@ -26,6 +26,7 @@ import Agda.Utils.Singleton
 import Agda.Utils.List1 qualified as List1
 import Agda.Utils.Tuple ( first )
 
+import Agda.Utils.Impossible
 
 -- | Check for ellipsis @...@.
 
@@ -102,10 +103,17 @@ lhsPatternView (p0 : ps) =
       where
       (ps1, ps2) = span (isNothing . isWithP) ps
 
+lhsPats :: Lens' LHSCore [NamedArg Pattern]
+lhsPats f core = case core of
+  LHSHead{ _lhsPats } -> f _lhsPats <&> \ ps -> core{ _lhsPats = ps }
+  LHSProj{ _lhsPats } -> f _lhsPats <&> \ ps -> core{ _lhsPats = ps }
+  LHSWith{ _lhsPats } -> f _lhsPats <&> \ ps -> core{ _lhsPats = ps }
+  LHSEllipsis _ _    -> __IMPOSSIBLE__
+
 -- | Add applicative patterns (non-projection / non-with patterns) to the right.
 lhsCoreApp :: LHSCore -> List1 (NamedArg Pattern) -> LHSCore
 lhsCoreApp (LHSEllipsis r core) ps = LHSEllipsis r $ lhsCoreApp core ps
-lhsCoreApp core ps = core { lhsPats = lhsPats core ++ List1.toList ps }
+lhsCoreApp core ps = over lhsPats (++ List1.toList ps) core
 
 -- | Add with-patterns to the right.
 lhsCoreWith :: LHSCore -> List1 Pattern -> LHSCore
