@@ -1464,25 +1464,23 @@ assignMeta' m x t n ids v = do
 
     -- Cubical: after anti-unification, check the endpoints of path
     -- lambdas in the solution (see 'checkLambdaEndpoints').
-    case v' of
-      Lam{} -> whenM (isJust <$> cubicalOption) $ do
-        pids <- filterM (fmap not . isProblemSolved'') =<< viewTC eAntiUnified
-        unless (List.null pids) $ addContext mTel $ do
-          ok <- lambdaEndpointsOk a v'
-          unless ok $ do
-            -- Refuse the solution.  Try again when the anti-unification
-            -- problems are solved (then the comparison is homogeneous)
-            -- or when a meta in the type or the solution is solved.
-            reportSDoc "tc.meta.assign.lam" 20 $ vcat
-              [ "refusing solution, endpoints of the path lambda do not match"
-              , nest 2 $ prettyTCM x <+> ":" <+> prettyTCM a
-              , nest 2 $ prettyTCM x <+> ":=" <+> prettyTCM v'
-              , nest 2 $ "waiting for problems" <+> text (show pids)
-              ]
-            metas <- unblockOnAnyMetaIn <$> instantiateFull (a, v')
-            patternViolation $ unblockOnEither metas $
-              unblockOnAll $ Set.fromList $ map unblockOnProblem pids
-      _ -> return ()
+    when (hasPathLam v') $ whenM (isJust <$> cubicalOption) $ do
+      pids <- filterM (fmap not . isProblemSolved'') =<< viewTC eAntiUnified
+      unless (List.null pids) $ addContext mTel $ do
+        ok <- lambdaEndpointsOk a v'
+        unless ok $ do
+          -- Refuse the solution.  Try again when the anti-unification
+          -- problems are solved (then the comparison is homogeneous)
+          -- or when a meta in the type or the solution is solved.
+          reportSDoc "tc.meta.assign.lam" 20 $ vcat
+            [ "refusing solution, endpoints of the path lambda do not match"
+            , nest 2 $ prettyTCM x <+> ":" <+> prettyTCM a
+            , nest 2 $ prettyTCM x <+> ":=" <+> prettyTCM v'
+            , nest 2 $ "waiting for problems" <+> text (show pids)
+            ]
+          metas <- unblockOnAnyMetaIn <$> instantiateFull (a, v')
+          patternViolation $ unblockOnEither metas $
+            unblockOnAll $ Set.fromList $ map unblockOnProblem pids
 
     v' <- blockOnBoundary telv bs v'
 
@@ -1521,8 +1519,10 @@ assignMeta' m x t n ids v = do
     -- at type @PathP A x y@, check that @u[i0] = x@ and @u[i1] = y@.
     -- This is the check of the internal type checker for path lambdas
     -- ('checkPathLambdaEndpoints').
-    -- We also go into the body of lambdas at function types and path
-    -- types, to check nested paths (for example squares).
+    -- We also go into the body of function lambdas ('FLam') and path
+    -- lambdas ('ILam') when they wrap a path lambda ('hasPathLam'),
+    -- to check nested paths (squares, or an unapplied meta of type
+    -- @A → PathP …@ solved before 'equalFun' η-expands).
     --
     -- We only do this check after anti-unification ('eAntiUnified'),
     -- while the anti-unification problem is not solved.
@@ -1574,15 +1574,24 @@ assignMeta' m x t n ids v = do
           stealConstraints pid
           return True
 
+    hasPathLam :: Term -> Bool
+    hasPathLam = \case
+      ILam _   -> True
+      FLam _ b -> hasPathLam (unAbs b)
+      _        -> False
+
     checkLambdaEndpoints :: Type -> Term -> TCM ()
     checkLambdaEndpoints t = \case
-      Lam _ b -> pathViewAsPi' t >>= \case
-        Left ((dom, cod), xy) -> do
+      ILam b -> ifPathEndpointsB t
+        (\ (dom, cod) xy -> do
           checkPathLambdaEndpoints cod b xy
-          underAbstractionAbs dom cod \ cod -> checkLambdaEndpoints cod (absBody b)
-        Right (El _ (Pi dom cod)) ->
-          underAbstractionAbs dom cod \ cod -> checkLambdaEndpoints cod (absBody b)
-        Right _ -> return ()
+          when (hasPathLam (unAbs b)) $
+            underAbstractionAbs dom cod \ cod -> checkLambdaEndpoints cod (absBody b))
+        (\ _ -> return ())
+      FLam _ b | hasPathLam (unAbs b) -> ifPiType t
+        (\ dom cod ->
+          underAbstractionAbs dom cod \ cod -> checkLambdaEndpoints cod (absBody b))
+        (\ _ -> return ())
       _ -> return ()
 
 -- | Check that the instantiation of the given metavariable fits the
