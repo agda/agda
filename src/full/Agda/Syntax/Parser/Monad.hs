@@ -358,11 +358,11 @@ instance HasRange ParseError where
   getRange err = case err of
       ParseError{ errPos = p }             -> posToRange p p
       OverlappingTokensError{ errRange }   -> errRange
-      InvalidExtensionError{}              -> errPathRange
-      ReadFileError{}                      -> errPathRange
+      InvalidExtensionError{ errPath }     -> errPathRange errPath
+      ReadFileError{ errPath }             -> errPathRange errPath
     where
-    errPathRange = posToRange p p
-      where p = startPos $ Just $ errPath err
+    errPathRange path = posToRange p p
+      where p = startPos $ Just path
 
 -- | Does not include printing of the range.
 --

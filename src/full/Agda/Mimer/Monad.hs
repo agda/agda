@@ -631,11 +631,12 @@ makeSearchOptions :: Rewrite
 makeSearchOptions norm options ii = do
   metaId <- lookupInteractionId ii
   (mTheFunctionQName, whereNames) <- fmap ipClause (lookupInteractionPoint ii) <&> \case
-    clause@IPClause{} -> ( Just $ ipcQName clause
-                         , case A.whereDecls $ A.clauseWhereDecls $ ipcClause clause of
-                             Just decl -> declarationQnames decl
-                             _ -> []
-                         )
+    clause@IPClause{ ipcQName, ipcClause } ->
+      ( Just ipcQName
+      , case A.whereDecls $ A.clauseWhereDecls ipcClause of
+          Just decl -> declarationQnames decl
+          _ -> []
+      )
     IPNoClause -> (Nothing, [])
 
   reportSDoc "mimer.init" 15 $ "Interaction point in function:" <+> pretty mTheFunctionQName

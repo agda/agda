@@ -27,6 +27,7 @@ import Agda.Syntax.Scope.Base (LiveNames(..), isModuleAlive, isNameAlive)
 import Agda.Syntax.Abstract.Name
 import Agda.Syntax.Abstract (Ren, renamingSize, ScopeCopyInfo(..))
 import Agda.Syntax.Common
+import qualified Agda.Syntax.Common.Aspect as Asp
 import Agda.Syntax.Internal as I
 import Agda.Syntax.Internal.Names
 import Agda.Syntax.Position
@@ -1689,6 +1690,23 @@ isProperProjection = maybe False isProperProjection_ . isProjection_
 --   (projection applied to argument).
 isProperProjection_ :: Projection -> Bool
 isProperProjection_ isP = projIndex isP > 0 && isJust (projProper isP)
+
+-- | The syntax-highlighting kind of a definition.
+defnToNameKind :: Defn -> Asp.NameKind
+defnToNameKind   Axiom{}                      = Asp.Postulate
+defnToNameKind   DataOrRecSig{}               = Asp.Postulate
+  -- TODO: ^ maybe break down into Data/Record?
+defnToNameKind   GeneralizableVar{}           = Asp.Generalizable
+defnToNameKind d@Function{}
+  | isProperProjection d                      = Asp.Field
+  | isMacro d                                 = Asp.Macro          -- AIM XL, issue #7324
+  | otherwise                                 = Asp.Function
+defnToNameKind   Datatype{}                   = Asp.Datatype
+defnToNameKind   Record{}                     = Asp.Record
+defnToNameKind   Constructor{ conSrcCon = c } = Asp.Constructor $ conInductive c
+defnToNameKind   Primitive{}                  = Asp.Primitive
+defnToNameKind   PrimitiveSort{}              = Asp.Primitive
+defnToNameKind   AbstractDefn{}               = Asp.Function
 
 -- | Number of dropped initial arguments of a projection(-like) function.
 projectionArgs :: Definition -> Int

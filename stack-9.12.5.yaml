@@ -1,5 +1,5 @@
-resolver: nightly-2026-11-10
-compiler: ghc-9.12.4
+resolver: nightly-2026-12-16
+compiler: ghc-9.12.5
 compiler-check: match-exact
 
 # Local packages specified by relative directory name.

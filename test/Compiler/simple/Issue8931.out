@@ -1,0 +1,34 @@
+EXECUTED_PROGRAM
+
+ret > ExitSuccess
+out > Issue8931.NonZero = _
+out > Issue8931._/_ = λ a b _ → quot a b
+out > Issue8931._%_ = λ a b _ → rem a b
+out > Issue8931.quotWord = λ a b _ → toWord64 (quot a b)
+out > Issue8931.remWord = λ a b _ → toWord64 (rem a b)
+out > Issue8931.showWord =
+out >   λ a → Agda.Builtin.String.primShowNat (fromWord64 a)
+out > Issue8931.2⁶⁴ = 18446744073709551616
+out > Issue8931.main =
+out >   Issue8931._>>_
+out >     (Issue8931.putStrLn
+out >        (Issue8931.showWord (Issue8931.quotWord Issue8931.2⁶⁴ 2 _)))
+out >     (Issue8931._>>_
+out >        (Issue8931.putStrLn
+out >           (Issue8931.showWord (Issue8931.quotWord (4 + Issue8931.2⁶⁴) 2 _)))
+out >        (Issue8931._>>_
+out >           (Issue8931.putStrLn
+out >              (Issue8931.showWord (Issue8931.quotWord 5 Issue8931.2⁶⁴ _)))
+out >           (Issue8931._>>_
+out >              (Issue8931.putStrLn
+out >                 (Issue8931.showWord
+out >                    (Issue8931.remWord (2 + Issue8931.2⁶⁴) Issue8931.2⁶⁴ _)))
+out >              (Issue8931.putStrLn
+out >                 (Issue8931.showWord
+out >                    (Issue8931.remWord (5 + Issue8931.2⁶⁴) 3 _))))))
+out > 9223372036854775808
+out > 9223372036854775810
+out > 0
+out > 2
+out > 0
+out >

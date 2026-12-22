@@ -14,6 +14,8 @@ import Agda.TypeChecking.Substitute
 
 import Agda.Compiler.Treeless.Subst () --instance only
 
+import Agda.Utils.Impossible
+
 -- Eliminate a case default.
 -- Leaves its argument unchanged if:
 --  * it not a data-type case split.
@@ -22,7 +24,10 @@ eliminateCaseDefaultAtTopLevelIfPresent :: TTerm -> TCM TTerm
 eliminateCaseDefaultAtTopLevelIfPresent (TCase sc ci@CaseInfo{caseType = CTData qn} def alts)
   | not (isUnreachable def) = do
     dtCons <- defConstructors . theDef <$> getConstInfo qn
-    let missingCons = dtCons List.\\ map aCon alts
+    let mentionedCons = flip map alts \case
+          TACon x _ _ -> x
+          _ -> __IMPOSSIBLE__
+    let missingCons = dtCons List.\\ mentionedCons
     newAlts <- forM missingCons $ \con -> do
       Constructor {conArity = ar} <- theDef <$> getConstInfo con
       return $ TACon con ar (TVar ar)

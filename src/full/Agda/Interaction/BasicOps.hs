@@ -1,5 +1,6 @@
 {-# LANGUAGE NondecreasingIndentation #-}
-{-# OPTIONS_GHC -fno-warn-orphans #-}
+{-# OPTIONS_GHC -Wno-orphans #-}
+{-# OPTIONS_GHC -Wunused-binds #-}
 
 module Agda.Interaction.BasicOps where
 
@@ -660,9 +661,6 @@ getConstraintsMentioning norm m = getConstrs instantiateBlockingFull (mentionsMe
       = locallyTCState stInstantiateBlocking (const True) $
           instantiateFull p
 
-    nay :: MaybeT TCM Elims
-    nay = MaybeT $ pure Nothing
-
     -- Trying to find the actual meta application, as long as it's not
     -- buried too deep.
     -- We could look further but probably not under binders as that would mess with
@@ -994,7 +992,6 @@ metaHelperType norm ii rng s = withInteractionId ii do
       , "cxt  =" TP.<+> prettyTCM cxtNames
       ]
     cxtArgs <- getContextArgs
-    enclosingFunctionName <- ipcQName . view eClause <$> getEnv
     a0      <- (`piApply` cxtArgs) <$> (getMetaType =<< lookupInteractionId ii)
 
     -- Konstantin, 2022-10-23: We don't want to print section parameters in helper type.
@@ -1083,9 +1080,6 @@ metaHelperType norm ii rng s = withInteractionId ii do
       -- negative number of with-abstractions.
       unless (n >= 0) __IMPOSSIBLE__
       return $ evalState (renameVars $ stripUnused n t) args
-
-    getBody (A.Let _ _ e)      = e
-    getBody _                  = __IMPOSSIBLE__
 
     -- Strip the non-dependent abstractions from the first n abstractions.
     stripUnused n (El s v) = El s $ strip n v

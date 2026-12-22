@@ -94,10 +94,6 @@ jobs:
       run: |
         # shellcheck disable=SC2086
         cabal build ${FLAGS}
-    - name: Run agda --version
-      run: |
-        # shellcheck disable=SC2086
-        cabal run ${FLAGS} agda -- --version
     - name: Run agda --setup
       run: |
         # shellcheck disable=SC2086
@@ -111,6 +107,22 @@ jobs:
       run: |
         $cabalFlags = $env:FLAGS.Trim() -split '\s+'
         cabal run @cabalFlags agda -- --help
+      shell: pwsh
+    - name: Run CLI smoke tests
+      run: |
+        # shellcheck disable=SC2086
+        AGDA_BIN=$(cabal list-bin ${FLAGS} exe:agda)
+        export AGDA_BIN
+        # shellcheck disable=SC2086
+        cabal run ${FLAGS} exe:agda-smoke -- --timeout=30s
+    - if: runner.os == 'Windows'
+      name: Run CLI smoke tests in Powershell (Windows)
+      run: |
+        $cabalFlags = $env:FLAGS.Trim() -split '\s+'
+        $agdaBin = cabal list-bin @cabalFlags exe:agda
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        $env:AGDA_BIN = $agdaBin
+        cabal run @cabalFlags exe:agda-smoke -- --timeout=30s
       shell: pwsh
     - if: matrix.doctest
       name: Run doctest
@@ -134,7 +146,7 @@ jobs:
         - false
         ghc-ver:
         - 9.14.1
-        - 9.12.4
+        - 9.12.5
         - 9.10.3
         - 9.8.4
         - 9.6.7
@@ -142,9 +154,9 @@ jobs:
         - 9.2.8
         include:
         - cabal-flags: --project-file=cabal.project.ghc-10.0.0
-          description: Linux GHC 10.0.0 alpha1
+          description: Linux GHC 10.0.0 rc1
           doctest: false
-          ghc-ver: 10.0.0.20260917
+          ghc-ver: 10.0.0.20261210
           os: ubuntu-26.04
         - cabal-flags: --disable-tests
           description: Linux doctest
@@ -181,6 +193,7 @@ name: Build (cabal)
     - src/full/**
     - src/main/**
     - test/**.hs
+    - test/Smoke/**
   push:
     branches:
     - master
@@ -191,3 +204,4 @@ name: Build (cabal)
     - src/full/**
     - src/main/**
     - test/**.hs
+    - test/Smoke/**
