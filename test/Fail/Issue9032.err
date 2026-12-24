@@ -1,0 +1,7 @@
+Issue9032.agda:27.54-61: error: [UnequalTerms]
+The terms
+  i1
+and
+  (~ x) ∨ x
+are not equal at type I
+when checking that the expression itIsOne has type IsOne (~ F x x)
