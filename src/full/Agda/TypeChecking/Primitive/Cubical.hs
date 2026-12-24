@@ -785,11 +785,9 @@ primFaceForall' = do
       case unArg $ ignoreBlocking $ sphi of
         Lam _ t -> do
           t <- reduce' t
-          case isNoAbs t of
-            Just t -> redReturn t
-            Nothing ->
-              maybe (return $ NoReduction [reduced sphi]) redReturn
-                =<< toFaceMapsPrim (absBody t)
+          ifNoAbs t redReturn $ \u ->
+            maybe (return $ NoReduction [reduced sphi]) redReturn
+              =<< toFaceMapsPrim u
         _ -> return (NoReduction [reduced sphi])
     _ -> __IMPOSSIBLE__
   where
@@ -815,7 +813,7 @@ primFaceForall' = do
         -- Apply ∀ to any indecomposable expressions that mention variable 0;
         -- strengthen those that do not.
         ffr u = fromMaybe (fr `apply` [argN $ FLam defaultArgInfo $ Abs "i" u])
-                  (isNoAbs (Abs "i" u))
+                  (tryStrengthen0 u)
 
         -- Unfold one step of the foldr to avoid generation of the last
         -- ∧ i1 or ∨ i0.

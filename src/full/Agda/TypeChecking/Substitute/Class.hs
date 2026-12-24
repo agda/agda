@@ -96,6 +96,13 @@ subst i u = applySubst $ singletonS i u
 strengthen :: Subst a => Impossible -> a -> a
 strengthen err = applySubst (strengthenS err 1)
 
+-- | Drop the innermost variable if it does not occur free.
+{-# INLINE tryStrengthen0 #-}
+tryStrengthen0 :: (Free a, Subst a) => a -> Maybe a
+tryStrengthen0 b
+  | 0 `freeIn` b = Nothing
+  | otherwise    = Just (strengthen __IMPOSSIBLE__ b)
+
 -- | Replace what is now de Bruijn index 0, but go under n binders.
 --   @substUnder n u == subst n (raise n u)@.
 substUnder :: Subst a => Nat -> SubstArg a -> a -> a
@@ -106,10 +113,14 @@ substUnder n u = applySubst (liftS n (singletonS 0 u))
 -- the context /outside/ the abstraction.
 -- See also 'Agda.TypeChecking.Free.isBinderUsed'.
 isNoAbs :: (Free a, Subst a) => Abs a -> Maybe a
-isNoAbs (NoAbs _ b) = Just b
-isNoAbs (Abs _ b)
-  | not (0 `freeIn` b) = Just (strengthen __IMPOSSIBLE__ b)
-  | otherwise          = Nothing
+isNoAbs t = ifNoAbs t Just (const Nothing)
+
+-- | If the binder is unused, pass the body in the outer context to the
+-- first continuation. Otherwise pass it under the binder to the second.
+{-# INLINE ifNoAbs #-}
+ifNoAbs :: (Free a, Subst a) => Abs a -> (a -> b) -> (a -> b) -> b
+ifNoAbs (NoAbs _ b) yes _  = yes b
+ifNoAbs (Abs   _ b) yes no = maybe (no b) yes (tryStrengthen0 b)
 
 -- ** Identity instances
 
