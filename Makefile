@@ -39,7 +39,9 @@ STACK_OPT_NO_DOCS = --no-haddock
 CABAL_OPT_TESTS   = --enable-tests
 STACK_OPT_TESTS   = --test --no-run-tests
 
-CABAL_OPT_FAST    = --ghc-options=-O0 -fdebug
+# Use --disable-optimization rather than --ghc-options=-O0 so that this
+# matches plain `cabal build -O0` and does not cause a needless rebuild.
+CABAL_OPT_FAST    = --disable-optimization
 STACK_OPT_FAST    = --fast --flag Agda:debug
 
 CABAL_FLAG_ICU    = -fenable-cluster-counting
@@ -51,29 +53,45 @@ STACK_FLAG_OPTIM_HEAVY ?= --flag Agda:optimise-heavily
 CABAL_FLAG_VERSION_WITH_GIT_HASH ?= -fversion-with-git-hash
 STACK_FLAG_VERSION_WITH_GIT_HASH ?= --flag Agda:version-with-git-hash
 
-CABAL_INSTALL_HELPER = $(CABAL) $(CABAL_INSTALL_CMD) $(CABAL_OPT_NO_DOCS)
+CABAL_FLAG_NO_DEBUG = --flags=-debug
+
+# An empty CABAL_FLAG_OPTIM_HEAVY / CABAL_FLAG_VERSION_WITH_GIT_HASH in
+# mk/config.mk means that the corresponding flag should be disabled.
+ifeq ($(strip $(CABAL_FLAG_OPTIM_HEAVY)),)
+  CABAL_FLAG_OPTIM_HEAVY = --flags=-optimise-heavily
+endif
+ifeq ($(strip $(CABAL_FLAG_VERSION_WITH_GIT_HASH)),)
+  CABAL_FLAG_VERSION_WITH_GIT_HASH = --flags=-version-with-git-hash
+endif
+
+CABAL_BUILD_HELPER = $(CABAL) $(CABAL_BUILD_CMD) $(CABAL_OPT_NO_DOCS)
 STACK_INSTALL_HELPER = $(STACK) build Agda $(STACK_OPT_NO_DOCS)
+
+# Where `make install*` puts binaries built with Cabal.  Overridable in
+# mk/config.mk or on the command line.
+CABAL_INSTALL_DIR ?= $(eval CABAL_INSTALL_DIR := $(or $(shell $(CABAL) path 2>/dev/null | $(SED) -n 's/^installdir: //p'),$(HOME)/.cabal/bin))$(CABAL_INSTALL_DIR)
+
+# Install the binaries built by Cabal into $(CABAL_INSTALL_DIR).
+# $(1): options passed to `cabal list-bin`
+# $(2): suffix for agda and agda-mode (may be empty)
+define install_cabal_bins
+mkdir -p "$(CABAL_INSTALL_DIR)" && cp "$$($(CABAL) list-bin $(1) exe:agda)" "$(CABAL_INSTALL_DIR)/agda$(2)" && cp "$$($(CABAL) list-bin $(1) exe:agda-mode)" "$(CABAL_INSTALL_DIR)/agda-mode$(2)"
+endef
 
 # 2016-07-15. We use a different build directory in the quick
 # installation for avoiding recompilation (see Issue #2083 and
 # https://github.com/haskell/cabal/issues/1893).
 
-# quicker install: -O0, no tests
-
-QUICK_CABAL_INSTALL = $(CABAL_INSTALL_HELPER) $(CABAL_OPT_FAST) --builddir=$(QUICK_BUILD_DIR)
-QUICK_STACK_INSTALL = $(STACK_INSTALL_HELPER) $(STACK_OPT_FAST) --work-dir=$(QUICK_STACK_WORK_DIR)
-
 # fast install: -O0, but tests
 
-FAST_CABAL_INSTALL = $(CABAL_INSTALL_HELPER) $(CABAL_OPT_TESTS) $(CABAL_OPT_FAST) --builddir=$(FAST_BUILD_DIR)
+FAST_CABAL_BUILD_OPTS = $(CABAL_OPT_TESTS) $(CABAL_OPT_FAST) --builddir=$(FAST_BUILD_DIR)
 FAST_STACK_INSTALL = $(STACK_INSTALL_HELPER) $(STACK_OPT_TESTS) $(STACK_OPT_FAST) --work-dir=$(FAST_STACK_WORK_DIR)
 
 # ordinary install: optimizations and tests
 
-SLOW_CABAL_INSTALL_OPTS = $(CABAL_OPT_TESTS) $(CABAL_FLAG_OPTIM_HEAVY) --builddir=$(BUILD_DIR)
+SLOW_CABAL_BUILD_OPTS = $(CABAL_OPT_TESTS) $(CABAL_FLAG_OPTIM_HEAVY) --builddir=$(BUILD_DIR)
 SLOW_STACK_INSTALL_OPTS = $(STACK_OPT_TESTS) $(STACK_FLAG_OPTIM_HEAVY) --work-dir=$(STACK_WORK_DIR)
 
-CABAL_INSTALL           = $(CABAL_INSTALL_HELPER) $(SLOW_CABAL_INSTALL_OPTS)
 STACK_INSTALL           = $(STACK_INSTALL_HELPER) $(SLOW_STACK_INSTALL_OPTS)
 
 # Depending on your machine and ghc version you might want to tweak the amount of memory
@@ -94,35 +112,53 @@ endif
 GHC_OPTS = "+RTS -A128M $(GHC_RTS_OPTS) -RTS$(if $(GHC_EXTRA_OPTS), $(GHC_EXTRA_OPTS))"
 
 # The following options are used in several invocations of cabal
-# install/configure below. They are always the last options given to
-# the command.
-CABAL_INSTALL_OPTS =
+# build/install below. They are always the last options given to the
+# command.
+CABAL_BUILD_OPTS =
 STACK_INSTALL_OPTS =
 
 # Only enable cluster-counting by default for non-Windows, due to agda/agda#5012
 # The msys* and mingw* strings derived from: https://stackoverflow.com/a/18434831/141513
 ifeq ($(filter msys% mingw%,$(shell echo "$${OSTYPE:-unknown}")),)
-  CABAL_INSTALL_OPTS += $(CABAL_FLAG_ICU)
+  CABAL_BUILD_OPTS += $(CABAL_FLAG_ICU)
   STACK_INSTALL_OPTS += $(STACK_FLAG_ICU)
 endif
 
-CABAL_INSTALL_OPTS += $(CABAL_FLAG_VERSION_WITH_GIT_HASH) --ghc-options=$(GHC_OPTS) $(CABAL_OPTS)
+CABAL_STD_OPTS = $(CABAL_FLAG_VERSION_WITH_GIT_HASH) --ghc-options=$(GHC_OPTS) $(CABAL_OPTS)
+CABAL_BUILD_OPTS += $(CABAL_STD_OPTS)
 STACK_INSTALL_OPTS += $(STACK_FLAG_VERSION_WITH_GIT_HASH) --ghc-options $(GHC_OPTS) $(STACK_OPTS)
 
 # Options for building Agda's dependencies.
-CABAL_INSTALL_DEP_OPTS = --only-dependencies $(CABAL_INSTALL_OPTS)
+CABAL_BUILD_DEP_OPTS = --only-dependencies $(CABAL_BUILD_OPTS)
 STACK_INSTALL_DEP_OPTS = --only-dependencies $(STACK_INSTALL_OPTS)
 
-# Options for building the Agda exectutable.
+# Options for building the Agda executables.
 # -j1 so that cabal will print built progress to stdout.
-CABAL_INSTALL_BIN_OPTS         = -fdebug $(CABAL_INSTALL_BIN_OPTS_NODEBUG)
-CABAL_INSTALL_BIN_OPTS_NODEBUG = -j1 --disable-library-profiling $(CABAL_INSTALL_OPTS)
-STACK_INSTALL_BIN_OPTS         = --flag Agda:debug $(STACK_INSTALL_BIN_OPTS_NODEBUG)
+CABAL_BUILD_BIN_OPTS          = -fdebug -j1 --disable-library-profiling $(CABAL_BUILD_OPTS)
+CABAL_BUILD_BIN_OPTS_NODEBUG  = -j1 --disable-library-profiling $(CABAL_FLAG_NO_DEBUG) $(CABAL_BUILD_OPTS)
+STACK_INSTALL_BIN_OPTS        = --flag Agda:debug $(STACK_INSTALL_BIN_OPTS_NODEBUG)
 STACK_INSTALL_BIN_OPTS_NODEBUG = --no-library-profiling $(STACK_INSTALL_OPTS)
 
-CABAL_CONFIGURE_OPTS = $(SLOW_CABAL_INSTALL_OPTS) \
-                       --disable-library-profiling \
-                       $(CABAL_INSTALL_OPTS)
+# Full option sets for the Cabal build variants.
+CABAL_SLOW_BUILD_OPTS    = $(SLOW_CABAL_BUILD_OPTS) $(CABAL_BUILD_BIN_OPTS)
+CABAL_FAST_BUILD_OPTS    = $(FAST_CABAL_BUILD_OPTS) $(CABAL_BUILD_BIN_OPTS)
+CABAL_QUICK_BUILD_OPTS   = $(CABAL_OPT_FAST) --builddir=$(QUICK_BUILD_DIR) $(CABAL_BUILD_BIN_OPTS)
+CABAL_NODEBUG_BUILD_OPTS = $(SLOW_CABAL_BUILD_OPTS) $(CABAL_BUILD_BIN_OPTS_NODEBUG)
+CABAL_STD_BUILD_OPTS     = --builddir=$(BUILD_DIR) $(CABAL_STD_OPTS)
+
+# Commands to build with Cabal.
+CABAL_BUILD         = $(CABAL_BUILD_HELPER) $(CABAL_SLOW_BUILD_OPTS)
+CABAL_FAST_BUILD    = $(CABAL_BUILD_HELPER) $(CABAL_FAST_BUILD_OPTS)
+CABAL_QUICK_BUILD   = $(CABAL_BUILD_HELPER) $(CABAL_QUICK_BUILD_OPTS)
+CABAL_NODEBUG_BUILD = $(CABAL_BUILD_HELPER) $(CABAL_NODEBUG_BUILD_OPTS)
+CABAL_STD_BUILD     = $(CABAL_BUILD_HELPER) $(CABAL_STD_BUILD_OPTS)
+
+# Options for `cabal list-bin` matching the build variants above.
+CABAL_SLOW_BIN_OPTS    = $(CABAL_OPT_NO_DOCS) $(CABAL_SLOW_BUILD_OPTS)
+CABAL_FAST_BIN_OPTS    = $(CABAL_OPT_NO_DOCS) $(CABAL_FAST_BUILD_OPTS)
+CABAL_QUICK_BIN_OPTS   = $(CABAL_OPT_NO_DOCS) $(CABAL_QUICK_BUILD_OPTS)
+CABAL_NODEBUG_BIN_OPTS = $(CABAL_OPT_NO_DOCS) $(CABAL_NODEBUG_BUILD_OPTS)
+CABAL_STD_BIN_OPTS     = $(CABAL_OPT_NO_DOCS) $(CABAL_STD_BUILD_OPTS)
 
 ##############################################################################
 ## Installation (via stack if stack.yaml is present)
@@ -134,10 +170,13 @@ default: install-bin
 install: ensure-hash-is-correct
 ifdef HAS_STACK
 	$(STACK) install $(STACK_FLAG_VERSION_WITH_GIT_HASH) --ghc-options $(GHC_OPTS) $(STACK_OPTS)
-else
-	$(CABAL) install $(CABAL_FLAG_VERSION_WITH_GIT_HASH) --ghc-options=$(GHC_OPTS) $(CABAL_OPTS)
-endif
 	agda --setup --emacs-mode compile --emacs-mode setup
+else
+	@echo "===================== Building and installing using Cabal ================"
+	time $(CABAL_STD_BUILD)
+	$(call install_cabal_bins,$(CABAL_STD_BIN_OPTS),)
+	"$(CABAL_INSTALL_DIR)/agda" --setup --emacs-mode compile --emacs-mode setup
+endif
 
 .PHONY: setup-agda
 setup-agda:
@@ -148,12 +187,11 @@ setup-agda:
 # GHC to rebuild, so we remove the object file from the build directory.
 .PHONY: ensure-hash-is-correct
 ensure-hash-is-correct:
-	rm -f $(BUILD_DIR)/build/Agda/VersionCommit.o
-	rm -f $(BUILD_DIR)/build/agda-mode/agda-mode-tmp/Agda/VersionCommit.o
-	rm -f $(FAST_BUILD_DIR)/build/Agda/VersionCommit.o
-	rm -f $(FAST_BUILD_DIR)/build/agda-mode/agda-mode-tmp/Agda/VersionCommit.o
-	rm -f $(QUICK_BUILD_DIR)/build/Agda/VersionCommit.o
-	rm -f $(QUICK_BUILD_DIR)/build/agda-mode/agda-mode-tmp/Agda/VersionCommit.o
+	@for dir in $(BUILD_DIR) $(FAST_BUILD_DIR) $(QUICK_BUILD_DIR) $(BUILD_DIR)-prof; do \
+	  if [ -d "$$dir" ]; then \
+	    find "$$dir" -type f \( -name 'VersionCommit.o' -o -name 'VersionCommit.dyn_o' -o -name 'VersionCommit.p_o' \) -delete; \
+	  fi; \
+	done
 
 .PHONY: copy-bins-with-suffix-% ## Copy binaries to local bin directory with suffix
 copy-bins-with-suffix-%:
@@ -172,7 +210,7 @@ else ifdef HAS_STACK
 	time $(STACK_INSTALL) $(STACK_INSTALL_DEP_OPTS)
 else
 	@echo "========================= Installing dependencies using Cabal ============"
-	time $(CABAL_INSTALL) $(CABAL_INSTALL_DEP_OPTS)
+	time $(CABAL_BUILD_HELPER) $(SLOW_CABAL_BUILD_OPTS) $(CABAL_BUILD_DEP_OPTS)
 endif
 
 .PHONY: install-bin ## Install Agda and test suites
@@ -182,10 +220,9 @@ ifdef HAS_STACK
 	time $(STACK_INSTALL) $(STACK_INSTALL_BIN_OPTS)
 	$(MAKE) copy-bins-with-suffix$(AGDA_BIN_SUFFIX)
 else
-# `cabal new-install --enable-tests` emits the error message (bug?):
-# cabal: --enable-tests was specified, but tests can't be enabled in a remote package
-	@echo "===================== Installing using Cabal with test suites ============"
-	time $(CABAL_INSTALL) $(CABAL_INSTALL_BIN_OPTS) --program-suffix=$(AGDA_BIN_SUFFIX)
+	@echo "===================== Building and installing using Cabal with test suites ============"
+	time $(CABAL_BUILD)
+	$(call install_cabal_bins,$(CABAL_SLOW_BIN_OPTS),$(AGDA_BIN_SUFFIX))
 endif
 
 .PHONY: install-bin-no-debug ## Install Agda and test suites with debug printing disabled
@@ -195,22 +232,21 @@ ifdef HAS_STACK
 	time $(STACK_INSTALL) $(STACK_INSTALL_BIN_OPTS_NODEBUG)
 	$(MAKE) copy-bins-with-suffix$(AGDA_BIN_SUFFIX)
 else
-# `cabal new-install --enable-tests` emits the error message (bug?):
-# cabal: --enable-tests was specified, but tests can't be enabled in a remote package
-	@echo "===================== Installing using Cabal with test suites ============"
-	time $(CABAL_INSTALL) $(CABAL_INSTALL_BIN_OPTS_NODEBUG) --program-suffix=$(AGDA_BIN_SUFFIX)
+	@echo "===================== Building and installing using Cabal without debug ============"
+	time $(CABAL_NODEBUG_BUILD)
+	$(call install_cabal_bins,$(CABAL_NODEBUG_BIN_OPTS),$(AGDA_BIN_SUFFIX))
 endif
 
-.PHONY: v1-install ## Developer install goal without -foptimize-aggressively nor dependencies.
-	# Alternative to 'install-bin'
-v1-install:  ensure-hash-is-correct
+.PHONY: v1-install ## Deprecated alias for install-bin without install-deps.
+v1-install: ensure-hash-is-correct
 ifdef HAS_STACK
 	@echo "===================== Installing using Stack with test suites ============"
 	time $(STACK_INSTALL_HELPER) $(STACK_INSTALL_BIN_OPTS) $(STACK_OPT_TESTS)
 	$(MAKE) copy-bins-with-suffix$(AGDA_BIN_SUFFIX)
 else
-	@echo "===================== Installing using Cabal with test suites ============"
-	time $(CABAL_INSTALL_HELPER) $(CABAL_INSTALL_BIN_OPTS) $(CABAL_OPT_TESTS) --builddir=$(BUILD_DIR) --program-suffix=$(AGDA_BIN_SUFFIX)
+	@echo "===================== Building and installing using Cabal with test suites ============"
+	time $(CABAL_BUILD)
+	$(call install_cabal_bins,$(CABAL_SLOW_BIN_OPTS),$(AGDA_BIN_SUFFIX))
 endif
 
 .PHONY: fast-install-bin ## Install Agda compiled with -O0 with tests
@@ -223,13 +259,12 @@ ifdef HAS_STACK
 	time $(FAST_STACK_INSTALL) $(STACK_INSTALL_BIN_OPTS)
 	$(MAKE) copy-bins-with-suffix-fast STACK_WORK_DIR=$(FAST_STACK_WORK_DIR)
 else
-# `cabal new-install --enable-tests` emits the error message (bug?):
-# cabal: --enable-tests was specified, but tests can't be enabled in a remote package
-	@echo "============= Installing using Cabal with -O0 and test suites ============"
-	time $(FAST_CABAL_INSTALL) $(CABAL_INSTALL_BIN_OPTS) --program-suffix=-fast
+	@echo "============= Building and installing using Cabal with -O0 and test suites ============"
+	time $(CABAL_FAST_BUILD)
+	$(call install_cabal_bins,$(CABAL_FAST_BIN_OPTS),-fast)
 endif
 
-.PHONY: quicker-install-bin ## Install Agda compiled with -O0 without tests
+.PHONY: quicker-install-bin ## Install Agda compiled with -O0 without tests
 # Disabling optimizations leads to *much* quicker build times.
 # The performance loss is acceptable for running small tests.
 quicker-install-bin: install-deps quicker-install-bin-no-deps
@@ -241,38 +276,17 @@ ifdef HAS_STACK
 	time $(QUICK_STACK_INSTALL) $(STACK_INSTALL_BIN_OPTS)
 	$(MAKE) copy-bins-with-suffix-quicker STACK_WORK_DIR=$(QUICK_STACK_WORK_DIR)
 else
-	@echo "===================== Installing using Cabal with -O0 ===================="
-	time $(QUICK_CABAL_INSTALL) $(CABAL_INSTALL_BIN_OPTS) --program-suffix=-quicker
+	@echo "===================== Building and installing using Cabal with -O0 ===================="
+	time $(CABAL_QUICK_BUILD)
+	$(call install_cabal_bins,$(CABAL_QUICK_BIN_OPTS),-quicker)
 endif
 
-.PHONY: v2-type-check ## Type check the Agda source only (-fno-code) with v2-cabal.
+.PHONY: type-check ## Type check the Agda source only (-fno-code).
 # Takes max 40s; can be quicker than make quicker-install-bin (max 5min).
 #
 # Might "fail" with errors like
 #
-#   ar: ./dist-2.6.2-no-code/build/Agda/Auto/Auto.o: No such file or directory
-#   ...
-#
-# Thus, ignore exit code.
-# Also prefixing it with `time` has no effect since it formally fails.
-v2-type-check:
-	@echo "=============== Type checking using v2 Cabal with -fno-code =============="
-	-$(CABAL) v2-build --project-file=cabal.project.tc --builddir=dist-no-code \
-          2>&1 \
-          | $(SED) -e '/.*dist.*build.*: No such file or directory/d' \
-                   -e '/.*Warning: the following files would be used as linker inputs, but linking is not being done:.*/d'
-
-# Andreas, 2022-01-30:
-# According to my experiments, `make type-check-no-deps` on an
-# unchanged project runs slightly faster than `make v2-type-check`.
-# Thus keeping the `v1` style as the default.
-
-.PHONY: type-check ## Type check the Agda source only (-fno-code) with v1-cabal.
-# Takes max 40s; can be quicker than make quicker-install-bin (max 5min).
-#
-# Might "fail" with errors like
-#
-#   ar: ./dist-2.6.2-no-code/build/Agda/Auto/Auto.o: No such file or directory
+#   ar: ./dist-no-code/build/Agda/Auto/Auto.o: No such file or directory
 #   ...
 #
 # Thus, ignore exit code.
@@ -281,15 +295,14 @@ type-check: install-deps type-check-no-deps
 
 .PHONY: type-check-no-deps ##
 type-check-no-deps :
-	@echo "=============== Type checking using v1 Cabal with -fno-code =============="
-	-$(CABAL) v1-build --builddir=$(BUILD_DIR)-no-code \
-	  --ghc-options=-fno-code \
-	  --ghc-options=-fwrite-interface \
-	  --ghc-options=-fwrite-ide-info \
-	  --ghc-options=-hiedir=dist-hiefiles \
+	@echo "=============== Type checking using Cabal with -fno-code =============="
+	-$(CABAL) $(CABAL_BUILD_CMD) --project-file=cabal.project.tc --builddir=dist-no-code \
           2>&1 \
           | $(SED) -e '/.*dist.*build.*: No such file or directory/d' \
                    -e '/.*Warning: the following files would be used as linker inputs, but linking is not being done:.*/d'
+
+.PHONY: v2-type-check ## Deprecated alias for type-check-no-deps.
+v2-type-check: type-check-no-deps
 
 # The default is to not include cost centres for libraries, but to
 # include cost centres for Agda using -fprof-late. (The use of
@@ -299,13 +312,17 @@ PROFILING_DETAIL=\
   --profiling-detail=none\
   --ghc-options=-fprof-late
 
-.PHONY : install-prof-bin ## Install Agda with profiling enabled
-# --program-suffix is not for the executable name in
-# $(BUILD_DIR)/build/, only for installing it into .cabal/bin
+CABAL_PROF_BUILD_OPTS = $(CABAL_OPT_TESTS) $(CABAL_FLAG_OPTIM_HEAVY) \
+  --builddir=$(BUILD_DIR)-prof -j1 --enable-profiling $(PROFILING_DETAIL) \
+  $(CABAL_BUILD_OPTS)
+CABAL_PROF_BUILD     = $(CABAL_BUILD_HELPER) $(CABAL_PROF_BUILD_OPTS)
+CABAL_PROF_BIN_OPTS  = $(CABAL_OPT_NO_DOCS) $(CABAL_PROF_BUILD_OPTS)
+
+.PHONY : install-prof-bin ## Install Agda with profiling enabled
 install-prof-bin : install-deps ensure-hash-is-correct
-	$(CABAL_INSTALL) -j1 \
-          --enable-profiling $(PROFILING_DETAIL) \
-          --program-suffix=-prof $(CABAL_INSTALL_OPTS)
+	@echo "===================== Building and installing profiling Agda with Cabal ============"
+	time $(CABAL_PROF_BUILD)
+	$(call install_cabal_bins,$(CABAL_PROF_BIN_OPTS),-prof)
 
 ##############################################################################
 ## Agda mode for Emacs
@@ -327,9 +344,12 @@ setup-emacs-mode : install-bin
 
 clean_helper = if [ -d $(1) ]; then $(CABAL) $(CABAL_CLEAN_CMD) --builddir=$(1); fi;
 
-clean : ## Clean all local builds
+clean : ## Clean all local builds
 	$(call clean_helper,$(BUILD_DIR))
 	$(call clean_helper,$(QUICK_BUILD_DIR))
+	$(call clean_helper,$(FAST_BUILD_DIR))
+	$(call clean_helper,$(BUILD_DIR)-prof)
+	$(call clean_helper,dist-no-code)
 	command -v $(STACK) > /dev/null 2>&1 && $(STACK) clean --full || true
 	command -v $(STACK) > /dev/null 2>&1 && $(STACK) clean --full --work-dir=$(QUICK_STACK_WORK_DIR) || true
 
@@ -338,8 +358,8 @@ clean : ## Clean all local builds
 
 .PHONY : haddock ##
 haddock :
-	$(CABAL) $(CABAL_CONFIGURE_CMD) $(CABAL_CONFIGURE_OPTS)
-	$(CABAL) $(CABAL_HADDOCK_CMD) --builddir=$(BUILD_DIR)
+	$(CABAL) $(CABAL_HADDOCK_CMD) --disable-library-profiling \
+	  $(SLOW_CABAL_BUILD_OPTS) $(CABAL_BUILD_OPTS)
 
 ##############################################################################
 ## The user manual
@@ -966,7 +986,7 @@ run-doctest:
 # .PHONY : install-size-solver ## Install the size solver.
 # install-size-solver :
 # 	@$(call decorate, "Installing the size-solver program", \
-# 		$(MAKE) -C src/size-solver STACK_INSTALL_OPTS='$(SLOW_STACK_INSTALL_OPTS) $(STACK_INSTALL_BIN_OPTS)' CABAL_INSTALL_OPTS='$(SLOW_CABAL_INSTALL_OPTS) $(CABAL_INSTALL_OPTS)' install-bin)
+# 		$(MAKE) -C src/size-solver STACK_INSTALL_OPTS='$(SLOW_STACK_INSTALL_OPTS) $(STACK_INSTALL_BIN_OPTS)' CABAL_OPTS='$(CABAL_OPTS)' install-bin)
 #
 # .PHONY : size-solver-test ##
 # size-solver-test : install-size-solver
@@ -1041,8 +1061,13 @@ module-dependency-graph.dot :
 
 ## HLint ####################################################################
 
-hlint : $(BUILD_DIR)/build/autogen/cabal_macros.h ##
-	hlint --cpp-file=$< \
+hlint : ##
+	@cabal_macros=$$(find $(BUILD_DIR)/build -name cabal_macros.h 2>/dev/null | head -n 1); \
+	if [ -z "$$cabal_macros" ]; then \
+	  echo "Could not find cabal_macros.h in $(BUILD_DIR); build Agda first." >&2; \
+	  exit 1; \
+	fi; \
+	hlint --cpp-file="$$cabal_macros" \
               --cpp-include=$(FULL_SRC_DIR) \
 	      --report=hlint-report.html \
 	      $(FULL_SRC_DIR)/Agda
@@ -1072,26 +1097,31 @@ debug : ## Print debug information.
 	@echo "AGDA_TESTS_OPTIONS             = $(AGDA_TESTS_OPTIONS)"
 	@echo "BUILD_DIR                      = $(BUILD_DIR)"
 	@echo "CABAL                          = $(CABAL)"
+	@echo "CABAL_BUILD                    = $(CABAL_BUILD)"
+	@echo "CABAL_BUILD_BIN_OPTS           = $(CABAL_BUILD_BIN_OPTS)"
+	@echo "CABAL_BUILD_BIN_OPTS_NODEBUG   = $(CABAL_BUILD_BIN_OPTS_NODEBUG)"
 	@echo "CABAL_BUILD_CMD                = $(CABAL_BUILD_CMD)"
+	@echo "CABAL_BUILD_DEP_OPTS           = $(CABAL_BUILD_DEP_OPTS)"
+	@echo "CABAL_BUILD_HELPER             = $(CABAL_BUILD_HELPER)"
+	@echo "CABAL_BUILD_OPTS               = $(CABAL_BUILD_OPTS)"
 	@echo "CABAL_CLEAN_CMD                = $(CABAL_CLEAN_CMD)"
-	@echo "CABAL_CONFIGURE_CMD            = $(CABAL_CONFIGURE_CMD)"
-	@echo "CABAL_CONFIGURE_OPTS           = $(CABAL_CONFIGURE_OPTS)"
-	@echo "CABAL_CONFIGURE_OPTS           = $(CABAL_CONFIGURE_OPTS)"
+	@echo "CABAL_FAST_BUILD               = $(CABAL_FAST_BUILD)"
 	@echo "CABAL_FLAG_ICU                 = $(CABAL_FLAG_ICU)"
 	@echo "CABAL_FLAG_OPTIM_HEAVY         = $(CABAL_FLAG_OPTIM_HEAVY)"
 	@echo "CABAL_FLAG_VERSION_WITH_GIT_HASH = $(CABAL_FLAG_VERSION_WITH_GIT_HASH)"
 	@echo "CABAL_HADDOCK_CMD              = $(CABAL_HADDOCK_CMD)"
-	@echo "CABAL_INSTALL                  = $(CABAL_INSTALL)"
-	@echo "CABAL_INSTALL_BIN_OPTS         = $(CABAL_INSTALL_BIN_OPTS)"
-	@echo "CABAL_INSTALL_BIN_OPTS_NODEBUG = $(CABAL_INSTALL_BIN_OPTS_NODEBUG)"
 	@echo "CABAL_INSTALL_CMD              = $(CABAL_INSTALL_CMD)"
-	@echo "CABAL_INSTALL_DEP_OPTS         = $(CABAL_INSTALL_DEP_OPTS)"
-	@echo "CABAL_INSTALL_HELPER           = $(CABAL_INSTALL_HELPER)"
-	@echo "CABAL_INSTALL_OPTS             = $(CABAL_INSTALL_OPTS)"
+	@echo "CABAL_INSTALL_DIR              = $(CABAL_INSTALL_DIR)"
+	@echo "CABAL_NODEBUG_BUILD            = $(CABAL_NODEBUG_BUILD)"
 	@echo "CABAL_OPTS                     = $(CABAL_OPTS)"
 	@echo "CABAL_OPT_FAST                 = $(CABAL_OPT_FAST)"
 	@echo "CABAL_OPT_NO_DOCS              = $(CABAL_OPT_NO_DOCS)"
-	@echo "FAST_CABAL_INSTALL             = $(FAST_CABAL_INSTALL)"
+	@echo "CABAL_QUICK_BUILD              = $(CABAL_QUICK_BUILD)"
+	@echo "CABAL_SLOW_BIN_OPTS            = $(CABAL_SLOW_BIN_OPTS)"
+	@echo "CABAL_SLOW_BUILD_OPTS          = $(CABAL_SLOW_BUILD_OPTS)"
+	@echo "CABAL_STD_BUILD                = $(CABAL_STD_BUILD)"
+	@echo "CABAL_STD_OPTS                 = $(CABAL_STD_OPTS)"
+	@echo "FAST_BUILD_DIR                 = $(FAST_BUILD_DIR)"
 	@echo "FAST_STACK_INSTALL             = $(FAST_STACK_INSTALL)"
 	@echo "GHC_OPTS                       = $(GHC_OPTS)"
 	@echo "GHC_RTS_OPTS                   = $(GHC_RTS_OPTS)"
@@ -1100,9 +1130,8 @@ debug : ## Print debug information.
 	@echo "HAS_STACK                      = $(HAS_STACK)"
 	@echo "PARALLEL_TESTS                 = $(PARALLEL_TESTS)"
 	@echo "PROFILEOPTS                    = $(PROFILEOPTS)"
-	@echo "QUICK_CABAL_INSTALL            = $(QUICK_CABAL_INSTALL)"
+	@echo "QUICK_BUILD_DIR                = $(QUICK_BUILD_DIR)"
 	@echo "QUICK_STACK_INSTALL            = $(QUICK_STACK_INSTALL)"
-	@echo "SLOW_CABAL_INSTALL_OPTS        = $(SLOW_CABAL_INSTALL_OPTS)"
 	@echo "SLOW_STACK_INSTALL_OPTS        = $(SLOW_STACK_INSTALL_OPTS)"
 	@echo "STACK                          = $(STACK)"
 	@echo "STACK_WORK_DIR                 = $(STACK_WORK_DIR)"

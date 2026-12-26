@@ -46,12 +46,16 @@ ifdef HAS_STACK
   QUICK_BUILD_DIR ?= $(TOP)/$(shell $(STACK_QUICK) path --dist-dir)
   FAST_BUILD_DIR  ?= $(TOP)/$(shell $(STACK_FAST)  path --dist-dir)
 else
-# Where does v1-Cabal place build/ etc.? Originally in dist/, but we refine this.
-  BUILD_DIR       ?= $(TOP)/dist-$(VERSION)-ghc-$(GHC_VER)
-  QUICK_BUILD_DIR ?= $(BUILD_DIR)-quick
-  FAST_BUILD_DIR  ?= $(BUILD_DIR)-fast
+# Where does Cabal v2 place build artifacts?  The default build directory is
+# the standard dist-newstyle so that Makefile builds and plain `cabal build`
+# share the same build cache.  The fast/quick variants use separate
+# directories, matching the Stack setup.
+  BUILD_DIR       ?= $(TOP)/dist-newstyle
+  QUICK_BUILD_DIR ?= $(TOP)/dist-newstyle-quick
+  FAST_BUILD_DIR  ?= $(TOP)/dist-newstyle-fast
 endif
 
+ifdef HAS_STACK
 # AGDA_BIN can be set in the system environment.
 AGDA_BIN ?= $(BUILD_DIR)/build/agda/agda
 AGDA_BIN := $(abspath $(AGDA_BIN))
@@ -64,10 +68,24 @@ AGDA_MODE := $(abspath $(AGDA_MODE))
 AGDA_TESTS_BIN ?= $(BUILD_DIR)/build/agda-tests/agda-tests
 AGDA_TESTS_BIN := $(abspath $(AGDA_TESTS_BIN))
 
-# Location of the -fast binaries for v1-cabal
+# Location of the -fast binaries for Stack
 
 AGDA_FAST_BIN ?= $(FAST_BUILD_DIR)/build/agda/agda
 AGDA_FAST_BIN := $(abspath $(AGDA_FAST_BIN))
 
 AGDA_FAST_TESTS_BIN ?= $(FAST_BUILD_DIR)/build/agda-tests/agda-tests
 AGDA_FAST_TESTS_BIN := $(abspath $(AGDA_FAST_TESTS_BIN))
+else
+# With Cabal v2 the location of a built executable depends on the build
+# configuration.  Query it lazily with `cabal list-bin`, so that targets that
+# do not need a binary do not invoke cabal.  The result is memoised in the
+# variable itself on first use.
+#
+# AGDA_BIN, AGDA_MODE, AGDA_TESTS_BIN (and their -fast variants) can still be
+# set in the system environment or in mk/config.mk.
+AGDA_BIN            ?= $(eval AGDA_BIN := $(shell $(CABAL) list-bin $(CABAL_SLOW_BIN_OPTS) exe:agda 2>/dev/null))$(AGDA_BIN)
+AGDA_MODE           ?= $(eval AGDA_MODE := $(shell $(CABAL) list-bin $(CABAL_SLOW_BIN_OPTS) exe:agda-mode 2>/dev/null))$(AGDA_MODE)
+AGDA_TESTS_BIN      ?= $(eval AGDA_TESTS_BIN := $(shell $(CABAL) list-bin $(CABAL_SLOW_BIN_OPTS) exe:agda-tests 2>/dev/null))$(AGDA_TESTS_BIN)
+AGDA_FAST_BIN       ?= $(eval AGDA_FAST_BIN := $(shell $(CABAL) list-bin $(CABAL_FAST_BIN_OPTS) exe:agda 2>/dev/null))$(AGDA_FAST_BIN)
+AGDA_FAST_TESTS_BIN ?= $(eval AGDA_FAST_TESTS_BIN := $(shell $(CABAL) list-bin $(CABAL_FAST_BIN_OPTS) exe:agda-tests 2>/dev/null))$(AGDA_FAST_TESTS_BIN)
+endif
