@@ -99,7 +99,6 @@ apply :: Exp -> [Exp] -> Exp
 apply (Lambda i e) es = subst' i es e
 apply e            es = Apply e es
 
-{-# INLINABLE lookup #-}
 lookup :: Exp -> MemberId -> Exp
 lookup (Object o) l = findWithDefault Undefined l o
 lookup e          l = Lookup e l

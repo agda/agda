@@ -302,7 +302,6 @@ range lo hi =
 
 
 -- | Insert an index into a variable set.
-{-# INLINABLE insert #-}
 insert :: Int -> VarSet -> VarSet
 insert (I# i) (VS# w) =
   if isTrue# (i <# WORD_SIZE_IN_BITS#) then

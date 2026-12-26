@@ -47,7 +47,6 @@ keys = map fst
 -- | O(1).
 --   Add a new binding.
 --   Assumes the binding is not yet in the list.
-{-# INLINABLE insert #-}
 insert :: k -> v -> AssocList k v -> AssocList k v
 insert k v = ((k,v) :)
 

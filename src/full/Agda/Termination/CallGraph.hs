@@ -123,7 +123,6 @@ instance Null (CallGraph cinfo) where
 
 -- | Takes the union of two call graphs.
 
-{-# INLINABLE union #-}
 union :: CallGraph cinfo -> CallGraph cinfo -> CallGraph cinfo
 union (CallGraph cs1) (CallGraph cs2) = CallGraph $
   Graph.unionWith CMSet.union cs1 cs2
@@ -145,7 +144,6 @@ instance Collection (Call cinfo) (CallGraph cinfo) where
 
 -- | Inserts a call into a call graph.
 
-{-# INLINABLE insert #-}
 insert :: Node -> Node -> CallMatrix -> cinfo
        -> CallGraph cinfo -> CallGraph cinfo
 insert s t cm cinfo = CallGraph . Graph.insertEdgeWith CMSet.union e . theCallGraph

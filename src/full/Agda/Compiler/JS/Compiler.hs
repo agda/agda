@@ -726,7 +726,6 @@ qname q = do
   (e,ls) <- global q
   return (foldl Lookup e ls)
 
-{-# INLINABLE literal #-}
 literal :: Literal -> Exp
 literal = \case
   (LitNat    x) -> Integer x

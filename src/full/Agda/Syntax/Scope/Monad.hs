@@ -633,7 +633,6 @@ recordConstructorPseudoName = C.simpleName "constructor"
 -- This is only used to produce a good error message when @Foo.constructor@
 -- does not resolve; the resolution itself goes through the ordinary
 -- scope lookup, see 'bindRecordConstructorPseudoName'.
-{-# INLINABLE isRecordConstructor #-}
 isRecordConstructor :: C.QName -> Maybe C.QName
 isRecordConstructor = fmap to . toplevel where
   toplevel, is :: C.QName -> Maybe [C.Name]

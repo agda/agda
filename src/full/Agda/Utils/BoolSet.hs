@@ -104,7 +104,6 @@ singleton = \case
   True  -> SetTrue
   False -> SetFalse
 
-{-# INLINABLE insert #-}
 insert :: Bool -> BoolSet -> BoolSet
 insert b = \case
   SetBoth  -> SetBoth
@@ -152,7 +151,6 @@ intersection = curry $ \case
   (SetTrue  , SetFalse ) -> SetEmpty
   (SetFalse , SetFalse ) -> SetFalse
 
-{-# INLINABLE union #-}
 union ::  BoolSet -> BoolSet -> BoolSet
 union = curry $ \case
   (SetBoth  , _        ) -> SetBoth

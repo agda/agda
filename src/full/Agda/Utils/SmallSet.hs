@@ -122,7 +122,6 @@ intersection ::  SmallSet a -> SmallSet a -> SmallSet a
 intersection s t = SmallSet $ theSmallSet s .&. theSmallSet t
 
 -- | Time O(n).
-{-# INLINABLE union #-}
 union ::  SmallSet a -> SmallSet a -> SmallSet a
 union s t = SmallSet $ theSmallSet s .|. theSmallSet t
 

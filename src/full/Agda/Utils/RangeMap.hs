@@ -177,7 +177,6 @@ size = Map.size . rangeMap
 -- The function argument is used to combine values. The inserted value
 -- is given as the first argument to the function.
 
-{-# INLINABLE insert #-}
 insert :: (a -> a -> a) -> Range -> a -> RangeMap a -> RangeMap a
 insert combine r m (RangeMap f)
   | null r    = RangeMap f
