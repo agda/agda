@@ -5238,7 +5238,8 @@ data Warning
   | ClashesViaRenaming NameOrModule (Set1 C.Name)
     -- ^ If a `renaming' import directive introduces a name or module name clash
     --   in the exported names of a module.
-    --   (See issue #4154.)
+    --   Overloading constructors, fields, or pattern synonyms is not a clash.
+    --   (See issues #4154 and #8786.)
   | UnusedImports A.ModuleName (Maybe (List1 C.ImportedName))
     -- ^ The given module was opened but the names and modules in the list were not used.
     --   They are given as they are in scope after the opening,

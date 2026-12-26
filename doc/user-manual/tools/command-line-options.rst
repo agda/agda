@@ -1521,6 +1521,7 @@ The list containing any warning ``NAME`` can be produced by ``agda --help=warnin
      .. versionadded:: 2.6.1
 
      Clashes introduced by ``renaming``.
+     Overloading constructors, fields, or pattern synonyms is not a clash.
 
 .. option:: ConflictingPragmaOptions
 

@@ -1,0 +1,32 @@
+
+Issue8786Clash.agda:15.1-37: warning: -W[no]ClashesViaRenaming
+Name clashes introduced by 'renaming': Nat
+when scope checking the declaration
+  module A = M renaming (false to Nat)
+
+Issue8786Clash.agda:19.1-37: warning: -W[no]ClashesViaRenaming
+Name clashes introduced by 'renaming': _+_
+when scope checking the declaration
+  module B = M renaming (false to _+_)
+
+Issue8786Clash.agda:23.1-37: warning: -W[no]ClashesViaRenaming
+Name clashes introduced by 'renaming': one
+when scope checking the declaration
+  module C = M renaming (false to one)
+
+———— All done; warnings encountered ————————————————————————
+
+Issue8786Clash.agda:15.1-37: warning: -W[no]ClashesViaRenaming
+Name clashes introduced by 'renaming': Nat
+when scope checking the declaration
+  module A = M renaming (false to Nat)
+
+Issue8786Clash.agda:19.1-37: warning: -W[no]ClashesViaRenaming
+Name clashes introduced by 'renaming': _+_
+when scope checking the declaration
+  module B = M renaming (false to _+_)
+
+Issue8786Clash.agda:23.1-37: warning: -W[no]ClashesViaRenaming
+Name clashes introduced by 'renaming': one
+when scope checking the declaration
+  module C = M renaming (false to one)
