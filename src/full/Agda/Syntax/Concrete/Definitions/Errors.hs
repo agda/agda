@@ -317,6 +317,7 @@ unsafeDeclarationWarning' = \case
 
 -- | Pragmas not allowed in @--safe@ mode produce an 'unsafeDeclarationWarning'.
 --
+{-# INLINABLE unsafePragma #-}
 unsafePragma :: CMaybe DeclarationWarning' m => Pragma -> m
 unsafePragma p =
   case p of

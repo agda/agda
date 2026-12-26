@@ -72,6 +72,7 @@ cachingStarts = do
           when stale cleanCachedLog
         _ -> return ()
 
+{-# INLINABLE areWeCaching #-}
 areWeCaching :: (ReadTCState m) => m Bool
 areWeCaching = useR stAreWeCaching
 

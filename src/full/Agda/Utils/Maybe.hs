@@ -141,6 +141,7 @@ whenNothingM = \mm d -> maybe d (\_ -> return ()) =<< mm
 -- | Lazy version of @allJust <.> sequence@.
 --   (@allJust = mapM@ for the @Maybe@ monad.)
 --   Only executes monadic effect while @isJust@.
+{-# INLINABLE allJustM #-}
 allJustM :: Monad m => [m (Maybe a)] -> m (Maybe [a])
 allJustM = runMaybeT . mapM MaybeT
 

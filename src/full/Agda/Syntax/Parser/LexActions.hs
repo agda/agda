@@ -255,6 +255,7 @@ literal' :: (String -> a) -> (a -> Literal) -> LexAction Token
 literal' read lit = withInterval' read $ \ (r, a) ->
   TokLiteral $ Ranged (getRange r) $ lit a
 
+{-# INLINABLE literal #-}
 literal :: Read a => (a -> Literal) -> LexAction Token
 literal = literal' read
 

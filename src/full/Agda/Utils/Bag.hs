@@ -80,6 +80,7 @@ empty = Bag $ Map.empty
 singleton :: a -> Bag a
 singleton a = Bag $ Map.singleton a (a :| [])
 
+{-# INLINABLE union #-}
 union :: Ord a => Bag a -> Bag a -> Bag a
 union (Bag b) (Bag c) = Bag $ Map.unionWith (<>) b c
 
@@ -87,10 +88,12 @@ unions :: Ord a => [Bag a] -> Bag a
 unions = Bag . Map.unionsWith (<>)  . List.map bag
 
 -- | @insert a b = union b (singleton a)@
+{-# INLINABLE insert #-}
 insert :: Ord a => a -> Bag a -> Bag a
 insert a = Bag . Map.insertWith (<>) a (a :| []) . bag
 
 -- | @fromList = unions . map singleton@
+{-# INLINABLE fromList #-}
 fromList :: Ord a => [a] -> Bag a
 fromList = Bag . Map.fromListWith (<>) . List.map (\ a -> (a, a :| []))
 

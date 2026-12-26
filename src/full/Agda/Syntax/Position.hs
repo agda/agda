@@ -854,6 +854,7 @@ x `withRangeOf` y = setRange (getRange y) x
 --   is placed first. In case of a tie, the element with the earliest
 --   ending position is placed first. If both tie, the element from the
 --   first list is placed first.
+{-# INLINABLE interleaveRanges #-}
 interleaveRanges :: forall a. (HasRangeWithoutFile a) => [a] -> [a] -> ([a], [(a,a)])
 interleaveRanges as bs = runWriter $ go as bs
   where

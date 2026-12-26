@@ -52,6 +52,7 @@ import Agda.Utils.Impossible
 --
 -- The point of this is that gcomp does not produce any empty
 -- systems (if phi = 0 it will reduce to "forward A 0 u".
+{-# INLINABLE mkGComp #-}
 mkGComp :: forall m. HasBuiltins m
         => String
         -> NamesT m (NamesT m Term -> NamesT m Term -> NamesT m Term -> NamesT m Term -> NamesT m Term -> NamesT m Term)

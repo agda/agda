@@ -35,6 +35,7 @@ type AssocList k v = [(k,v)]
 --   * Subsequently: @O(log n)@.
 --
 --   Specification: @apply m == (`lookup` m)@.
+{-# INLINABLE apply #-}
 apply :: Ord k => AssocList k v -> k -> Maybe v
 apply m = (`Map.lookup` Map.fromListWith (\ _new old -> old) m)
 

@@ -17,6 +17,7 @@ import Agda.Utils.Function
 import Agda.Utils.Impossible
 
 -- | Turn a size expression into a term.
+{-# INLINABLE unSizeExpr #-}
 unSizeExpr :: HasBuiltins m => DBSizeExpr -> m Term
 unSizeExpr a =
   case a of

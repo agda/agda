@@ -30,6 +30,7 @@ import Agda.Utils.Impossible
 ---------------------------------------------------------------------------
 
 -- | Get true constructor with record fields.
+{-# INLINABLE getConHead #-}
 getConHead :: (HasCallStack, HasConstInfo m) => QName -> m (Either SigError ConHead)
 getConHead c = runExceptT $ do
   def <- ExceptT $ getConstInfo' c
@@ -59,6 +60,7 @@ getOrigConHead c = setConName c <$> do
 -- | Get the name of the datatype constructed by a given constructor.
 --   Precondition: The argument must refer to a constructor
 {-# SPECIALIZE getConstructorData :: QName -> TCM QName #-}
+{-# INLINABLE getConstructorData #-}
 getConstructorData :: (HasCallStack, HasConstInfo m) => QName -> m QName
 getConstructorData c = do
   def <- getConstInfo c
@@ -68,6 +70,7 @@ getConstructorData c = do
 
 -- | Is the datatype of this constructor a Higher Inductive Type?
 --   Precondition: The argument must refer to a constructor of a datatype or record.
+{-# INLINABLE consOfHIT #-}
 consOfHIT :: (HasCallStack, HasConstInfo m) => QName -> m Bool
 consOfHIT c = do
   theDef <$> getConstInfo c >>= \case
@@ -83,6 +86,7 @@ consOfHIT c = do
 
 -- | Is this a path constructor (of a higher inductive type)?
 --   Precondition: The argument must refer to a constructor of a datatype or record.
+{-# INLINABLE isPathCons #-}
 isPathCons :: (HasCallStack, HasConstInfo m) => QName -> m Bool
 isPathCons c = do
   def <- theDef <$> getConstInfo c
@@ -227,9 +231,11 @@ data ConstructorInfo
 -- | Return the number of non-parameter arguments to a constructor (arity).
 --   In case of record constructors, also return the field names (plus other info).
 --
+{-# INLINABLE getConstructorInfo #-}
 getConstructorInfo :: (HasCallStack, HasConstInfo m) => QName -> m ConstructorInfo
 getConstructorInfo c = fromMaybe __IMPOSSIBLE__ <$> getConstructorInfo' c
 
+{-# INLINABLE getConstructorInfo' #-}
 getConstructorInfo' :: (HasCallStack, HasConstInfo m) => QName -> m (Maybe ConstructorInfo)
 getConstructorInfo' c = do
   getConstInfo c <&> theDef >>= \case
@@ -275,6 +281,7 @@ isDataOrRecord = \case
     Def d _ -> fmap (d,) <$> isDataOrRecordType d
     _       -> return Nothing
 
+{-# INLINABLE getNumberOfParameters #-}
 getNumberOfParameters :: (HasCallStack, HasConstInfo m) => QName -> m (Maybe Nat)
 getNumberOfParameters d = do
   def <- getConstInfo d
@@ -286,6 +293,7 @@ getNumberOfParameters d = do
 
 -- | This is a simplified version of @isDatatype@ from @Coverage@,
 --   useful when we do not want to import the module.
+{-# INLINABLE getDatatypeArgs #-}
 getDatatypeArgs :: (HasCallStack, HasConstInfo m) => Type -> m (Maybe (QName, Args, Args))
 getDatatypeArgs t = do
   case unEl t of

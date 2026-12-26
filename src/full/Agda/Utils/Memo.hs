@@ -15,6 +15,7 @@ import qualified Data.IntMap as IntMap
 -- Simple memoisation in a state monad
 
 -- | Simple, non-reentrant memoisation.
+{-# INLINABLE memo #-}
 memo :: MonadState s m => Lens' s (Maybe a) -> m a -> m a
 memo tbl compute = do
   mv <- use tbl
@@ -26,6 +27,7 @@ memo tbl compute = do
 
 -- | Recursive memoisation, second argument is the value you get
 --   on recursive calls.
+{-# INLINABLE memoRec #-}
 memoRec :: MonadState s m => Lens' s (Maybe a) -> a -> m a -> m a
 memoRec tbl ih compute = do
   mv <- use tbl

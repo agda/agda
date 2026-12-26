@@ -231,18 +231,22 @@ hsepWith sep d1 d2
   | otherwise = d1 <+> sep <+> d2
 
 -- | Comma separated list, without the brackets.
+{-# INLINABLE prettyList_ #-}
 prettyList_ :: Pretty a => [a] -> Doc
 prettyList_ = fsep . punctuate comma . map pretty
 
 -- | Pretty print a set.
+{-# INLINABLE prettySet #-}
 prettySet :: Pretty a => [a] -> Doc
 prettySet = braces . prettyList_
 
 -- | Pretty print an association list.
+{-# INLINABLE prettyMap #-}
 prettyMap :: (Pretty k, Pretty v) => [(k,v)] -> Doc
 prettyMap = braces . fsep . punctuate comma . map prettyAssign
 
 -- | Pretty print a single association.
+{-# INLINABLE prettyAssign #-}
 prettyAssign :: (Pretty k, Pretty v) => (k,v) -> Doc
 prettyAssign (k, v) = sep [ prettyPrec 1 k <+> hlSymbol "->", nest 2 $ pretty v ]
 
@@ -293,6 +297,7 @@ data TreeGlyphs = TreeGlyphs
 --   │   └─ grandchild
 --   └─ last child
 -- @
+{-# INLINABLE prettyTree #-}
 prettyTree :: Pretty a => TreeGlyphs -> Tree a -> Doc
 prettyTree g (Node root ts0) = vcat $ pretty root : children "  " ts0
   where
@@ -314,12 +319,14 @@ infixl 6 <?>
 a <?> b = hang a 2 b
 
 -- | @pshow = text . show@
+{-# INLINABLE pshow #-}
 pshow :: Show a => a -> Doc
 pshow = text . show
 
 singPlural :: Sized a => a -> c -> c -> c
 singPlural xs singular plural = if natSize xs == 1 then singular else plural
 
+{-# INLINABLE pluralS #-}
 pluralS :: Sized a => a -> Doc -> Doc
 pluralS xs d = singPlural xs d (d <> "s")
 
@@ -366,6 +373,7 @@ githubIssue :: Int -> Doc
 githubIssue = url . ("https://github.com/agda/agda/issues/" ++) . show
 
 -- | Attach the position of something as the "binding site" of a 'Doc'.
+{-# INLINABLE definedAt #-}
 definedAt :: HasRange a => Doc -> a -> Doc
 definedAt doc p = annotate (rangeDefinitionSite p) doc
 

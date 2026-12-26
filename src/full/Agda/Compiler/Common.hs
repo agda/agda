@@ -92,11 +92,13 @@ setInterface i = do
   stCurrentModule `setTCLens'`
     Strict.Just (iModuleName i :!: iTopLevelModuleName i)
 
+{-# INLINABLE curIF #-}
 curIF :: ReadTCState m => m Interface
 curIF = do
   name <- curMName
   maybe __IMPOSSIBLE__ miInterface <$> getVisitedModule name
 
+{-# INLINABLE curMName #-}
 curMName :: ReadTCState m => m TopLevelModuleName
 curMName = Strict.maybe __IMPOSSIBLE__ Strict.snd <$> useTC stCurrentModule
 
@@ -111,6 +113,7 @@ sortDefs defs =
   sortBy (compare `on` fst) $
   HMap.toList defs
 
+{-# INLINABLE compileDir #-}
 compileDir :: HasOptions m => m FilePath
 compileDir = do
   mdir <- optCompileDir <$> commandLineOptions
@@ -180,6 +183,7 @@ inCompilerEnv checkResult cont = do
   stTCWarnings `setTCLens` newWarnings
   return a
 
+{-# INLINABLE topLevelModuleName #-}
 topLevelModuleName ::
   ReadTCState m => ModuleName -> m TopLevelModuleName
 topLevelModuleName m = do

@@ -1124,6 +1124,7 @@ instance SubstExpr Expr where
     Highlighted{}    -> __IMPOSSIBLE__
 
 -- TODO: more informative failure
+{-# INLINABLE insertImplicitPatSynArgs #-}
 insertImplicitPatSynArgs :: forall a. HasRange a
   => (Hiding -> Range -> a)
        -- ^ Thing to insert (wildcard).

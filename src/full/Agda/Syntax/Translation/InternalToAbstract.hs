@@ -89,6 +89,7 @@ import Agda.Utils.Impossible
 
 
 -- | Like @reify@ but instantiates blocking metas, useful for reporting.
+{-# INLINABLE reifyUnblocked #-}
 reifyUnblocked :: Reify i => i -> TCM (ReifiesTo i)
 reifyUnblocked t = locallyTCState stInstantiateBlocking (const True) $ reify t
 
@@ -108,6 +109,7 @@ apps e = elims e . map' I.Apply
 
 {-# SPECIALIZE nelims :: Expr -> [I.Elim' (Named_ Expr)] -> TCM Expr #-}
 -- | Drops hidden arguments unless --show-implicit.
+{-# INLINABLE nelims #-}
 nelims :: MonadReify m => Expr -> [I.Elim' (Named_ Expr)] -> m Expr
 nelims e [] = return e
 nelims e (I.IApply x y r : es) =
@@ -129,6 +131,7 @@ nelims e (I.Proj o          d : es) | isSelf e  = nelims (A.Proj ProjPrefix $ un
   nelims (A.App defaultAppInfo_ e (defaultNamedArg $ A.Proj o $ unambiguous d)) es
 
 {-# SPECIALIZE nelimsProjPrefix :: Expr -> QName -> [I.Elim' (Named_ Expr)] -> TCM Expr #-}
+{-# INLINABLE nelimsProjPrefix #-}
 nelimsProjPrefix :: MonadReify m => Expr -> QName -> [I.Elim' (Named_ Expr)] -> m Expr
 nelimsProjPrefix e d es =
   nelims (A.App defaultAppInfo_ (A.Proj ProjPrefix $ unambiguous d) $ defaultNamedArg e) es
@@ -142,6 +145,7 @@ isSelf = \case
 
 {-# SPECIALIZE elims :: Expr -> [I.Elim' Expr] -> TCM Expr #-}
 -- | Drops hidden arguments unless --show-implicit.
+{-# INLINABLE elims #-}
 elims :: MonadReify m => Expr -> [I.Elim' Expr] -> m Expr
 elims e = nelims e . map' (fmap unnamed)
 
@@ -241,6 +245,7 @@ instance Reify DisplayTerm where
 --   tries to rewrite @f vs@ with a display form for @f@.
 --   If successful, reifies the resulting display term,
 --   otherwise, does @fallback@.
+{-# INLINABLE reifyDisplayForm #-}
 reifyDisplayForm :: MonadReify m => QName -> I.Elims -> m A.Expr -> m A.Expr
 reifyDisplayForm f es fallback =
   ifNotM displayFormsEnabled fallback $ {- else -}
@@ -441,6 +446,7 @@ instance Reify Term where
   reify v = reifyTerm True v; {-# INLINE reify #-}
 
 {-# SPECIALIZE reifyPathPConstAsPath :: QName -> Elims -> TCM (QName, Elims) #-}
+{-# INLINABLE reifyPathPConstAsPath #-}
 reifyPathPConstAsPath :: MonadReify m => QName -> Elims -> m (QName, Elims)
 reifyPathPConstAsPath x es@[I.Apply l, I.Apply t, I.Apply lhs, I.Apply rhs] = do
    reportSLn "reify.def" 100 $ "reifying def path " ++! show (x,es)
@@ -463,6 +469,7 @@ reifyPathPConstAsPath x es = return (x,es)
 {-# SPECIALIZE tryReifyAsLetBinding :: Term -> TCM Expr -> TCM Expr #-}
 -- | Check if the term matches an existing let-binding, in that case use the corresponding variable,
 --   otherwise reify using the continuation.
+{-# INLINABLE tryReifyAsLetBinding #-}
 tryReifyAsLetBinding :: MonadReify m => Term -> m Expr -> m Expr
 tryReifyAsLetBinding v fallback = ifM (not <$> viewTC eFoldLetBindings) fallback $ do
   letBindings <- do
@@ -475,6 +482,7 @@ tryReifyAsLetBinding v fallback = ifM (not <$> viewTC eFoldLetBindings) fallback
     []            -> fallback
 
 {-# SPECIALIZE reifyTerm :: Bool -> Term -> TCM Expr #-}
+{-# INLINABLE reifyTerm #-}
 reifyTerm ::
       forall m. MonadReify m
    => Bool           -- ^ Try to expand away anonymous definitions?
@@ -1111,6 +1119,7 @@ stripImplicits toKeep params ps = do
 {-# SPECIALIZE blankNotInScope :: Expr -> TCM Expr #-}
 -- | @blankNotInScope e@ replaces variables in expression @e@ with @_@
 -- if they are currently not in scope.
+{-# INLINABLE blankNotInScope #-}
 blankNotInScope :: (MonadTCEnv m, MonadDebug m, BlankVars a) => a -> m a
 blankNotInScope e = do
   ctxNames <- getContextNames

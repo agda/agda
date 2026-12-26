@@ -87,6 +87,7 @@ scopeWarning = withCallerCallStack scopeWarning'
 -- * General operations
 ---------------------------------------------------------------------------
 
+{-# INLINABLE isDatatypeModule #-}
 isDatatypeModule :: ReadTCState m => A.ModuleName -> m (Maybe DataOrRecordModule)
 isDatatypeModule m = do
    scopeDatatypeModule . Map.findWithDefault __IMPOSSIBLE__ m <$> useScope scopeModules
@@ -143,6 +144,7 @@ withContextPrecedence :: ReadTCState m => Precedence -> m a -> m a
 withContextPrecedence p =
   locallyTCState (stScope . scopePrecedence) $ pushPrecedence p
 
+{-# INLINABLE getLocalVars #-}
 getLocalVars :: ReadTCState m => m LocalVars
 getLocalVars = useScope scopeLocals
 
@@ -210,11 +212,13 @@ bindVarsToBind = do
   printLocals 30 "bound variables:"
   modifyScope $ setVarsToBind []
 
+{-# INLINABLE annotateDecls #-}
 annotateDecls :: ReadTCState m => m [A.Declaration] -> m (Maybe A.Declaration)
 annotateDecls m = do
   forMM (List1.nonEmpty <$> m) \ ds1 -> do
     getScope <&> (`A.ScopedDecl` ds1)
 
+{-# INLINABLE annotateExpr #-}
 annotateExpr :: ReadTCState m => m A.Expr -> m A.Expr
 annotateExpr m = do
   e <- m

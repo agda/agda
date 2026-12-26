@@ -76,6 +76,7 @@ setFoldl step start = List.foldl' step start . Set.toAscList
 -- setFoldl = Set.foldl'
 
 -- | Floyd-Warshall algorithm.
+{-# INLINABLE transClos #-}
 transClos :: forall n a . (Ord n, Dioid a) => Graph.Graph n a -> Graph.Graph n a
 transClos g = setFoldl step g $ allNodes ns
   where
@@ -316,6 +317,7 @@ addEdge e@(Edge src dest l) gs =
   in insertEdge e (Graph.unionsWith meet $ gsSrc ++ gsDest) : gsNotDest
 
 -- | Reflexive closure.  Add edges @0 -> n -> n -> oo@ for all nodes @n@.
+{-# INLINABLE reflClos #-}
 reflClos :: (Ord r, Ord f, Dioid a) => Set (Node r f) -> Graph r f a -> Graph r f a
 reflClos ns g = setFoldl step g ns' where
     -- have at least the nodes in @ns@
@@ -402,6 +404,7 @@ edgeFromConstraint (Constraint lexp cmp rexp) =
   in Edge leftNode rightNode (Label cmp $ m - n)
 
 -- | Build a graph from list of simplified constraints.
+{-# INLINABLE graphFromConstraints #-}
 graphFromConstraints :: (Ord rigid, Ord flex) => [Constraint' rigid flex] -> Graph rigid flex Label
 graphFromConstraints cs =
   let -- convert to edges
@@ -433,6 +436,7 @@ type Error = TCM Doc
 
 type CTrans r f = Constraint' r f -> Either Error [Constraint' r f]
 
+{-# INLINABLE simplify1 #-}
 simplify1 :: (Pretty f, Pretty r, Eq r)
   => CTrans r f
   -> CTrans r f
@@ -446,6 +450,7 @@ type Hyp = Constraint
 type Hyp' = Constraint'
 type HypGraph r f = Graph r f Label
 
+{-# INLINABLE hypGraph #-}
 hypGraph :: (Ord rigid, Ord flex, Pretty rigid, Pretty flex) =>
   Set rigid -> [Hyp' rigid flex] -> Either Error (HypGraph rigid flex)
 hypGraph is hyps0 = do
@@ -489,6 +494,7 @@ simplifyWithHypotheses hg cons = concat <$> mapM (simplify1 test) cons
 
 type ConGraph r f = Graph r f Label
 
+{-# INLINABLE constraintGraph #-}
 constraintGraph ::
   (Ord r, Ord f, Pretty r, Pretty f) =>
   [Constraint' r f] -> HypGraph r f -> Either Error (ConGraph r f)
@@ -675,6 +681,7 @@ largest hg ns
      Return these edges as a map from target notes to a list of edges.
      We assume the graph is reflexive-transitive.
  -}
+{-# INLINABLE commonSuccs #-}
 commonSuccs :: (Ord r, Ord f) =>
                Graph r f a -> [Node r f] -> Map (Node r f) [Edge' r f a]
 commonSuccs hg srcs = intersectAll $ map (buildmap . outgoing hg) srcs
@@ -689,6 +696,7 @@ commonSuccs hg srcs = intersectAll $ map (buildmap . outgoing hg) srcs
      Return these edges as a map from target notes to a list of edges.
      We assume the graph is reflexive-transitive.
  -}
+{-# INLINABLE commonPreds #-}
 commonPreds :: (Ord r, Ord f) => Graph r f a -> [Node r f] -> Map (Node r f) [Edge' r f a]
 commonPreds hg tgts = intersectAll $  map (buildmap . incoming hg) tgts
   where
@@ -857,6 +865,7 @@ glb hg a1 a2 =
       Nothing -- TODO!
 -}
 
+{-# INLINABLE findRigidBelow #-}
 findRigidBelow :: (Ord r, Ord f) => HypGraph r f -> (SizeExpr' r f) -> Maybe (SizeExpr' r f)
 findRigidBelow hg (Rigid i m) | m < 0 = do
   let v     = NodeRigid i

@@ -46,6 +46,7 @@ import Agda.Utils.Impossible
 -- | Split a given Pi 'Type' until you reach the given named argument,
 -- returning the number of arguments skipped to reach the right plicity
 -- and name.
+{-# INLINABLE splitImplicitBinderT #-}
 splitImplicitBinderT :: HasRange a => NamedArg a -> Type -> TCM (Telescope, Type)
 splitImplicitBinderT narg ty = do
   -- Split off any invisible arguments at the front (so if the first

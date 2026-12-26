@@ -826,6 +826,7 @@ abstractArgs args x = abstract tel x
 
 -- | If @permute π : [a]Γ -> [a]Δ@, then @applySubst (renaming _ π) : Term Γ -> Term Δ@
 --   Assumes that π works on de Bruijn _indices_.
+{-# INLINABLE renaming #-}
 renaming :: forall a. DeBruijn a => Impossible -> Permutation -> Substitution' a
 renaming err p = prependS err gamma $ raiseS $ size p
   where
@@ -835,6 +836,7 @@ renaming err p = prependS err gamma $ raiseS $ size p
 
 -- | If @permute π : [a]Γ -> [a]Δ@, then @applySubst (renamingR π) : Term Δ -> Term Γ@
 --   Assumes that π works on de Bruijn _levels_.
+{-# INLINABLE renamingR #-}
 renamingR :: DeBruijn a => Permutation -> Substitution' a
 renamingR p@(Perm n is) = xs ++# raiseS n
   where
@@ -874,6 +876,7 @@ data AnySubstitution = AnySub
 --   any of the variables in the set are mapped to non-variable terms.
 --   Variables not in the set are strengthened-away.
 --   Returns a polymorphic substitution.
+{-# INLINABLE toRenOn #-}
 toRenOn :: DeBruijn a => VarSet -> Substitution' a -> Maybe AnySubstitution
 toRenOn vars rho = go 0 rho
   where
@@ -1145,6 +1148,7 @@ instance Subst RewriteHead where
     deBruijnView $ lookupS rho x
 
 -- | Substitution on local rewrite rules is partial.
+{-# INLINABLE applySubstLocalRewrite #-}
 applySubstLocalRewrite :: DeBruijn a
   => Substitution' a -> RewriteRule -> Maybe RewriteRule
 applySubstLocalRewrite rho rew@(RewriteRule gamma f ps rhs b) =
@@ -1901,12 +1905,14 @@ funSort :: Bool -> Sort -> Sort -> Sort
 funSort hasLevelUniv a b = fromRight (const $ FunSort a b) $ funSort' hasLevelUniv a b
 
 {-# SPECIALISE funSortM' :: Sort -> Sort -> TCM (Either Blocker Sort) #-}
+{-# INLINABLE funSortM' #-}
 funSortM' :: HasOptions m => Sort -> Sort -> m (Either Blocker Sort)
 funSortM' a b = do
   hasLevelUniv <- isLevelUniverseEnabled
   return $ funSort' hasLevelUniv a b
 
 {-# SPECIALISE funSortM :: Sort -> Sort -> TCM Sort #-}
+{-# INLINABLE funSortM #-}
 funSortM :: HasOptions m => Sort -> Sort -> m Sort
 funSortM a b = do
   hasLevelUniv <- isLevelUniverseEnabled

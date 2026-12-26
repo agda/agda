@@ -29,6 +29,7 @@ import Agda.Utils.Impossible
 
 import Agda.Version (docsUrl)
 
+{-# INLINABLE sayWhere #-}
 sayWhere :: MonadPretty m => HasRange a => a -> m Doc -> m Doc
 sayWhere x d = prettyTCM (getRange x) $$ d
 

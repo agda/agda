@@ -44,6 +44,7 @@ import Agda.Utils.Impossible
 --
 -- 'flattenTel' is lazy in both the spine and values of
 -- the resulting list.
+{-# INLINABLE flattenTel #-}
 flattenTel :: TermSubst a => Tele (Dom a) -> [Dom a]
 flattenTel tel = loop (size tel) tel
   where
@@ -131,6 +132,7 @@ teleArgs = map' argFromDom . teleDoms
 -- | Convert a telescope to a list of 'Dom' in left-to-right order:
 --
 --   @teleDoms ((a : A) (b : B a) {c : C}) = [a, b, {c}] = [2, 1, {0}]@
+{-# INLINABLE teleDoms #-}
 teleDoms :: (DeBruijn a) => Tele (Dom t) -> [Dom a]
 teleDoms tel = zipWith (\ i dom -> deBruijnVar i <$ dom) (downFrom $ size l) l
   where l = telToList tel
@@ -440,6 +442,7 @@ telViewUpTo n t = telViewUpTo' n (const True) t
 -- | @telViewUpTo' n p t@ takes off $t$
 --   the first @n@ (or arbitrary many if @n < 0@) function domains
 --   as long as they satify @p@.
+{-# INLINABLE telViewUpTo' #-}
 telViewUpTo' :: (MonadReduce m, MonadAddContext m) => Int -> (Dom Type -> Bool) -> Type -> m TelView
 telViewUpTo' 0 p t = return $ TelV EmptyTel t
 telViewUpTo' n p t = do
@@ -460,6 +463,7 @@ telViewUpTo' n p t = do
 
 -- | Returns Nothing if there are invalidated local rewrite rules present in
 --   the telescope
+{-# INLINABLE safeTelViewUpTo' #-}
 safeTelViewUpTo' :: (MonadReduce m, MonadAddContext m)
   => Int -> (Dom Type -> Bool) -> Type -> MaybeT m TelView
 safeTelViewUpTo' n p t = do
@@ -475,6 +479,7 @@ telViewPath = telViewUpToPath (-1)
 --   the first @n@ (or arbitrary many if @n < 0@) function domains or Path types.
 --
 -- @telViewUpToPath n t = fst <$> telViewUpToPathBoundary' n t@
+{-# INLINABLE telViewUpToPath #-}
 telViewUpToPath :: PureTCM m => Int -> Type -> m TelView
 telViewUpToPath n t = if n == 0 then done t else do
   pathViewAsPi t >>= \case
@@ -542,6 +547,7 @@ deriving instance (Pretty x, Pretty a) => Pretty (Boundary' x a)
 --
 -- Useful to reconstruct IApplyP patterns after teleNamedArgs Γ.
 --
+{-# INLINABLE telViewUpToPathBoundary' #-}
 telViewUpToPathBoundary' :: PureTCM m => Int -> Type -> m (TelView, Boundary)
 telViewUpToPathBoundary' n t = if n == 0 then done t else do
   pathViewAsPi' t >>= \case
@@ -667,6 +673,7 @@ telView'UpToPath n t = if n == 0 then done else do
 telView'Path :: Type -> TCM TelView
 telView'Path = telView'UpToPath (-1)
 
+{-# INLINABLE isPath #-}
 isPath :: PureTCM m => Type -> m (Maybe (Dom Type, Abs Type))
 isPath t = ifPath t (\a b -> return $ Just (a,b)) (const $ return Nothing)
 
@@ -679,6 +686,7 @@ ifPathB t yes no = ifPathEndpointsB t (\ (a, b) _ -> yes a b) no
 
 -- | Like 'ifPathB', but also pass the endpoints @(x, y)@ of the
 --   path type @PathP A x y@ to the first continuation.
+{-# INLINABLE ifPathEndpointsB #-}
 ifPathEndpointsB :: PureTCM m => Type -> ((Dom Type, Abs Type) -> (Term, Term) -> m a) -> (Blocked Type -> m a) -> m a
 ifPathEndpointsB t yes no = ifBlocked t
   (\b t -> no $ Blocked b t)
@@ -692,6 +700,7 @@ ifNotPathB = flip . ifPathB
 telePatterns :: DeBruijn a => Telescope -> Boundary -> [NamedArg (Pattern' a)]
 telePatterns = telePatterns' teleNamedArgs
 
+{-# INLINABLE telePatterns' #-}
 telePatterns' :: DeBruijn a =>
                 (forall a. (DeBruijn a) => Telescope -> [NamedArg a]) -> Telescope -> Boundary -> [NamedArg (Pattern' a)]
 telePatterns' f tel (Boundary []) = f tel
@@ -706,6 +715,7 @@ telePatterns' f tel (Boundary boundary) = recurse $ f tel
 
 -- | Decomposing a function type.
 
+{-# INLINABLE mustBePi #-}
 mustBePi :: MonadReduce m => Type -> m (Dom Type, Abs Type)
 mustBePi t = ifNotPiType t __IMPOSSIBLE__ $ curry return
 
@@ -714,6 +724,7 @@ mustBePi t = ifNotPiType t __IMPOSSIBLE__ $ curry return
 ifPi :: MonadReduce m => Term -> (Dom Type -> Abs Type -> m a) -> (Term -> m a) -> m a
 ifPi t yes no = ifPiB t yes (no . ignoreBlocking)
 
+{-# INLINABLE ifPiB #-}
 ifPiB :: (MonadReduce m) => Term -> (Dom Type -> Abs Type -> m a) -> (Blocked Term -> m a) -> m a
 ifPiB t yes no = ifBlocked t
   (\b t -> no $ Blocked b t) -- Pi type is never blocked
@@ -721,6 +732,7 @@ ifPiB t yes no = ifBlocked t
     Pi a b -> yes a b
     _      -> no $ NotBlocked nb t)
 
+{-# INLINABLE ifPiTypeB #-}
 ifPiTypeB :: (MonadReduce m) => Type -> (Dom Type -> Abs Type -> m a) -> (Blocked Type -> m a) -> m a
 ifPiTypeB (El s t) yes no = ifPiB t yes (\bt -> no $ El s <$> bt)
 
@@ -739,6 +751,7 @@ ifNotPi = flip . ifPi
 ifNotPiType :: MonadReduce m => Type -> (Type -> m a) -> (Dom Type -> Abs Type -> m a) -> m a
 ifNotPiType = flip . ifPiType
 
+{-# INLINABLE ifNotPiOrPathType #-}
 ifNotPiOrPathType :: (MonadReduce tcm, HasBuiltins tcm) => Type -> (Type -> tcm a) -> (Dom Type -> Abs Type -> tcm a) -> tcm a
 ifNotPiOrPathType t no yes = do
   ifPiType t yes (\ t -> either (uncurry yes . fst) (const $ no t) =<< (pathViewAsPi'whnf <*> pure t))
@@ -746,6 +759,7 @@ ifNotPiOrPathType t no yes = do
 -- | Decompose a path type @PathP A x y@ into the function type
 --   @(i : I) → A i@ and the endpoints @(x, y)@.
 --   The endpoints are 'Nothing' if the type is a 'Dummy'.
+{-# INLINABLE shouldBePath #-}
 shouldBePath :: (PureTCM m, MonadBlock m, MonadTCError m) => Type -> m (Dom Type, Abs Type, Maybe (Term, Term))
 shouldBePath t = ifPathEndpointsB t
   (\ (a, b) xy -> return (a, b, Just xy))
@@ -753,6 +767,7 @@ shouldBePath t = ifPathEndpointsB t
     El _ Dummy{} -> return (__DUMMY_DOM__, Abs "x" __DUMMY_TYPE__, Nothing)
     t -> typeError $ ShouldBePath t)
 
+{-# INLINABLE shouldBePi #-}
 shouldBePi :: (PureTCM m, MonadBlock m, MonadTCError m) => Type -> m (Dom Type, Abs Type)
 shouldBePi t = ifPiTypeB t
   (curry return)

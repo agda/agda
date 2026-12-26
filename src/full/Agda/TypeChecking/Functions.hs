@@ -37,6 +37,7 @@ import Agda.Utils.Tuple ( first )
 --  This is used instead of special treatment of lambdas
 --  (which was unsound: Issue #121)
 
+{-# INLINABLE etaExpandClause #-}
 etaExpandClause :: PureTCM tcm => Clause -> tcm (Int, Clause)
 etaExpandClause clause = do
   case clause of

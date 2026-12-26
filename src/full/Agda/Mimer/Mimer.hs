@@ -93,6 +93,7 @@ import Agda.Mimer.Options
 -- | Entry point.
 --   Run Mimer on the given interaction point, returning the desired solution(s).
 --   Also debug prints timing statistics.
+{-# INLINABLE mimer #-}
 mimer :: MonadTCM tcm
   => Rewrite         -- ^ Degree of normalization of solution terms.
   -> InteractionId   -- ^ Hole to run on.

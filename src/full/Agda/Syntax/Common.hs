@@ -1400,6 +1400,7 @@ instance NFData Quantity where
   rnf (Quantity1 o) = rnf o
   rnf (Quantityω o) = rnf o
 
+{-# INLINABLE isQuantity0 #-}
 isQuantity0 :: LensQuantity a => a -> Bool
 isQuantity0 a = case getQuantity a of
   Quantity0{} -> True
@@ -1905,6 +1906,7 @@ shapeIrrelevantToIrrelevant :: Relevance -> Relevance
 shapeIrrelevantToIrrelevant ShapeIrrelevant{} = irrelevant
 shapeIrrelevantToIrrelevant rel = rel
 
+{-# INLINABLE prettyRelevance #-}
 prettyRelevance :: LensRelevance a => a -> Doc -> Doc
 prettyRelevance a = if lastMaybe (render d) == Just '.' then (d <>) else (d <+>)
   where
@@ -2383,6 +2385,7 @@ morePolarity' x y = case comparable x y of
   _    -> False
 
 -- | @splittablePolarity pol == False@ iff we cannot split on a variable of @pol@.
+{-# INLINABLE splittablePolarity #-}
 splittablePolarity :: LensModalPolarity a => a -> Bool
 splittablePolarity a = modPolarityAnn (getModalPolarity a) `morePolarity'` MixedPolarity
 

@@ -191,6 +191,7 @@ instance Plus (SizeExpr' r f) Offset (SizeExpr' r f) where
 type CTrans r f = Constraint' r f -> Maybe [Constraint' r f]
 
 -- | Returns 'Nothing' if the constraint is contradictory.
+{-# INLINABLE simplify1 #-}
 simplify1 :: (Eq r) => CTrans r f -> CTrans r f
 simplify1 test c = do
   let err = Nothing

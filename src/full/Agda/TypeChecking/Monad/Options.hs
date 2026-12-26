@@ -269,6 +269,7 @@ disableDisplayForms :: MonadTCEnv m => m a -> m a
 disableDisplayForms = localTC (set eDisplayFormsEnabled False)
 
 -- | Check if display forms are enabled.
+{-# INLINABLE displayFormsEnabled #-}
 displayFormsEnabled :: MonadTCEnv m => m Bool
 displayFormsEnabled = viewTC eDisplayFormsEnabled
 
@@ -433,12 +434,14 @@ isTwoLevelEnabled = (optTwoLevel || (isJust . optCubical)) <$> pragmaOptions
 hasUniversePolymorphism :: HasOptions m => m Bool
 hasUniversePolymorphism = optUniversePolymorphism <$> pragmaOptions
 
+{-# INLINABLE showImplicitArguments #-}
 showImplicitArguments :: HasOptions m => m Bool
 showImplicitArguments = optShowImplicit <$> pragmaOptions
 
 showGeneralizedArguments :: HasOptions m => m Bool
 showGeneralizedArguments = optShowGeneralized <$> pragmaOptions
 
+{-# INLINABLE showIrrelevantArguments #-}
 showIrrelevantArguments :: HasOptions m => m Bool
 showIrrelevantArguments = optShowIrrelevant <$> pragmaOptions
 
@@ -486,6 +489,7 @@ maxInversionDepth = optInversionMaxDepth <$> pragmaOptions
 
 -- | Returns the 'Language' currently in effect.
 
+{-# INLINABLE getLanguage #-}
 getLanguage :: HasOptions m => m Language
 getLanguage = do
   opts <- pragmaOptions

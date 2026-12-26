@@ -162,6 +162,7 @@ primIMax' = do
   primIBin IZero IOne
 
 -- | A helper for evaluating @max@ on the interval in TCM&co.
+{-# INLINABLE imax #-}
 imax :: HasBuiltins m => m Term -> m Term -> m Term
 imax x y = do
   x' <- x
@@ -169,6 +170,7 @@ imax x y = do
   intervalUnview (IMax (argN x') (argN y'))
 
 -- | A helper for evaluating @min@ on the interval in TCM&co.
+{-# INLINABLE imin #-}
 imin :: HasBuiltins m => m Term -> m Term -> m Term
 imin x y = do
   x' <- x
@@ -250,6 +252,7 @@ data TermPosition
 -- * when the formula @φ@ is i1, in which case we reduce to @t@;
 -- * when we're under an @unglue@, i.e. in 'Eliminated' 'TermPosition', in which case
 --   we reduce to @a@.
+{-# INLINABLE headStop #-}
 headStop :: PureTCM m => TermPosition -> m Term -> m Bool
 headStop tpos phi
   | Head <- tpos = do
@@ -351,6 +354,7 @@ decomposeInterval t = do
 -- | Decompose an interval expression @φ : I@ into a set of possible
 -- assignments for the variables mentioned in @φ@, together any leftover
 -- neutral terms that could not be put into 'IntervalView' form.
+{-# INLINABLE decomposeInterval' #-}
 decomposeInterval' :: HasBuiltins m => Term -> m [(IntMap BoolSet, [Term])]
 decomposeInterval' t = do
   view   <- intervalView'
@@ -397,6 +401,7 @@ reduce2Lam t = do
 -- * The type we're an extension of
 -- * The extent
 -- * The partial element.
+{-# INLINABLE isCubicalSubtype #-}
 isCubicalSubtype :: PureTCM m => Type -> m (Maybe (Term, Term, Term, Term))
 isCubicalSubtype t = do
   t <- reduce t

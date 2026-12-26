@@ -27,12 +27,14 @@ import Agda.Utils.Monad
 --   Otherwise, at the end, take all new metavariables of
 --   type level for which the only constraints are upper bounds on the
 --   level, and instantiate them to the lowest level.
+{-# INLINABLE defaultOpenLevelsToZero #-}
 defaultOpenLevelsToZero :: (PureTCM m, MonadMetaSolver m) => m a -> m a
 defaultOpenLevelsToZero f = ifNotM (optCumulativity <$> pragmaOptions) f $ do
   (result, newMetas) <- metasCreatedBy f
   defaultLevelsToZero (openMetas newMetas)
   return result
 
+{-# INLINABLE defaultLevelsToZero #-}
 defaultLevelsToZero ::
   forall m. (PureTCM m, MonadMetaSolver m) => LocalMetaStore -> m ()
 defaultLevelsToZero xs = loop =<< openLevelMetas (MapS.keys xs)

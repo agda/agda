@@ -209,6 +209,7 @@ instance Pretty a => Pretty (Case a) where
       prEta Nothing = []
       prEta (Just (c, cc)) = [("eta" <+> pretty c <+> "->") <?> pretty cc]
 
+{-# INLINABLE prettyMap_ #-}
 prettyMap_ :: (Pretty k, Pretty v) => Map k v -> [Doc]
 prettyMap_ = map prettyAssign . Map.toList
 
