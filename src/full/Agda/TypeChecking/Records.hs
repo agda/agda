@@ -197,6 +197,7 @@ isRecord r = do
 
 -- | Get the definition for a record. Throws an exception if the name
 --   does not refer to a record or the record is abstract.
+{-# INLINABLE getRecordDef #-}
 getRecordDef :: (HasCallStack, HasConstInfo m, ReadTCState m, MonadError TCErr m) => QName -> m RecordData
 getRecordDef r = fromMaybeM err $ isRecord r
   where err = typeError $ ShouldBeRecordType (El __DUMMY_SORT__ $ Def r [])
@@ -263,6 +264,7 @@ isRecordType t = either (const Nothing) Just <$> tryRecordType t
 --   Succeeds only if type is not blocked by a meta var.
 --   If yes, return its name, parameters, and definition.
 --   If no, return the reduced type (unless it is blocked).
+{-# INLINABLE tryRecordType #-}
 tryRecordType :: (HasCallStack, PureTCM m) => Type -> m (Either (Blocked Type) (QName, Args, RecordData))
 tryRecordType t = ifBlocked t (\ m a -> return $ Left $ Blocked m a) $ \ nb t -> do
   let no = return $ Left $ NotBlocked nb t
@@ -274,6 +276,7 @@ tryRecordType t = ifBlocked t (\ m a -> return $ Left $ Blocked m a) $ \ nb t ->
 
 -- | Get the original projection info for name.
 {-# SPECIALIZE origProjection :: HasCallStack => QName -> TCM (QName, Definition, Maybe Projection) #-}
+{-# INLINABLE origProjection #-}
 origProjection ::  (HasCallStack, HasConstInfo m) => QName -> m (QName, Definition, Maybe Projection)
 origProjection f = do
   def <- getConstInfo f
@@ -294,6 +297,7 @@ origProjection f = do
 --   Precondition: @t@ is reduced.
 --
 --   See also: 'Agda.TypeChecking.Datatypes.getConType'
+{-# INLINABLE getDefType #-}
 getDefType :: PureTCM m => QName -> Type -> m (Maybe Type)
 getDefType f t = do
   -- Andreas, Issue #1973: we need to take the original projection
@@ -356,6 +360,7 @@ getDefType f t = do
 --   the type of the projected value.
 --   The given type should either be a record type or a type eligible for
 --   the principal argument of a projection-like function.
+{-# INLINABLE shouldBeProjectible #-}
 shouldBeProjectible :: (PureTCM m, MonadTCError m, MonadBlock m)
                     => Term -> Type -> ProjOrigin -> QName -> m Type
 -- shouldBeProjectible t f = maybe failure return =<< projectionType t f
@@ -425,6 +430,7 @@ typeElims a self (e : es) = do
 eliminateType :: (PureTCM m) => m Empty -> Term -> Type -> Elims -> m Type
 eliminateType err = eliminateType' err . applyE
 
+{-# INLINABLE eliminateType' #-}
 eliminateType' :: (PureTCM m) => m Empty -> (Elims -> Term) -> Type -> Elims -> m Type
 eliminateType' err hd t [] = return t
 eliminateType' err hd t (e : es) = case e of
@@ -445,6 +451,7 @@ eliminateType' err hd t (e : es) = case e of
 -- unless the current quantity is \"erased\".
 {-# SPECIALIZE isEtaRecord :: HasCallStack => QName -> TCM Bool #-}
 {-# SPECIALIZE isEtaRecord :: HasCallStack => QName -> ReduceM Bool #-}
+{-# INLINABLE isEtaRecord #-}
 isEtaRecord :: (HasCallStack, HasConstInfo m) => QName -> m Bool
 isEtaRecord r = do
   isRecord r >>= \case
@@ -462,6 +469,7 @@ isEtaCon :: (HasCallStack, HasConstInfo m) => QName -> m Bool
 isEtaCon c = isJust <$> isEtaRecordConstructor c
 
 -- | Going under one of these does not count as a decrease in size for the termination checker.
+{-# INLINABLE isEtaOrCoinductiveRecordConstructor #-}
 isEtaOrCoinductiveRecordConstructor :: (HasCallStack, HasConstInfo m) => QName -> m Bool
 isEtaOrCoinductiveRecordConstructor c =
   caseMaybeM (isRecordConstructor c) (return False) $ \ (_, def) ->
@@ -474,6 +482,7 @@ isInductiveRecord :: (HasCallStack, HasConstInfo m) => QName -> m Bool
 isInductiveRecord r = maybe False ((Just CoInductive /=) . _recInduction) <$> isRecord r
 
 -- | Check if a type is an eta expandable record and return the record identifier and the parameters.
+{-# INLINABLE isEtaRecordType #-}
 isEtaRecordType :: (HasCallStack, HasConstInfo m)
   => Type
   -> m (Maybe (QName, Args))
@@ -486,6 +495,7 @@ isEtaRecordType a = case unEl a of
 -- | Check if a name refers to a record constructor.
 --   If yes, return record definition.
 --
+{-# INLINABLE isRecordConstructor #-}
 isRecordConstructor :: (HasCallStack, HasConstInfo m) => QName -> m (Maybe (QName, RecordData))
 isRecordConstructor c = getConstInfo' c >>= \case
   Left (SigUnknown err)     -> __IMPOSSIBLE_VERBOSE__ err
@@ -545,6 +555,7 @@ etaExpandBoundVar i = fmap (\ (delta, sigma, tau, _) -> (delta, sigma, tau)) <$>
 --
 --   Postcondition: @Δ = Γ₁, Γ', Γ₂[c Γ']@ and @Γ ⊢ σ : Δ@ and @Δ ⊢ τ : Γ@.
 
+{-# INLINABLE expandRecordVar #-}
 expandRecordVar :: PureTCM m => Int -> Telescope -> m (Maybe (Telescope, Substitution, Substitution, Telescope))
 expandRecordVar i gamma0 = do
   -- Get the context with last variable added last in list.
@@ -688,6 +699,7 @@ forceEtaExpandRecord :: (HasConstInfo m)
 forceEtaExpandRecord = etaExpandRecord' True
 
 -- | Eta-expand a value at the given record type.
+{-# INLINABLE etaExpandRecord' #-}
 etaExpandRecord' :: (HasConstInfo m)
   => Bool        -- ^ Force expansion, overriding '_recEtaEquality'?
   -> QName       -- ^ Name of record type.
@@ -712,6 +724,7 @@ etaExpandRecord_ :: HasConstInfo m
 etaExpandRecord_ = etaExpandRecord'_ False
 
 -- | Eta-expand a value at the given record type.
+{-# INLINABLE etaExpandRecord'_ #-}
 etaExpandRecord'_ :: HasConstInfo m
   => Bool        -- ^ Force expansion, overriding '_recEtaEquality'?
   -> QName       -- ^ Name of record type.
@@ -783,6 +796,7 @@ etaExpandRecord'_ forceEta r pars
 
 {-# SPECIALIZE etaContractRecord :: QName -> ConHead -> ConInfo -> Args -> TCM Term #-}
 {-# SPECIALIZE etaContractRecord :: QName -> ConHead -> ConInfo -> Args -> ReduceM Term #-}
+{-# INLINABLE etaContractRecord #-}
 etaContractRecord :: HasConstInfo m => QName -> ConHead -> ConInfo -> Args -> m Term
 etaContractRecord r c ci args = if all (not . usableModality) args then fallBack else do
   RecordData{ _recFields = xs } <- fromMaybe __IMPOSSIBLE__ <$> isRecord r
@@ -907,6 +921,7 @@ isSingletonType t = isSingletonType' False t mempty
 
 -- | Check whether a type has a unique inhabitant (irrelevant parts ignored).
 --   Can be blocked by a metavar.
+{-# INLINABLE isSingletonTypeModuloRelevance #-}
 isSingletonTypeModuloRelevance :: (PureTCM m, MonadBlock m) => Type -> m Bool
 isSingletonTypeModuloRelevance t = isJust <$!> isSingletonType' True t mempty
 
@@ -957,6 +972,7 @@ isSingletonType' regardIrrelevance t rs = do
 -- | Checks whether the given term (of the given type) is beta-eta-equivalent
 --   to a variable. Returns just the de Bruijn-index of the variable if it is,
 --   or nothing otherwise.
+{-# INLINABLE isEtaVar #-}
 isEtaVar :: forall m. PureTCM m => Term -> Type -> m (Maybe Int)
 isEtaVar u a = runMaybeT $ isEtaVarG u a Nothing []
   where

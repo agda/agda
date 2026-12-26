@@ -93,6 +93,7 @@ unwords1 = unwords . filter (not . null)
 
 -- | Append an @"s"@ to the second argument if the first has cardinality @/= 1@.
 
+{-# INLINABLE pluralS #-}
 pluralS :: Sized a => a -> String -> String
 pluralS xs = applyUnless (natSize xs == 1) (++ "s")
 

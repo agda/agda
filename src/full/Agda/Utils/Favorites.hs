@@ -91,10 +91,12 @@ insertCompared _ l IsDominated{}    = l
 
 -- | Compare, then insert accordingly.
 --   @insert a l = insertCompared a l (compareWithFavorites a l)@
+{-# INLINABLE insert #-}
 insert :: PartialOrd a => a -> Favorites a -> Favorites a
 insert a l = insertCompared a l (compareWithFavorites a l)
 
 -- | Insert all the favorites from the first list into the second.
+{-# INLINABLE union #-}
 union :: PartialOrd a => Favorites a -> Favorites a -> Favorites a
 union (Favorites as) bs = List.foldr insert bs as
 
@@ -103,6 +105,7 @@ union (Favorites as) bs = List.foldr insert bs as
 --   contains equal elements, since earlier seen elements
 --   are favored over later seen equals.
 --   The first element of the list is seen first.
+{-# INLINABLE fromList #-}
 fromList :: PartialOrd a => [a] -> Favorites a
 fromList = List.foldl' (flip insert) empty
 

@@ -241,12 +241,14 @@ withoutModuleCheckpoints :: (ReadTCState m) => m a -> m a
 withoutModuleCheckpoints = locallyTCState stModuleCheckpoints (const ModuleCheckpointsTop)
 
 {-# SPECIALIZE checkpointSubstitution :: CheckpointId -> TCM Substitution #-}
+{-# INLINABLE checkpointSubstitution #-}
 -- | Get the substitution from the context at a given checkpoint to the current context.
 checkpointSubstitution :: MonadTCEnv tcm => CheckpointId -> tcm Substitution
 checkpointSubstitution = maybe __IMPOSSIBLE__ return <=< checkpointSubstitution'
 
 {-# SPECIALIZE checkpointSubstitution' :: CheckpointId -> TCM (Maybe Substitution) #-}
 -- | Get the substitution from the context at a given checkpoint to the current context.
+{-# INLINABLE checkpointSubstitution' #-}
 checkpointSubstitution' :: MonadTCEnv tcm => CheckpointId -> tcm (Maybe Substitution)
 checkpointSubstitution' chkpt = viewTC (eCheckpoints . key chkpt)
 
@@ -262,6 +264,7 @@ getModuleCheckpoint mname (ModuleCheckpointsSection chkpts siblings chkid)
 --   and @Γm@ is the module parameter telescope of module @m@.
 --
 --   Returns @Nothing@ in case the we don't have a checkpoint for @m@.
+{-# INLINABLE getModuleParameterSub #-}
 getModuleParameterSub :: (MonadTCEnv m, ReadTCState m) => ModuleName -> m (Maybe Substitution)
 getModuleParameterSub m = do
   chkpt <- getModuleCheckpoint m <$> useTC stModuleCheckpoints
@@ -611,6 +614,7 @@ mapAbstraction_
 mapAbstraction_ = mapAbstraction __DUMMY_DOM__
 
 {-# SPECIALIZE getLetBindings :: TCM [(Name, LetBinding)] #-}
+{-# INLINABLE getLetBindings #-}
 getLetBindings :: MonadTCEnv tcm => tcm [(Name, LetBinding)]
 getLetBindings = do
   bs <- viewTC eLetBindings
@@ -625,9 +629,11 @@ defaultAddLetBinding' isAxiom o x v t ret = do
     vt <- makeOpen $ LetBinding isAxiom o v t
     localTC (over eLetBindings (Map.insert x vt)) ret
 
+{-# INLINABLE unsafeRule #-}
 unsafeRule :: (MonadWarning m) => RewriteSource -> IllegalRewriteRuleReason -> MaybeT m ()
 unsafeRule s reason = lift $ warning $ IllegalRewriteRule (defName <$> s) reason
 
+{-# INLINABLE illegalRule #-}
 illegalRule :: (MonadWarning m) => RewriteSource -> IllegalRewriteRuleReason -> MaybeT m a
 illegalRule s reason = do
   unsafeRule s reason
@@ -661,6 +667,7 @@ removeLetBindingsFrom x = localTC (over eLetBindings (fst . Map.split x))
 
 -- | Get the current context.
 {-# SPECIALIZE getContext :: TCM Context #-}
+{-# INLINABLE getContext #-}
 getContext :: MonadTCEnv m => m Context
 getContext = viewTC eContext
 
@@ -674,6 +681,7 @@ getContextVars :: (MonadTCEnv m) => m [(Int, Dom Name)]
 getContextVars = contextVars <$> getContext
 
 {-# SPECIALIZE getContextVars' :: TCM [(Int, Dom Name)] #-}
+{-# INLINABLE getContextVars' #-}
 getContextVars' :: (MonadTCEnv m) => m [(Int, Dom Name)]
 getContextVars' = contextVars' <$> getContext
 
@@ -687,6 +695,7 @@ contextVars' = cxWithIndex mkVar
 
 -- | Generate @[var (n - 1), ..., var 0]@ for all bound variables in the context.
 {-# SPECIALIZE getContextArgs :: TCM Args #-}
+{-# INLINABLE getContextArgs #-}
 getContextArgs :: (MonadTCEnv m) => m Args
 getContextArgs = contextArgs <$> getContext
 
@@ -703,6 +712,7 @@ contextTerms = map' unArg . contextArgs
 
 -- | Get the current context as a 'Telescope'.
 {-# SPECIALIZE getContextTelescope :: TCM Telescope #-}
+{-# INLINABLE getContextTelescope #-}
 getContextTelescope :: (MonadTCEnv m) => m Telescope
 getContextTelescope = contextToTel <$> getContext
 
@@ -715,10 +725,12 @@ contextToTel = go EmptyTel
 
 -- | Get the names of all declarations in the context.
 {-# SPECIALIZE getContextNames :: TCM [Name] #-}
+{-# INLINABLE getContextNames #-}
 getContextNames :: (MonadTCEnv m) => m [Name]
 getContextNames = contextNames <$> getContext
 
 {-# SPECIALIZE getContextNames' :: TCM [Name] #-}
+{-# INLINABLE getContextNames' #-}
 getContextNames' :: (MonadTCEnv m) => m [Name]
 getContextNames' = contextNames' <$> getContext
 
@@ -734,10 +746,12 @@ lookupBV_ :: Nat -> Context -> Maybe ContextEntry
 lookupBV_ n ctx = raise (n + 1) <$> cxLookup n ctx
 
 {-# SPECIALIZE lookupBV' :: Nat -> TCM (Maybe ContextEntry) #-}
+{-# INLINABLE lookupBV' #-}
 lookupBV' :: MonadTCEnv m => Nat -> m (Maybe ContextEntry)
 lookupBV' n = lookupBV_ n <$> getContext
 
 {-# SPECIALIZE lookupBV :: Nat -> TCM ContextEntry #-}
+{-# INLINABLE lookupBV #-}
 lookupBV :: (MonadDebug m, MonadTCEnv m) => Nat -> m ContextEntry
 lookupBV n = do
   let failure = do
@@ -762,10 +776,12 @@ domOfBV :: (MonadDebug m, MonadTCEnv m) => Nat -> m (Dom Type)
 domOfBV n = ctxEntryDom <$> lookupBV n
 
 {-# SPECIALIZE typeOfBV :: Nat -> TCM Type #-}
+{-# INLINABLE typeOfBV #-}
 typeOfBV :: (MonadDebug m, MonadTCEnv m) => Nat -> m Type
 typeOfBV i = unDom <$> domOfBV i
 
 {-# SPECIALIZE nameOfBV' :: Nat -> TCM (Maybe Name) #-}
+{-# INLINABLE nameOfBV' #-}
 nameOfBV' :: (MonadTCEnv m) => Nat -> m (Maybe Name)
 nameOfBV' n = fmap ctxEntryName <$> lookupBV' n
 
@@ -777,6 +793,7 @@ nameOfBV n = ctxEntryName <$> lookupBV n
 --   variable the deBruijn index is returned and if it is a let bound variable
 --   its definition is returned.
 {-# SPECIALIZE getVarInfo :: Name -> TCM (Term, Dom Type) #-}
+{-# INLINABLE getVarInfo #-}
 getVarInfo :: (MonadDebug m, MonadFail m, MonadTCEnv m) => Name -> m (Term, Dom Type)
 getVarInfo x =
     do  ctx <- getContextVars'
@@ -804,6 +821,7 @@ getVarInfo x =
 -- | Change to a dummy context large enough for the given thing to be
 --   well-scoped
 --   (Very hacky, should only be used if there is no alternative)
+{-# INLINABLE inLargeEnoughContext #-}
 inLargeEnoughContext :: (ReadTCState m, MonadAddContext m, Free a)
   => a -> m b -> m b
 inLargeEnoughContext t c = do

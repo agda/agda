@@ -207,6 +207,7 @@ setBenchmarking b = modifyBenchmark $ mapBenchmarkOn $ const b
 --   Switch to new account.
 --   Return old account (if any).
 
+{-# INLINABLE switchBenchmarking #-}
 switchBenchmarking :: MonadBench m
   => Strict.Maybe (Account (BenchPhase m))      -- ^ Maybe new account.
   -> m (Strict.Maybe (Account (BenchPhase m)))  -- ^ Maybe old account.
@@ -239,6 +240,7 @@ billTo account m = ifNotM (isBenchmarkOn account <$> getsBenchmark benchmarkOn) 
   (liftIO . E.evaluate =<< m) `finally` switchBenchmarking old
 
 -- | Bill a CPS function to an account. Can't handle exceptions.
+{-# INLINABLE billToCPS #-}
 billToCPS :: MonadBench m => Account (BenchPhase m) -> ((b -> m c) -> m c) -> (b -> m c) -> m c
 billToCPS account f k = ifNotM (isBenchmarkOn account <$> getsBenchmark benchmarkOn) (f k) $ do
   -- Switch to new account.

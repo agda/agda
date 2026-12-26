@@ -13,6 +13,7 @@ import Agda.TypeChecking.Monad
 
 -- | Insert unsafeCoerce (in the form of 'TCoerce') everywhere it's needed in
 --   the right-hand side of a definition.
+{-# INLINABLE addCoercions #-}
 addCoercions :: HasConstInfo m => TTerm -> m TTerm
 addCoercions = coerceTop
   where
@@ -70,6 +71,7 @@ addCoercions = coerceTop
         TLet s e b     -> TLet s <$> softCoerce e <*> softCoerce b
         TCase x t d bs -> TCase x t <$> coerce d <*> mapM coerceAlt bs
 
+{-# INLINABLE funArity #-}
 funArity :: HasConstInfo m => TTerm -> m Nat
 funArity (TDef q)  = maybe 0 (fst . tLamView) <$> getTreeless q
 funArity (TCon q)  = erasedArity q
@@ -77,5 +79,6 @@ funArity (TPrim _) = return 3 -- max arity of any primitive
 funArity _         = return 0
 
 -- | The number of retained arguments after erasure.
+{-# INLINABLE erasedArity #-}
 erasedArity :: HasConstInfo m => QName -> m Nat
 erasedArity q = length . filter not <$> getErasedConArgs q

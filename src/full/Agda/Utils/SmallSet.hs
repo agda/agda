@@ -98,6 +98,7 @@ singleton :: SmallSetElement a => a -> SmallSet a
 singleton a = SmallSet $ bit (idx a)
 
 -- | Time O(1).
+{-# INLINABLE insert #-}
 insert :: SmallSetElement a => a -> SmallSet a -> SmallSet a
 insert a s = SmallSet $ theSmallSet s `setBit` idx a
 
@@ -121,6 +122,7 @@ intersection ::  SmallSet a -> SmallSet a -> SmallSet a
 intersection s t = SmallSet $ theSmallSet s .&. theSmallSet t
 
 -- | Time O(n).
+{-# INLINABLE union #-}
 union ::  SmallSet a -> SmallSet a -> SmallSet a
 union s t = SmallSet $ theSmallSet s .|. theSmallSet t
 

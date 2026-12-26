@@ -18,6 +18,7 @@ import Agda.Utils.Impossible
 -- | Get the name of the current module, if any.
 {-# SPECIALIZE currentModule :: TCM ModuleName #-}
 {-# SPECIALIZE currentModule :: ReduceM ModuleName #-}
+{-# INLINABLE currentModule #-}
 currentModule :: MonadTCEnv m => m ModuleName
 currentModule = viewTC eCurrentModule
 
@@ -35,6 +36,7 @@ getCurrentPath = do
 -- | Get the number of variables bound by anonymous modules.
 {-# SPECIALIZE getAnonymousVariables :: ModuleName -> TCM Nat #-}
 {-# SPECIALIZE getAnonymousVariables :: ModuleName -> ReduceM Nat #-}
+{-# INLINABLE getAnonymousVariables #-}
 getAnonymousVariables :: MonadTCEnv m => ModuleName -> m Nat
 getAnonymousVariables m = do
   ms <- viewTC eAnonymousModules

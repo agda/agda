@@ -1041,6 +1041,7 @@ trFillTel' flag delta phi args r = do
 
 
 
+{-# INLINABLE pathTelescope' #-}
 pathTelescope' :: forall m. (PureTCM m, MonadError (Closure Type) m)
   => Telescope  -- ^ Δ
   -> [Arg Term] -- ^ lhs : Δ
@@ -1219,6 +1220,7 @@ fromLType (LEl l t) = El (Type l) t
 lTypeLevel :: LType -> Level
 lTypeLevel (LEl l t) = l
 
+{-# INLINABLE toLType #-}
 toLType :: MonadReduce m => Type -> m (Maybe LType)
 toLType ty = do
   sort <- reduce $ getSort ty
@@ -1242,6 +1244,7 @@ fromCType :: CType -> Type
 fromCType (ClosedType s q) = El s (Def q [])
 fromCType (LType t) = fromLType t
 
+{-# INLINABLE toCType #-}
 toCType :: MonadReduce m => Type -> m (Maybe CType)
 toCType ty = do
   sort <- reduce $ getSort ty
@@ -1271,6 +1274,7 @@ instance Subst CType where
   applySubst rho (ClosedType s q) = ClosedType (applySubst rho s) q
   applySubst rho (LType t) = LType $ applySubst rho t
 
+{-# INLINABLE hcomp #-}
 hcomp :: (HasBuiltins m, MonadError TCErr m, MonadReduce m)
   => NamesT m Type
   -> [(NamesT m Term, NamesT m Term)]
@@ -1291,6 +1295,7 @@ hcomp ty sys u0 = do
   sys <- lam "i'" $ \ i -> combineSys l ty [(phi, u <@> i) | (phi,u) <- sys]
   pure tHComp <#> l <#> ty <#> pure face <@> pure sys <@> u0
 
+{-# INLINABLE transpSys #-}
 transpSys :: (HasBuiltins m, MonadError TCErr m, MonadReduce m) =>
                NamesT m (Abs Type) -- ty
                -> [(NamesT m Term, NamesT m Term)] -- sys

@@ -50,9 +50,11 @@ data Equality = Equal
 -- instance Reduce Equality where
 --   reduce' (Equal a u v) = Equal <$> reduce' a <*> reduce' u <*> reduce' v
 
+{-# INLINABLE eqConstructorForm #-}
 eqConstructorForm :: HasBuiltins m => Equality -> m Equality
 eqConstructorForm (Equal a u v) = Equal a <$> constructorForm u <*> constructorForm v
 
+{-# INLINABLE eqUnLevel #-}
 eqUnLevel :: (HasBuiltins m) => Equality -> m Equality
 eqUnLevel (Equal a u v) = Equal a <$> unLevel u <*> unLevel v
   where

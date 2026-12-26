@@ -421,6 +421,7 @@ projUseSizeLt q m = do
 --   projection. That is, it flat doesn't preserve either structural order
 --   or guardedness like other projections do.
 --   Andreas, 2012-06-09: the same applies to projections of recursive records.
+{-# INLINABLE isProjectionButNotCoinductive #-}
 isProjectionButNotCoinductive :: MonadTCM tcm => QName -> tcm Bool
 isProjectionButNotCoinductive qn = liftTCM $ do
   b <- isProjectionButNotCoinductive' qn
@@ -456,6 +457,7 @@ elimNotCoinductive e = case isProjElim e of
 --
 --      isCoinductiveProjection (Stream.tail) = return True
 --   @
+{-# INLINABLE isCoinductiveProjection #-}
 isCoinductiveProjection :: MonadTCM tcm => Bool -> QName -> tcm Bool
 isCoinductiveProjection mustBeRecursive q = liftTCM $ do
   reportSLn "term.guardedness" 40 $ "checking isCoinductiveProjection " ++! prettyShow q

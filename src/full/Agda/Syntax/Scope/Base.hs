@@ -360,6 +360,7 @@ instance InScope AbstractModule where
 -- | @inNameSpace@ selects either the name map or the module name map from
 --   a 'NameSpace'.  What is selected is determined by result type
 --   (using the dependent-type trickery).
+{-# INLINABLE inNameSpace #-}
 inNameSpace :: forall a. InScope a => NameSpace -> ThingsInScope a
 inNameSpace = case inScopeTag :: InScopeTag a of
   NameTag   -> nsNames
@@ -711,6 +712,7 @@ zipNameSpace fd fnps fm fs ns1 ns2 =
       }
 
 -- | Map monadic function over a namespace.
+{-# INLINABLE mapNameSpaceM #-}
 mapNameSpaceM :: Applicative m =>
   (NamesInScope   -> m NamesInScope  ) ->
   (ModulesInScope -> m ModulesInScope) ->
@@ -825,6 +827,7 @@ mapScopeM fd fm fs = updateScopeNameSpacesM $ AssocList.mapWithKeyM mapNS
 
 -- | Same as 'mapScopeM' but applies the same function to both the public and
 --   private name spaces.
+{-# INLINABLE mapScopeM_ #-}
 mapScopeM_ :: Applicative m =>
   (NamesInScope   -> m NamesInScope  ) ->
   (ModulesInScope -> m ModulesInScope) ->
@@ -901,6 +904,7 @@ allNamesInScope' s =
 --
 -- This is equivalent to @Map.lookup n . allNamesInScope'@, but more efficient
 -- when only a single name needs to be looked up.
+{-# INLINABLE findNameInScope #-}
 findNameInScope :: InScope a => C.Name -> Scope -> [(a, Access)]
 findNameInScope n s =
   [ (name, nameSpaceAccess nsId)
@@ -1351,6 +1355,7 @@ scopeAndParents scope = (current :) $! map' (scopeOfModule scope) (scopeParents 
 {-# SPECIALIZE findQNameInScope :: ScopeInfo -> C.QName -> Scope -> [(AbstractModule, Access)] #-}
 -- | Find a concrete, possibly qualified name in scope @s@.
 --   The qualifiers are resolved to modules whose public scopes are searched.
+{-# INLINABLE findQNameInScope #-}
 findQNameInScope :: forall a. InScope a => ScopeInfo -> C.QName -> Scope -> [(a, Access)]
 findQNameInScope scope q0 s = case q0 of
   C.QName x  -> findNameInScope x s
@@ -1376,6 +1381,7 @@ qualifierScopes scope x s = do
 --   through which @q@ resolves to some of @ys@.
 --
 --   Used to mark the qualifier @x@ as used for the unused-imports analysis.
+{-# INLINABLE scopeLookupQualifier #-}
 scopeLookupQualifier :: InScope a => C.QName -> [a] -> ScopeInfo -> [AbstractModule]
 scopeLookupQualifier q ys scope = case q of
   C.QName _  -> []

@@ -166,6 +166,7 @@ treelessPrimName p =
 
 
 -- | Definition bodies for primitive functions
+{-# INLINABLE primBody #-}
 primBody :: MonadTCError m => PrimitiveId -> m HS.Exp
 primBody s = maybe unimplemented (fromRight (hsVarUQ . HS.Ident) <$>) $ List.lookup s $
   [
@@ -328,5 +329,6 @@ primBody s = maybe unimplemented (fromRight (hsVarUQ . HS.Ident) <$>) $ List.loo
   hLam x t = FLam (setHiding Hidden defaultArgInfo) (Abs x t)
   nLam x t = FLam (setHiding NotHidden defaultArgInfo) (Abs x t)
 
+{-# INLINABLE noCheckCover #-}
 noCheckCover :: (HasBuiltins m, MonadReduce m) => QName -> m Bool
 noCheckCover q = (||) <$> isBuiltin q builtinNat <*> isBuiltin q builtinInteger

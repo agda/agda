@@ -139,6 +139,7 @@ bind' n f = do
 
 -- * Helpers to build lambda abstractions.
 
+{-# INLINABLE glam #-}
 glam :: Monad m
      => ArgInfo -> ArgName -> (NamesT m Term -> NamesT m Term) -> NamesT m Term
 glam info n f = FLam info <$> bind n (\ x -> f x)
@@ -151,6 +152,7 @@ ilam :: Monad m
     => ArgName -> (NamesT m Term -> NamesT m Term) -> NamesT m Term
 ilam n f = glam defaultIrrelevantArgInfo n f
 
+{-# INLINABLE pathLam #-}
 pathLam :: Monad m
         => ArgName -> (NamesT m Term -> NamesT m Term) -> NamesT m Term
 pathLam n f = ILam <$> bind n (\ x -> f x)
@@ -194,15 +196,18 @@ bindNArg (Arg i x:xs) f = toAbsN <$> bind x (\ x -> bindNArg xs (\ xs -> f ((Arg
 
 type Vars1 m = (forall b. (Subst b, DeBruijn b) => List1 (NamesT m b))
 
+{-# INLINABLE bindN1 #-}
 bindN1 :: Monad m
   => List1 ArgName -> (Vars1 m -> NamesT m a) -> NamesT m (AbsN a)
 bindN1 (x :| xs) f = toAbsN <$> bind x (\ x -> bindN xs (\ xs -> f (x :| xs)))
 
+{-# INLINABLE glamN #-}
 glamN :: (Monad m) => [Arg ArgName] -> (NamesT m Args -> NamesT m Term) -> NamesT m Term
 glamN [] f = f $ pure []
 glamN (Arg i n:ns) f = glam i n $ \ x -> glamN ns (\ xs -> f ((:) <$> (Arg i <$> x) <*> xs))
 
 
+{-# INLINABLE applyN #-}
 applyN :: ( Monad m
         , Subst a
         ) =>

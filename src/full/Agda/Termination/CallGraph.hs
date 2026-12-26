@@ -123,6 +123,7 @@ instance Null (CallGraph cinfo) where
 
 -- | Takes the union of two call graphs.
 
+{-# INLINABLE union #-}
 union :: CallGraph cinfo -> CallGraph cinfo -> CallGraph cinfo
 union (CallGraph cs1) (CallGraph cs2) = CallGraph $
   Graph.unionWith CMSet.union cs1 cs2
@@ -144,6 +145,7 @@ instance Collection (Call cinfo) (CallGraph cinfo) where
 
 -- | Inserts a call into a call graph.
 
+{-# INLINABLE insert #-}
 insert :: Node -> Node -> CallMatrix -> cinfo
        -> CallGraph cinfo -> CallGraph cinfo
 insert s t cm cinfo = CallGraph . Graph.insertEdgeWith CMSet.union e . theCallGraph
@@ -193,6 +195,7 @@ instance (Monoid a, CombineNewOld a, Ord n) => CombineNewOld (Graph n a) where
 --     where comb = Graph.composeWith (>*<) CMSet.union new old
 
 -- Non-overloaded version:
+{-# INLINABLE combineNewOldCallGraph #-}
 combineNewOldCallGraph :: forall cinfo. (Monoid cinfo, ?cutoff :: CutOff) => CombineNewOldT (CallGraph cinfo)
 combineNewOldCallGraph (CallGraph new) (CallGraph old) = CallGraph *** CallGraph $ combineNewOld comb old
     -- combined calls:
@@ -229,9 +232,11 @@ combineNewOldCallGraph (CallGraph new) (CallGraph old) = CallGraph *** CallGraph
 -- complete if it contains all indirect calls; if @f -> g@ and @g ->
 -- h@ are present in the graph, then @f -> h@ should also be present.
 
+{-# INLINABLE complete #-}
 complete :: (Monoid cinfo, ?cutoff :: CutOff) => CallGraph cinfo -> CallGraph cinfo
 complete cs = repeatWhile (first (not . null) . completionStep cs) cs
 
+{-# INLINABLE completionStep #-}
 completionStep :: (Monoid cinfo, ?cutoff :: CutOff)
   => CallGraph cinfo
        -- ^ The original call graph.

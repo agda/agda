@@ -55,6 +55,7 @@ setMutualBlock m@(MutualId i) x = do
 currentOrFreshMutualBlock :: TCM MutualId
 currentOrFreshMutualBlock = maybe fresh return =<< viewTC eMutualBlock
 
+{-# INLINABLE lookupMutualBlock #-}
 lookupMutualBlock :: ReadTCState tcm => MutualId -> tcm MutualBlock
 lookupMutualBlock (MutualId i) =
   IntMap.findWithDefault empty (fromIntegral i) <$> useTC stMutualBlocks

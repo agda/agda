@@ -10,8 +10,10 @@ on:
     - 'src/agda-mode/**'
     - 'src/full/**'
     - 'src/main/**'
+    - 'Makefile'
     - 'test/**.hs'
     - 'test/Smoke/**'
+    - 'test/check-specialisations.py'
   pull_request:
     paths: *trigger_path_list
 
@@ -207,6 +209,10 @@ jobs:
       run: |
         # shellcheck disable=SC2086
         cabal build ${FLAGS} --only-dependencies
+
+    - name: Check specialisation pragmas
+      if: matrix.description == 'Linux' && env.GHC_VER == '9.14.1'
+      run: make check-specialisations
 
     - name: Build Agda
       run: |

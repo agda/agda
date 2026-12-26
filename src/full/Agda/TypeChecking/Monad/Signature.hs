@@ -230,6 +230,7 @@ addConstant' q info t def = do
   addConstant q $ defaultDefn info q t lang def
 
 -- | Set termination info of a defined function symbol.
+{-# INLINABLE setTerminates #-}
 setTerminates :: MonadTCState m => QName -> Maybe Bool -> m ()
 setTerminates q b = modifySignature $ updateDefinition q $ updateTheDef $ \case
     def@Function{} -> def { funTerminates = b }
@@ -257,6 +258,7 @@ modifyFunClauses q f =
 
 -- | Lifts clauses to the top-level and adds them to definition.
 --   Also adjusts the 'funCopatternLHS' field if necessary.
+{-# INLINABLE addClauses #-}
 addClauses :: (MonadConstraint m, MonadTCState m) => QName -> [Clause] -> m ()
 addClauses q cls = do
   tel <- getContextTelescope
@@ -341,6 +343,7 @@ addSection' m tel = do
 --   A.B.C say, A and A.B do not exist.
 {-# SPECIALIZE getSection :: ModuleName -> TCM (Maybe Section) #-}
 {-# SPECIALIZE getSection :: ModuleName -> ReduceM (Maybe Section) #-}
+{-# INLINABLE getSection #-}
 getSection :: (ReadTCState m) => ModuleName -> m (Maybe Section)
 getSection m = do
   sig  <- (^. stSignature . sigSections) <$> getTCState
@@ -353,6 +356,7 @@ getSection m = do
 --   the section telescope is empty.
 {-# SPECIALIZE lookupSection :: ModuleName -> TCM Telescope #-}
 {-# SPECIALIZE lookupSection :: ModuleName -> ReduceM Telescope #-}
+{-# INLINABLE lookupSection #-}
 lookupSection :: (ReadTCState m) => ModuleName -> m Telescope
 lookupSection m = maybe EmptyTel (^. secTelescope) <$> getSection m
 
@@ -879,9 +883,11 @@ addDisplayForm x df = do
     {-else-} (stImportsDisplayForms `modifyTCLens` HMap.insertWith (<>) x (List1.singleton d))
   reportSDoc "tc.display.section" 30 $ "Added display form for" <+> pretty x
 
+{-# INLINABLE isLocal #-}
 isLocal :: ReadTCState m => QName -> m Bool
 isLocal x = HMap.member x <$> useR (stSignature . sigDefinitions)
 
+{-# INLINABLE getDisplayForms #-}
 getDisplayForms :: (HasConstInfo m, ReadTCState m) => QName -> m [LocalDisplayForm]
 getDisplayForms q = do
   ds  <- either (const []) defDisplay <$> getConstInfo' q
@@ -935,6 +941,7 @@ instance ChaseDisplayForms a => ChaseDisplayForms [a] where
   -- chaseDisplayForms = chaseDisplayForms . Set.toList
 
 
+{-# INLINABLE canonicalName #-}
 canonicalName :: HasConstInfo m => QName -> m QName
 canonicalName x = do
   getConstInfo x <&> theDef >>= \case
@@ -950,6 +957,7 @@ canonicalName x = do
       Def x _ -> x
       _       -> __IMPOSSIBLE__
 
+{-# INLINABLE sameDef #-}
 sameDef :: HasConstInfo m => QName -> QName -> m (Maybe QName)
 sameDef d1 d2 = do
   c1 <- canonicalName d1
@@ -1124,6 +1132,7 @@ defaultGetGlobalRewriteRulesFor q = ifNotM (shouldReduceDef q) (return []) $ do
   getFilteredGlobalRewriteRulesFor True q
 
 {-# SPECIALIZE defaultGetLocalRewriteRulesFor :: RewriteHead -> TCM RewriteRules #-}
+{-# INLINABLE defaultGetLocalRewriteRulesFor #-}
 defaultGetLocalRewriteRulesFor ::
      (ReadTCState m, MonadTCEnv m, MonadDebug m, HasOptions m)
   => RewriteHead -> m RewriteRules
@@ -1256,6 +1265,7 @@ getPolarity' CmpEq  q = map (composePol Invariant) <$> getPolarity q -- return [
 getPolarity' CmpLeq q = getPolarity q -- composition with Covariant is identity
 
 -- | Set the polarity of a definition.
+{-# INLINABLE setPolarity #-}
 setPolarity :: (MonadTCState m, MonadDebug m) => QName -> [Polarity] -> m ()
 setPolarity q pol = do
   reportSDoc "tc.polarity.set" 20 $
@@ -1304,6 +1314,7 @@ modifyArgOccurrences :: MonadTCState m => QName -> ([Occurrence] -> [Occurrence]
 modifyArgOccurrences d f =
   modifySignature $ updateDefinition d $ updateDefArgOccurrences f
 
+{-# INLINABLE getArgOccurrences #-}
 getArgOccurrences :: ReadTCState m => QName -> m [Occurrence]
 getArgOccurrences q = do
   sig <- getSignature
@@ -1324,6 +1335,7 @@ setCompiledArgUse q use =
       fun{ funTreeless = funTreeless fun <&> \ c -> c { cArgUsage = Just use } }
     _ -> __IMPOSSIBLE__
 
+{-# INLINABLE getCompiled #-}
 getCompiled :: HasConstInfo m => QName -> m (Maybe Compiled)
 getCompiled q = do
   (theDef <$> getConstInfo q) <&> \case
@@ -1332,6 +1344,7 @@ getCompiled q = do
 
 -- | Returns a list of length 'conArity'.
 --   If no erasure analysis has been performed yet, this will be a list of 'False's.
+{-# INLINABLE getErasedConArgs #-}
 getErasedConArgs :: (HasCallStack, HasConstInfo m) => QName -> m [Bool]
 getErasedConArgs q = do
   def <- getConstInfo q
@@ -1402,6 +1415,7 @@ getCurrentModuleFreeVars = size <$> (lookupSection =<< currentModule)
 
 --   For annoying reasons the qnameModule of a pattern lambda is not correct
 --   (#2883), so make sure to grab the right module for those.
+{-# INLINABLE getDefModule #-}
 getDefModule :: HasConstInfo m => QName -> m (Either SigError ModuleName)
 getDefModule f = mapRight modName <$> getConstInfo' f
   where
@@ -1415,6 +1429,7 @@ getDefModule f = mapRight modName <$> getConstInfo' f
 getDefFreeVars :: (ReadTCState m, MonadTCEnv m) => QName -> m Nat
 getDefFreeVars = getModuleFreeVars . qnameModule
 
+{-# INLINABLE freeVarsToApply #-}
 freeVarsToApply :: (HasConstInfo m,
                     ReadTCState m)
                 => QName -> m Args
@@ -1433,6 +1448,7 @@ freeVarsToApply q = do
 
 {-# SPECIALIZE getModuleFreeVars :: ModuleName -> TCM Nat #-}
 {-# SPECIALIZE getModuleFreeVars :: ModuleName -> ReduceM Nat #-}
+{-# INLINABLE getModuleFreeVars #-}
 getModuleFreeVars :: ( MonadTCEnv m, ReadTCState m)
                   =>ModuleName -> m Nat
 getModuleFreeVars m = do
@@ -1453,6 +1469,7 @@ getModuleFreeVars m = do
 --        module M₃ Θ where
 --          ... M₁.M₂.f [insert Γ raised by Θ]
 --   @
+{-# INLINABLE moduleParamsToApply #-}
 moduleParamsToApply :: ( HasOptions m,
                         MonadTCEnv m, ReadTCState m, MonadDebug m)
                     =>ModuleName -> m Args
@@ -1532,6 +1549,7 @@ instantiateDef d = do
   return $ d `apply` vs
 
 -- | Instantiate a global rewrite rule
+{-# INLINABLE instantiateRewriteRule #-}
 instantiateRewriteRule :: (HasConstInfo m, ReadTCState m)
   => GlobalRewriteRule -> m GlobalRewriteRule
 instantiateRewriteRule rew = do
@@ -1546,6 +1564,7 @@ instantiateRewriteRule rew = do
   return rew'
 
 -- | Instantiate global rewrite rules
+{-# INLINABLE instantiateRewriteRules #-}
 instantiateRewriteRules :: (HasConstInfo m, ReadTCState m)
   => GlobalRewriteRules -> m GlobalRewriteRules
 instantiateRewriteRules = mapM instantiateRewriteRule
@@ -1605,6 +1624,7 @@ notUnderOpaque = localTC (set eCurrentOpaqueId Nothing)
 -- The environment will have the same concreteness as the name, and we
 -- will be in the opaque block enclosing the name, if any.
 {-# SPECIALIZE inConcreteOrAbstractMode :: QName -> (Definition -> TCM a) -> TCM a #-}
+{-# INLINABLE inConcreteOrAbstractMode #-}
 inConcreteOrAbstractMode :: (HasConstInfo m) => QName -> (Definition -> m a) -> m a
 inConcreteOrAbstractMode q cont = do
   -- Andreas, 2015-07-01: If we do not ignoreAbstractMode here,
@@ -1713,11 +1733,13 @@ projectionArgs :: Definition -> Int
 projectionArgs = maybe 0 (max 0 . pred . projIndex) . isRelevantProjection_
 
 -- | Check whether a definition uses copatterns.
+{-# INLINABLE usesCopatterns #-}
 usesCopatterns :: (HasConstInfo m) => QName -> m Bool
 usesCopatterns q = defCopatternLHS q =<< getConstInfo q
 
 -- | Apply a function @f@ to its first argument, producing the proper
 --   postfix projection if @f@ is a projection which is not irrelevant.
+{-# INLINABLE applyDef #-}
 applyDef :: (HasConstInfo m)
          => ProjOrigin -> QName -> Arg Term -> m Term
 applyDef o f a = do

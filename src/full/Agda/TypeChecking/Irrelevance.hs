@@ -96,6 +96,7 @@ checkIrrelevanceAllowed :: LensRelevance a => a -> TCM ()
 checkIrrelevanceAllowed x = unlessM isIrrelevanceEnabled $
   when (isIrrelevant x) $ typeError NeedOptionIrrelevance
 
+{-# INLINABLE checkAllIrrelevanceAllowed #-}
 checkAllIrrelevanceAllowed :: (Traversable f, LensRelevance a) => f a -> TCM ()
 checkAllIrrelevanceAllowed xs = unlessM isIrrelevanceEnabled $
   when (any isIrrelevant xs) $ typeError NeedOptionIrrelevance
@@ -309,6 +310,7 @@ instance UsableModality a => UsableModality (Arg a) where
 instance UsableModality a => UsableModality (Dom a) where
   usableMod mod d = usableMod mod (unDom d)
 
+{-# INLINABLE usableAtModality' #-}
 usableAtModality' :: MonadConstraint TCM
   -- Note: This weird-looking constraint is to trick GHC into accepting
   -- that an instance of MonadConstraint TCM will exist, even if we
@@ -396,6 +398,7 @@ isDefSing' k0 k1 t =
 -- | Is a type a proposition?  (Needs reduction.)
 
 {-# SPECIALIZE isPropM :: Dom Type -> TCM Bool #-}
+{-# INLINABLE isPropM #-}
 isPropM :: (LensSort a, PrettyTCM a, PureTCM m, MonadBlock m) => a -> m Bool
 isPropM a = do
   let s = getSort a
@@ -421,6 +424,7 @@ allIrrelevantOrPropTel =
 isFibrant :: (LensSort a, PureTCM m, MonadBlock m) => a -> m Bool
 isFibrant = fromRightM patternViolation . isFibrant'
 
+{-# INLINABLE isFibrant' #-}
 isFibrant' :: (LensSort a, PureTCM m) => a -> m (Either Blocker Bool)
 isFibrant' s =
   ifBlocked (getSort s) (\ blocker _ -> return $ Left blocker) \ _ ->
@@ -441,6 +445,7 @@ isFibrant' s =
 
 -- | Cofibrant types are those that could be the domain of a fibrant
 --   pi type. (Notion by C. Sattler).
+{-# INLINABLE isCoFibrantSort #-}
 isCoFibrantSort :: (LensSort a, PureTCM m) => a -> m (Either Blocker Bool)
 isCoFibrantSort s =
   ifBlocked (getSort s) (\ blocker _ -> return $ Left blocker) \ _ ->

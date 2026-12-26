@@ -136,6 +136,7 @@ data ParseSections = ParseSections | DoNotParseSections
 -- using 'PositionInName' to record the tokens' original positions
 -- within their respective identifiers.
 
+{-# INLINABLE parse #-}
 parse :: IsExpr e => (ParseSections, Parser e a) -> [e] -> [a]
 parse (DoNotParseSections, p) es = P.parse p (map noPlaceholder es)
 parse (ParseSections,      p) es = P.parse p (List1.concat $ map splitExpr es)
@@ -178,6 +179,7 @@ parse (ParseSections,      p) es = P.parse p (List1.concat $ map splitExpr es)
 -- Specific combinators
 
 -- | Parse a specific identifier as a NamePart
+{-# INLINABLE partP #-}
 partP :: IsExpr e => [Name] -> RawName -> Parser e Range
 partP ms s =
   doc (text (show str)) $
@@ -246,6 +248,7 @@ data NK (k :: NotationKind) :: Type where
 --
 -- If the notation does not contain any binders, then a section
 -- notation is allowed.
+{-# INLINABLE opP #-}
 opP :: forall e k. IsExpr e
     => ParseSections
     -> Parser e e -> NewNotation -> NK k -> Parser e (OperatorType k e)
@@ -354,6 +357,7 @@ opP parseSections p (NewNotation q names _ syn isOp) kind =
     isPlaceholder NoPlaceholder{} = 0
     isPlaceholder Placeholder{}   = 1
 
+{-# INLINABLE argsP #-}
 argsP :: IsExpr e => Parser e e -> Parser e [NamedArg e]
 argsP p = many (mkArg <$> p)
   where
@@ -362,11 +366,13 @@ argsP p = many (mkArg <$> p)
     InstanceArgV e -> makeInstance (defaultArg e)
     _              -> defaultArg (unnamed e)
 
+{-# INLINABLE appP #-}
 appP :: IsExpr e => Parser e e -> Parser e [NamedArg e] -> Parser e e
 appP p pa = List.foldl' app <$> p <*> pa
     where
         app e = unExprView . AppV e
 
+{-# INLINABLE atomP #-}
 atomP :: IsExpr e => (QName -> Bool) -> Parser e e
 atomP p =
   doc "<atom>" $

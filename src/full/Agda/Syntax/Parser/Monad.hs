@@ -542,6 +542,7 @@ lexError msg =
     Layout
  --------------------------------------------------------------------------}
 
+{-# INLINABLE getContext #-}
 getContext :: MonadState ParseState m => m LayoutContext
 getContext = gets parseLayout
 

@@ -189,6 +189,7 @@ renderSourceFile opts = renderSourcePage
       onlyCode = highlightOnlyCode htmlHighlight fileType
       pageContents = code onlyCode fileType tokens
 
+{-# INLINABLE defaultPageGen #-}
 defaultPageGen :: (MonadIO m, MonadLogHtml m) => HtmlOptions -> HtmlInputSourceFile -> m ()
 defaultPageGen opts srcFile@(HtmlInputSourceFile moduleName ft _ _) = do
   logHtml $ render $ "Generating HTML for"  <+> pretty moduleName <+> ((parens (pretty target)) <> ".")
@@ -198,6 +199,7 @@ defaultPageGen opts srcFile@(HtmlInputSourceFile moduleName ft _ _) = do
     target = (htmlOptDir opts) </> modToFile moduleName ext
     html = renderSourceFile opts srcFile
 
+{-# INLINABLE prepareCommonDestinationAssets #-}
 prepareCommonDestinationAssets :: MonadIO m => HtmlOptions -> m ()
 prepareCommonDestinationAssets options = liftIO $ do
   -- There is a default directory given by 'defaultHTMLDir'

@@ -89,10 +89,12 @@ prefixBy (k:ks) t = Trie Strict.Nothing $ Map.singleton k $ prefixBy ks t
 -- | Left biased union.
 --
 --   @union = unionWith (\ new old -> new)@.
+{-# INLINABLE union #-}
 union :: (Ord k) => Trie k v -> Trie k v -> Trie k v
 union = unionWith const
 
 -- | Pointwise union with merge function for values.
+{-# INLINABLE unionWith #-}
 unionWith :: (Ord k) => (v -> v -> v) -> Trie k v -> Trie k v -> Trie k v
 unionWith f (Trie v ss) (Trie w ts) =
   Trie (Strict.unionMaybeWith f v w) (Map.unionWith (unionWith f) ss ts)
@@ -100,6 +102,7 @@ unionWith f (Trie v ss) (Trie w ts) =
 -- | Insert.  Overwrites existing value if present.
 --
 --   @insert = insertWith (\ new old -> new)@
+{-# INLINABLE insert #-}
 insert :: (Ord k) => [k] -> v -> Trie k v -> Trie k v
 insert k v t = (singleton k v) `union` t
 
@@ -107,6 +110,7 @@ insert k v t = (singleton k v) `union` t
 insertWith :: (Ord k) => (v -> v -> v) -> [k] -> v -> Trie k v -> Trie k v
 insertWith f k v t = unionWith f (singleton k v) t
 
+{-# INLINABLE fromList #-}
 fromList :: Ord k => [([k],v)] -> Trie k v
 fromList = foldl (\ t (ks, v) -> insert ks v t) empty
 
@@ -129,6 +133,7 @@ delete path = adjust path (const Strict.Nothing)
 -- Disclaimer: may return a non-canoncial trie
 -- because it does not clean up subtries that become empty.
 --
+{-# INLINABLE adjust #-}
 adjust ::
   Ord k =>
   [k] -> (Strict.Maybe v -> Strict.Maybe v) -> Trie k v -> Trie k v
@@ -146,6 +151,7 @@ toList :: Ord k => Trie k v -> [([k],v)]
 toList = toAscList
 
 -- | Convert to ascending list.
+{-# INLINABLE toAscList #-}
 toAscList :: Ord k => Trie k v -> [([k],v)]
 toAscList (Trie mv ts) = Strict.maybeToList (([],) <$> mv) ++
   [ (k:ks, v)
@@ -155,6 +161,7 @@ toAscList (Trie mv ts) = Strict.maybeToList (([],) <$> mv) ++
 
 -- | Convert to list where nodes at the same level are ordered according to the
 --   given ordering.
+{-# INLINABLE toListOrderedBy #-}
 toListOrderedBy :: Ord k => (v -> v -> Ordering) -> Trie k v -> [([k], v)]
 toListOrderedBy cmp (Trie mv ts) =
   Strict.maybeToList (([],) <$> mv) ++
@@ -169,10 +176,12 @@ toListOrderedBy cmp (Trie mv ts) =
 
 -- | Create new values based on the entire subtrie. Almost, but not quite
 --   comonad extend.
+{-# INLINABLE mapSubTries #-}
 mapSubTries :: Ord k => (Trie k u -> Maybe v) -> Trie k u -> Trie k v
 mapSubTries f t@(Trie mv ts) = Trie (Strict.toStrict (f t)) (fmap (mapSubTries f) ts)
 
 -- | Returns the value associated with the given key, if any.
+{-# INLINABLE lookup #-}
 lookup :: Ord k => [k] -> Trie k v -> Maybe v
 lookup []       (Trie v _)  = Strict.toLazy v
 lookup (k : ks) (Trie _ ts) = case Map.lookup k ts of
@@ -184,6 +193,7 @@ member :: Ord k => [k] -> Trie k v -> Bool
 member ks t = Lazy.isJust (lookup ks t)
 
 -- | Collect all values along a given path.
+{-# INLINABLE lookupPath #-}
 lookupPath :: Ord k => [k] -> Trie k v -> [v]
 lookupPath xs (Trie v cs) = case xs of
     []     -> Strict.maybeToList v
@@ -191,11 +201,13 @@ lookupPath xs (Trie v cs) = case xs of
               maybe [] (lookupPath xs) (Map.lookup x cs)
 
 -- | Get the subtrie rooted at the given key.
+{-# INLINABLE lookupTrie #-}
 lookupTrie :: Ord k => [k] -> Trie k v -> Trie k v
 lookupTrie []       t           = t
 lookupTrie (k : ks) (Trie _ cs) = maybe empty (lookupTrie ks) (Map.lookup k cs)
 
 -- | Filter a trie.
+{-# INLINABLE filter #-}
 filter :: Ord k => (v -> Bool) -> Trie k v -> Trie k v
 filter p (Trie mv ts) = Trie mv' (Map.filter (not . null) $ filter p <$> ts)
   where

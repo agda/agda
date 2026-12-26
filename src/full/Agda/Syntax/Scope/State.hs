@@ -30,11 +30,13 @@ type ScopeM = TCM
 getCurrentModule :: ReadTCState m => m A.ModuleName
 getCurrentModule = setRange noRange <$> useScope scopeCurrent
 
+{-# INLINABLE setCurrentModule #-}
 setCurrentModule :: MonadTCState m => A.ModuleName -> m ()
 setCurrentModule m = do
   modifyScope $ set scopeCurrent m
   recomputeInverseScope
 
+{-# INLINABLE withCurrentModule #-}
 withCurrentModule :: (ReadTCState m, MonadTCState m) => A.ModuleName -> m a -> m a
 withCurrentModule new action = do
   old <- getCurrentModule
@@ -43,6 +45,7 @@ withCurrentModule new action = do
   setCurrentModule old
   return x
 
+{-# INLINABLE withCurrentModule' #-}
 withCurrentModule' :: (MonadTrans t, Monad (t ScopeM)) => A.ModuleName -> t ScopeM a -> t ScopeM a
 withCurrentModule' new action = do
   old <- lift getCurrentModule

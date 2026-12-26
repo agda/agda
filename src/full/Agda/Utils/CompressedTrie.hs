@@ -105,6 +105,7 @@ isSingleBranch = \case
   _ -> Nothing
 
 -- | Turn a trie into a compressed trie.
+{-# INLINABLE compress #-}
 compress :: Ord k => Uncompressed.Trie k v -> Trie k v
 compress (Uncompressed.Trie mv ts) =
     Trie mv $ Map.fromList $ map go $ Map.toList ts
@@ -127,6 +128,7 @@ toList :: Ord k => Trie k v -> [([k],v)]
 toList = toAscList
 
 -- | Convert to ascending list.
+{-# INLINABLE toAscList #-}
 toAscList :: Ord k => Trie k v -> [([k],v)]
 toAscList (Trie mv ts) = Strict.maybeToList (([],) <$> mv) ++
   [ (List1.toList ks1 ++ ks, v)

@@ -786,6 +786,7 @@ optionWarningName = \case
 -- | Checks that the given options are consistent.
 --   Also makes adjustments (e.g. when one option implies another).
 
+{-# INLINABLE checkOpts #-}
 checkOpts :: (MonadError OptionError m, MonadWriter OptionWarnings m)
   => CommandLineOptions -> m CommandLineOptions
 checkOpts opts = do

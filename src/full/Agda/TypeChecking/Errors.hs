@@ -181,10 +181,12 @@ dropTopLevelModule' :: Int -> QName -> QName
 dropTopLevelModule' k (QName (MName ns) n) = QName (MName (drop k ns)) n
 
 -- | Drops the filename component of the qualified name.
+{-# INLINABLE dropTopLevelModule #-}
 dropTopLevelModule :: MonadPretty m => QName -> m QName
 dropTopLevelModule q = ($ q) <$> topLevelModuleDropper
 
 -- | Produces a function which drops the filename component of the qualified name.
+{-# INLINABLE topLevelModuleDropper #-}
 topLevelModuleDropper :: (MonadDebug m, MonadTCEnv m, ReadTCState m) => m (QName -> QName)
 topLevelModuleDropper =
   caseMaybeM currentTopLevelModule
@@ -2197,6 +2199,7 @@ instance PrettyTCM UnificationFailure where
       pwords "because the variable occurs in a local rewrite rule."
 
 
+{-# INLINABLE explainWhyInScope #-}
 explainWhyInScope :: forall m. MonadPretty m => WhyInScopeData -> m Doc
 explainWhyInScope (WhyInScopeData y _ Nothing [] []) = text (prettyShow  y ++ " is not in scope.")
 explainWhyInScope (WhyInScopeData y _ v xs ms) = vcat

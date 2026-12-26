@@ -1030,6 +1030,7 @@ instance LensPragmaOptions TCState where
   {-# inline lensPragmaOptions #-}
   lensPragmaOptions = lensPreScopeState . lensPragmaOptions
 
+{-# INLINABLE stPragmaOptions #-}
 stPragmaOptions :: Lens' TCState PragmaOptions
 stPragmaOptions = lensPragmaOptions
 
@@ -1048,6 +1049,7 @@ stImportedUserWarnings = lensPreScopeState . lensImportedUserWarnings
 stLocalUserWarnings :: Lens' TCState UserWarnings
 stLocalUserWarnings = lensPreScopeState . lensLocalUserWarnings
 
+{-# INLINABLE getUserWarnings #-}
 getUserWarnings :: ReadTCState m => m UserWarnings
 getUserWarnings = do
   iuw <- useR stImportedUserWarnings
@@ -1083,12 +1085,14 @@ stUnusedImportsState = lensPreScopeState . lensUnusedImportsState
 stLocalPartialDefs :: Lens' TCState (Set QName)
 stLocalPartialDefs = lensPostScopeState . lensLocalPartialDefs
 
+{-# INLINABLE getPartialDefs #-}
 getPartialDefs :: ReadTCState m => m (Set QName)
 getPartialDefs = do
   ipd <- useR stImportedPartialDefs
   lpd <- useR stLocalPartialDefs
   return $ ipd `Set.union` lpd
 
+{-# INLINABLE stFreshNameId #-}
 stFreshNameId :: Lens' TCState NameId
 stFreshNameId = lensPostScopeState . lensFreshNameId
 
@@ -1101,6 +1105,7 @@ stOpaqueBlocks = lensPostScopeState . lensOpaqueBlocks
 stOpaqueIds :: Lens' TCState (Map QName OpaqueId)
 stOpaqueIds = lensPostScopeState . lensOpaqueIds
 
+{-# INLINABLE stInstanceHack #-}
 stInstanceHack :: Lens' TCState Bool
 stInstanceHack = lensPostScopeState . lensInstanceHack
 
@@ -1125,6 +1130,7 @@ stAwakeConstraints = lensPostScopeState . lensAwakeConstraints
 stSleepingConstraints :: Lens' TCState Constraints
 stSleepingConstraints = lensPostScopeState . lensSleepingConstraints
 
+{-# INLINABLE stDirty #-}
 stDirty :: Lens' TCState Bool
 stDirty = lensPostScopeState . lensDirty
 
@@ -1188,25 +1194,31 @@ stFreshMetaId = lensPostScopeState . lensFreshMetaId
 stFreshMutualId :: Lens' TCState MutualId
 stFreshMutualId = lensPostScopeState . lensFreshMutualId
 
+{-# INLINABLE stFreshProblemId #-}
 stFreshProblemId :: Lens' TCState ProblemId
 stFreshProblemId = lensPostScopeState . lensFreshProblemId
 
 stFreshCheckpointId :: Lens' TCState CheckpointId
 stFreshCheckpointId = lensPostScopeState . lensFreshCheckpointId
 
+{-# INLINABLE stFreshInt #-}
 stFreshInt :: Lens' TCState Int
 stFreshInt = lensPostScopeState . lensFreshInt
 
 -- | use @areWeCaching@ from the Caching module instead.
+{-# INLINABLE stAreWeCaching #-}
 stAreWeCaching :: Lens' TCState Bool
 stAreWeCaching = lensPostScopeState . lensAreWeCaching
 
+{-# INLINABLE stPostponeInstanceSearch #-}
 stPostponeInstanceSearch :: Lens' TCState Bool
 stPostponeInstanceSearch = lensPostScopeState . lensPostponeInstanceSearch
 
+{-# INLINABLE stConsideringInstance #-}
 stConsideringInstance :: Lens' TCState Bool
 stConsideringInstance = lensPostScopeState . lensConsideringInstance
 
+{-# INLINABLE stInstantiateBlocking #-}
 stInstantiateBlocking :: Lens' TCState Bool
 stInstantiateBlocking = lensPostScopeState . lensInstantiateBlocking
 
@@ -1296,6 +1308,7 @@ instance Pretty CheckpointId where
 instance HasFresh CheckpointId where
   freshLens = stFreshCheckpointId
 
+{-# INLINABLE freshName #-}
 freshName :: MonadFresh NameId m => Range -> String -> m Name
 freshName r s = do
   i <- fresh
@@ -1661,6 +1674,7 @@ instance LensTCEnv (Closure a) where
   lensTCEnv f cl = (f $! clEnv cl) <&> \ env -> cl { clEnv = env }
 
 {-# SPECIALIZE buildClosure :: a -> TCM (Closure a)  #-}
+{-# INLINABLE buildClosure #-}
 buildClosure :: (MonadTCEnv m, ReadTCState m) => a -> m (Closure a)
 buildClosure x = do
     env   <- askTC
@@ -3616,6 +3630,7 @@ emptyFunction = FunctionDefn <$> emptyFunctionData
 emptyFunction_ :: Bool -> Defn
 emptyFunction_ = FunctionDefn . emptyFunctionData_
 
+{-# INLINABLE funFlag_ #-}
 funFlag_ :: FunctionFlag -> Lens' FunctionData Bool
 funFlag_ flag f def@FunctionData{ _funFlags = flags } =
   f (SmallSet.member flag flags) <&>
@@ -4267,6 +4282,7 @@ data Builtin pf
 -- this) and either the highlighting level is /at least/ @l@ or @b@ is
 -- 'True'.
 
+{-# INLINABLE ifTopLevelAndHighlightingLevelIsOr #-}
 ifTopLevelAndHighlightingLevelIsOr ::
   MonadTCEnv tcm => HighlightingLevel -> Bool -> tcm () -> tcm ()
 ifTopLevelAndHighlightingLevelIsOr l b m = do
@@ -5009,6 +5025,7 @@ eUnquoteNormalise = eUnquoteFlags . unquoteNormalise
 {-# SPECIALISE currentModality :: TCM Modality #-}
 -- | The current modality.
 --   Note that the returned cohesion component is always 'unitCohesion'.
+{-# INLINABLE currentModality #-}
 currentModality :: MonadTCEnv m => m Modality
 currentModality = do
   r <- viewTC eRelevance
@@ -7157,10 +7174,12 @@ typeError' :: MonadTCError m => CallStack -> TypeError -> m a
 typeError' loc err = throwError =<< typeError'_ loc err
 
 {-# SPECIALIZE typeError :: HasCallStack => TypeError -> TCM a #-}
+{-# INLINABLE typeError #-}
 typeError :: (HasCallStack, MonadTCError m) => TypeError -> m a
 typeError err = withCallerCallStack $ \loc -> throwError =<< typeError'_ loc err
 
 {-# SPECIALIZE typeError'_ :: CallStack -> TypeError -> TCM TCErr #-}
+{-# INLINABLE typeError'_ #-}
 typeError'_ :: (MonadTCEnv m, ReadTCState m) => CallStack -> TypeError -> m TCErr
 typeError'_ loc err = TypeError loc <$> getTCState <*> buildClosure err
 

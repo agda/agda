@@ -705,6 +705,7 @@ getTextWidthEstimator _countClusters =
 #endif
 
 -- | Create the common base output directory and check for/install the style file.
+{-# INLINABLE prepareCommonAssets #-}
 prepareCommonAssets :: (MonadLogLaTeX m, MonadIO m) => FilePath -> m ()
 prepareCommonAssets dir = do
   -- Make sure @dir@ will exist.
@@ -742,6 +743,7 @@ logFileSystem :: (MonadLogLaTeX m) => String -> m ()
 logFileSystem s = logLaTeX $ LogMessage FileSystem (T.pack s) []
 
 -- | Generates a LaTeX file for the given interface.
+{-# INLINABLE generateLaTeXIO #-}
 generateLaTeXIO :: (MonadLogLaTeX m, MonadIO m) => LaTeXOptions -> Interface -> m ()
 generateLaTeXIO opts i = do
   let textWidthEstimator = getTextWidthEstimator (latexOptCountClusters opts)

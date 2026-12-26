@@ -586,6 +586,7 @@ instance NumHoles AmbiguousQName where
 -- Name lenses
 ------------------------------------------------------------------------
 
+{-# INLINABLE lensQNameName #-}
 lensQNameName :: Lens' QName Name
 lensQNameName f (QName m n) = QName m <$> f n
 

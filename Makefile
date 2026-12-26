@@ -600,6 +600,34 @@ check-mdo :
 	@$(call decorate, "Check that RecursiveDo language extension is not used", \
           test/check-mdo.sh)
 
+## Specialisation pragmas ####################################################
+
+SPECIALISATION_CHECK_BUILD_DIR      ?= $(TOP)/dist-specialisation-check
+SPECIALISATION_CHECK_STACK_WORK_DIR ?= $(TOP)/.stack-work-specialisation-check
+SPECIALISATION_CHECK_LOG            ?= $(TOP)/dist-specialisation-check.log
+SPECIALISATION_CHECK_GHC_OPTIONS     = -O1 -Wall-missed-specialisations -Wwarn
+
+ifeq ($(HAS_STACK),)
+SPECIALISATION_CHECK_CMD = $(CABAL) build lib:Agda \
+  --builddir=$(SPECIALISATION_CHECK_BUILD_DIR) \
+  -f-optimise-heavily -fdebug \
+  --ghc-options="$(SPECIALISATION_CHECK_GHC_OPTIONS)"
+else
+SPECIALISATION_CHECK_CMD = $(STACK) --work-dir=$(SPECIALISATION_CHECK_STACK_WORK_DIR) build \
+  --flag Agda:-optimise-heavily --flag Agda:debug \
+  --ghc-options="$(SPECIALISATION_CHECK_GHC_OPTIONS)" Agda
+endif
+
+.PHONY : check-specialisations ## Check that polymorphic Agda functions have INLINE/INLINABLE pragmas.
+check-specialisations :
+	@$(call decorate, "Check for missing specialisation pragmas", \
+	  $(SPECIALISATION_CHECK_CMD) > $(SPECIALISATION_CHECK_LOG) 2>&1 || { \
+	    echo "Build failed; last lines of $(SPECIALISATION_CHECK_LOG):"; \
+	    tail -n 100 $(SPECIALISATION_CHECK_LOG); \
+	    exit 1; \
+	  }; \
+	  python3 test/check-specialisations.py $(SPECIALISATION_CHECK_LOG))
+
 .PHONY : bugs ##
 bugs :
 	@$(call decorate, "Suite of tests for bugs", \

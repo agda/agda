@@ -134,6 +134,7 @@ Empty <+> d = d
 d <+> Empty = d
 d <+> d' = d `Beside` Space `Beside` d'
 
+{-# INLINABLE text #-}
 text :: String -> Doc
 text = Doc
 
@@ -161,6 +162,7 @@ indent = indentBy 2
 hcat :: [Doc] -> Doc
 hcat = foldr (<>) mempty
 
+{-# INLINABLE vcat #-}
 vcat :: [Doc] -> Doc
 vcat = foldr ($+$) mempty
 

@@ -59,10 +59,12 @@ ensureEmptyType r t = caseEitherM (checkEmptyType r t) failure return
   failure Fail              = typeError $ ShouldBeEmpty (unDom t) []
 
 -- | Check whether a type is empty.
+{-# INLINABLE isEmptyType #-}
 isEmptyType :: MonadTCM tcm => Dom Type -> tcm Bool
 isEmptyType ty = liftTCM $ isRight <$> checkEmptyType noRange ty
 
 -- | Check whether some type in a telescope is empty.
+{-# INLINABLE isEmptyTel #-}
 isEmptyTel :: MonadTCM tcm => Telescope -> tcm Bool
 isEmptyTel tel = liftTCM $ isRight <$> checkEmptyTel noRange tel
 

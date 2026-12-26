@@ -60,6 +60,7 @@ type MonadDisplayForm m =
 --   In essence this tries to rewrite @q es@ with any
 --   display form @q ps --> dt@ and returns the instantiated
 --   @dt@ if successful.  First match wins.
+{-# INLINABLE displayForm #-}
 displayForm :: MonadDisplayForm m => QName -> Elims -> m (Maybe DisplayTerm)
 displayForm q es = do
   -- Get display forms for name q.
@@ -111,6 +112,7 @@ displayForm q es = do
 -- | Match a 'DisplayForm' @q ps = v@ against @q es@.
 --   Return the 'DisplayTerm' @v[us]@ if the match was successful,
 --   i.e., @es / ps = Just us@.
+{-# INLINABLE matchDisplayForm #-}
 matchDisplayForm :: MonadDisplayForm m
                  => DisplayForm -> Elims -> MaybeT m (DisplayForm, DisplayTerm)
 matchDisplayForm d@(Display n ps v) es

@@ -37,6 +37,7 @@ a --> b = garr id a b
 a .--> b = garr (const irrelevant) a b
 a ..--> b = garr (const shapeIrrelevant) a b
 
+{-# INLINABLE garr #-}
 garr :: HasOptions m => (Relevance -> Relevance) -> m Type -> m Type -> m Type
 garr f a b = do
   a' <- a
@@ -45,6 +46,7 @@ garr f a b = do
   pure $ El s $
     Pi (mapRelevance f $ defaultDom a') (NoAbs "_" b')
 
+{-# INLINABLE gpi #-}
 gpi :: (MonadAddContext m, MonadDebug m)
     => ArgInfo -> String -> m Type -> m Type -> m Type
 gpi info name a b = do
@@ -108,6 +110,7 @@ infixl 9 <@>, <#>
 gApply :: Applicative m => Hiding -> m Term -> m Term -> m Term
 gApply h a b = gApply' (setHiding h defaultArgInfo) a b
 
+{-# INLINABLE gApply' #-}
 gApply' :: Applicative m => ArgInfo -> m Term -> m Term -> m Term
 gApply' info a b = do
     x <- a
@@ -205,11 +208,13 @@ lookupPrimitiveFunctionQ q = do
       (t, pf) <- lookupPossiblyTrustedPrimitiveFunction s
       return (s, t , pf { primFunName = q })
 
+{-# INLINABLE getBuiltinName #-}
 getBuiltinName :: (HasBuiltins m, MonadReduce m) => BuiltinId -> m (Maybe QName)
 getBuiltinName b = runMaybeT $ getQNameFromTerm =<< MaybeT (getBuiltin' b)
 
 -- | Convert a name in 'Term' form back to 'QName'.
 --
+{-# INLINABLE getQNameFromTerm #-}
 getQNameFromTerm :: MonadReduce m => Term -> MaybeT m QName
 getQNameFromTerm v = do
     v <- reduce v
@@ -219,6 +224,7 @@ getQNameFromTerm v = do
       Lam _ b   -> getQNameFromTerm $ unAbs b
       _ -> mzero
 
+{-# INLINABLE isBuiltin #-}
 isBuiltin :: (HasBuiltins m, MonadReduce m) => QName -> BuiltinId -> m Bool
 isBuiltin q b = (Just q ==) <$> getBuiltinName b
 
@@ -234,6 +240,7 @@ data SigmaKit = SigmaKit
   }
   deriving (Eq,Show)
 
+{-# INLINABLE getSigmaKit #-}
 getSigmaKit :: (HasBuiltins m, HasConstInfo m) => m (Maybe SigmaKit)
 getSigmaKit = do
   ms <- getBuiltinName' builtinSigma

@@ -62,6 +62,7 @@ tryError action = (Right <$> action) `catchError` (pure . Left)
 -- Modify the value (but not the type) of an error.  The type is
 -- fixed because of the functional dependency @m -> e@.  If you need
 -- to change the type of @e@ use 'mapError' or 'modifyError'.
+{-# INLINABLE withError #-}
 withError :: MonadError e m => (e -> e) -> m a -> m a
 withError f action = tryError action >>= either (throwError . f) pure
 #endif
@@ -145,6 +146,7 @@ findM p = foldr (\x -> ifM (p x) (pure $ Just x)) (pure Nothing)
 
 -- | Lazy monadic disjunction with @Either@  truth values.
 --   Returns the last error message if all fail.
+{-# INLINABLE altM1 #-}
 altM1 :: Monad m => (a -> m (Either err b)) -> [a] -> m (Either err b)
 altM1 f []       = __IMPOSSIBLE__
 altM1 f [a]      = f a
@@ -152,6 +154,7 @@ altM1 f (a : as) = either (const $ altM1 f as) (return . Right) =<< f a
 
 -- | Lazy monadic disjunction with accumulation of errors in a monoid.
 --   Errors are discarded if we succeed.
+{-# INLINABLE orEitherM #-}
 orEitherM :: (Monoid e, Monad m) => [m (Either e b)] -> m (Either e b)
 orEitherM []       = return $ Left mempty
 orEitherM (m : ms) = caseEitherM m (\e -> mapLeft (e `mappend`) <$> orEitherM ms)
@@ -208,6 +211,7 @@ forMM_ = flip mapMM_
 
 -- Lists and monads -------------------------------------------------------
 
+{-# INLINABLE concatMapM #-}
 concatMapM :: Monad m => (a -> m [b]) -> [a] -> m [b]
 concatMapM f xs = concat <$> Trav.mapM f xs
 
@@ -260,6 +264,7 @@ mapMaybeMM f m = mapMaybeM f =<< m
 {-# INLINE mapMaybeMM #-}
 
 -- | The @for@ version of 'mapMaybeM'.
+{-# INLINABLE forMaybeM #-}
 forMaybeM :: Monad m => [a] -> (a -> m (Maybe b)) -> m [b]
 forMaybeM = flip mapMaybeM
 
@@ -268,12 +273,14 @@ forMaybeMM :: Monad m => m [a] -> (a -> m (Maybe b)) -> m [b]
 forMaybeMM = flip mapMaybeMM
 
 -- | A monadic version of @'dropWhile' :: (a -> Bool) -> [a] -> [a]@.
+{-# INLINABLE dropWhileM #-}
 dropWhileM :: Monad m => (a -> m Bool) -> [a] -> m [a]
 dropWhileM p []       = return []
 dropWhileM p (x : xs) = ifM (p x) (dropWhileM p xs) (return (x : xs))
 
 -- | A monadic version of @'dropWhileEnd' :: (a -> Bool) -> [a] -> m [a]@.
 --   Effects happen starting at the end of the list until @p@ becomes false.
+{-# INLINABLE dropWhileEndM #-}
 dropWhileEndM :: Monad m => (a -> m Bool) -> [a] -> m [a]
 dropWhileEndM p []       = return []
 dropWhileEndM p (x : xs) = ifNotNullM (dropWhileEndM p xs) (return . (x:)) $ {-else-}

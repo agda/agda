@@ -106,6 +106,7 @@ type Fill  = Float
 -- | Render a @'Doc' ann@ to a @'DocTree' ann@ with the given layout parameters.
 -- E.g. @width=100@ @fill=1.5@.
 --
+{-# INLINABLE renderToTree' #-}
 renderToTree' :: forall ann. Null ann => Width -> Fill -> Doc ann -> DocTree ann
 renderToTree' width fill =
     finalize . Ppr.fullRenderAnn Ppr.PageMode width fill go empty
@@ -213,6 +214,7 @@ treeToTextNoAnn = treeToText (const id)
 -- Outputs one annotation interval per 'Node',
 -- leaving it to the 'RangeMap' to combine annotations correctly.
 
+{-# INLINABLE treeToTextWithAnn #-}
 treeToTextWithAnn :: (Monoid ann, Null ann) => DocTree ann -> (Text, RangeMap ann)
 treeToTextWithAnn = evalLin 0 . renderTree' linText linNode
 

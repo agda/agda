@@ -189,11 +189,13 @@ instance Monoid cinfo => CallComb (CMSet cinfo) where
 
 -- | Insert into a call matrix set.
 
+{-# INLINABLE insert #-}
 insert :: CallMatrixAug cinfo -> CMSet cinfo -> CMSet cinfo
 insert a (CMSet as) = CMSet $ Fav.insert a as
 
 -- | Union two call matrix sets.
 
+{-# INLINABLE union #-}
 union :: CMSet cinfo -> CMSet cinfo -> CMSet cinfo
 union = mappend
 -- union (CMSet as) (CMSet bs) = CMSet $ Fav.union as bs
