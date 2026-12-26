@@ -529,6 +529,15 @@ isConName = \case
   CoConName -> Just CoInductive
   _ -> Nothing
 
+-- | Can names of the given kinds share a concrete name without making it ambiguous?
+--   This is the case if they are all constructors, all fields, or all pattern synonyms.
+canOverload :: Foldable t => t KindOfName -> Bool
+canOverload ks = or
+  [ all (isJust . isConName) ks
+  , all (== FldName)         ks
+  , all (== PatternSynName)  ks
+  ]
+
 conKindOfName :: Induction -> KindOfName
 conKindOfName = \case
   Inductive   -> ConName
@@ -1095,9 +1104,12 @@ applyImportDirective_ dir@(ImportDirective{ impRenaming }) s
     exportedNSs = [PublicNS, ImportedNS]
 
     -- Name clashes introduced by the @renaming@ clause.
+    -- Names that can be overloaded, like constructors, do not clash (issue #8786).
     nameClashes :: Set C.Name
-    nameClashes = Map.keysSet rNames `Set.intersection` Map.keysSet uNames
-      -- NB: `intersection` returns a subset of the first argument.
+    nameClashes = Map.keysSet $
+      Map.filter (not . canOverload . fmap anameKind) $
+        Map.intersectionWith (<>) rNames uNames
+      -- NB: `intersectionWith` returns keys from the first argument.
       -- To get the correct error location, i.e., in the @renaming@ clause
       -- rather than at the definition location, we neet to return
       -- names from the @renaming@ clause.  (Issue #4154.)

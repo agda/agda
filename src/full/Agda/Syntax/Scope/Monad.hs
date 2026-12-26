@@ -1182,12 +1182,7 @@ openModule kwr kind mam cm dir = do
 
             -- No ambiguity if concrete identifier is only mapped to
             -- constructor names or only to projection names or only to pattern synonyms.
-            defClash (_, qs) = not $ or
-              [ all (isJust . isConName) ks
-              , all (== FldName)         ks
-              , all (== PatternSynName)  ks
-              ]
-              where ks = fmap anameKind qs
+            defClash (_, qs) = not $ canOverload $ fmap anameKind qs
         -- We report the first clashing exported identifier.
         () <- List1.unlessNull (filter defClash defClashes) $
           \ ((x, q :| _) :| _) -> typeError $ ClashingDefinition (C.QName x) (ClashingAbstractName q) Nothing
