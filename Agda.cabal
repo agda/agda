@@ -307,6 +307,8 @@ common language
     cpp-options:
       -DOPTIMISE_HEAVILY
     ghc-options:
+      -fexpose-all-unfoldings
+      -fspecialise-aggressively
       -fstg-lift-lams
 
   if flag(use-xdg-data-home)
