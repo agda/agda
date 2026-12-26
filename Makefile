@@ -187,11 +187,25 @@ setup-agda:
 # GHC to rebuild, so we remove the object file from the build directory.
 .PHONY: ensure-hash-is-correct
 ensure-hash-is-correct:
+ifdef HAS_STACK
+	rm -f $(BUILD_DIR)/build/Agda/VersionCommit.o
+	rm -f $(BUILD_DIR)/build/agda-mode/agda-mode-tmp/Agda/VersionCommit.o
+	rm -f $(FAST_BUILD_DIR)/build/Agda/VersionCommit.o
+	rm -f $(FAST_BUILD_DIR)/build/agda-mode/agda-mode-tmp/Agda/VersionCommit.o
+	rm -f $(QUICK_BUILD_DIR)/build/Agda/VersionCommit.o
+	rm -f $(QUICK_BUILD_DIR)/build/agda-mode/agda-mode-tmp/Agda/VersionCommit.o
+else
+# Cabal v2 skips invoking GHC when its file-content monitor thinks a component
+# is up to date, even if an object file has been deleted.  Remove both the
+# VersionCommit object files and Cabal's per-component build cache so that GHC
+# recompiles the module and refreshes the embedded git hash.
 	@for dir in $(BUILD_DIR) $(FAST_BUILD_DIR) $(QUICK_BUILD_DIR) $(BUILD_DIR)-prof; do \
 	  if [ -d "$$dir" ]; then \
 	    find "$$dir" -type f \( -name 'VersionCommit.o' -o -name 'VersionCommit.dyn_o' -o -name 'VersionCommit.p_o' \) -delete; \
+	    find "$$dir" -path '*/cache/build' -type f -delete; \
 	  fi; \
 	done
+endif
 
 .PHONY: copy-bins-with-suffix-% ## Copy binaries to local bin directory with suffix
 copy-bins-with-suffix-%:
