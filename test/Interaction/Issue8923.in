@@ -1,0 +1,4 @@
+top_command (cmd_load currentFile [])
+-- The expression is not part of the file, so nothing should be highlighted.
+ioTCM currentFile Interactive Direct (cmd_infer_toplevel Simplified "Set")
+ioTCM currentFile Interactive Direct (cmd_compute_toplevel DefaultCompute "Set")
