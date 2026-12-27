@@ -8,3 +8,7 @@
 (agda2-info-action "*Inferred Type*" "Set₁" nil t)
 (agda2-status-action "Checked")
 (agda2-info-action "*Normal Form*" "Set" nil t)
+(agda2-status-action "Checked")
+(agda2-info-action "*Inferred Type*" "Set₁" nil t)
+(agda2-status-action "Checked")
+(agda2-info-action "*Normal Form*" "Set → Set" nil t)
