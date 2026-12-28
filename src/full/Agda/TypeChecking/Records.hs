@@ -674,7 +674,8 @@ etaExpandRecord :: (HasConstInfo m)
   -> Term        -- ^ Term to eta-expand.
   -> m (Maybe (Telescope, Args))
      -- ^ Field types instantiated to parameters, field values.
-     --   'Nothing' if the term is a constructor of a different record type.
+     --   'Nothing' if the term is a constructor of a different record type
+     --   or, e.g., a lambda, which never has a record type.
 etaExpandRecord = etaExpandRecord' False
 
 -- | Eta expand a record regardless of whether it's an eta-record or not.
@@ -684,7 +685,8 @@ forceEtaExpandRecord :: (HasConstInfo m)
   -> Term        -- ^ Term to eta-expand.
   -> m (Maybe (Telescope, Args))
      -- ^ Field types instantiated to parameters, field values.
-     --   'Nothing' if the term is a constructor of a different record type.
+     --   'Nothing' if the term is a constructor of a different record type
+     --   or, e.g., a lambda, which never has a record type.
 forceEtaExpandRecord = etaExpandRecord' True
 
 -- | Eta-expand a value at the given record type.
@@ -695,7 +697,8 @@ etaExpandRecord' :: (HasConstInfo m)
   -> Term        -- ^ Term to eta-expand.
   -> m (Maybe (Telescope, Args))
      -- ^ Field types instantiated to parameters, field values.
-     --   'Nothing' if the term is a constructor of a different record type.
+     --   'Nothing' if the term is a constructor of a different record type
+     --   or, e.g., a lambda, which never has a record type.
 etaExpandRecord' forceEta r pars u = do
   def <- fromMaybe __IMPOSSIBLE__ <$> isRecord r
   fmap (\(tel, _, _, args) -> (tel, args)) <$> etaExpandRecord'_ forceEta r pars def u
@@ -708,7 +711,8 @@ etaExpandRecord_ :: HasConstInfo m
   -> Term        -- ^ Term to eta-expand.
   -> m (Maybe (Telescope, ConHead, ConInfo, Args))
      -- ^ Field types instantiated to parameters, disassembled constructor term.
-     --   'Nothing' if the term is a constructor of a different record type.
+     --   'Nothing' if the term is a constructor of a different record type
+     --   or, e.g., a lambda, which never has a record type.
 etaExpandRecord_ = etaExpandRecord'_ False
 
 -- | Eta-expand a value at the given record type.
@@ -720,7 +724,8 @@ etaExpandRecord'_ :: HasConstInfo m
   -> Term        -- ^ Term to eta-expand.
   -> m (Maybe (Telescope, ConHead, ConInfo, Args))
      -- ^ Field types instantiated to parameters, disassembled constructor term.
-     --   'Nothing' if the term is a constructor of a different record type.
+     --   'Nothing' if the term is a constructor of a different record type
+     --   or, e.g., a lambda, which never has a record type.
 etaExpandRecord'_ forceEta r pars
     def@RecordData{ _recConHead = con, _recFields = xs, _recTel = tel }
     u = do
@@ -750,6 +755,14 @@ etaExpandRecord'_ forceEta r pars
             ]
           return Nothing
         Just _ -> return $ Just (tel', con, ci, args)
+
+    -- Issue #4985: These terms never have a record type, so we cannot project from them.
+    -- We can get them here in the same way as the wrong constructor of issue #8636.
+    Lam{}   -> return Nothing
+    Lit{}   -> return Nothing
+    Level{} -> return Nothing
+    Pi{}    -> return Nothing
+    Sort{}  -> return Nothing
 
     -- Not yet expanded.
     _ -> do

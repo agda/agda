@@ -1,0 +1,7 @@
+Issue4985Meta.agda:39.43-44: error: [UnequalTypes]
+The type
+  N → N
+is not a subtype of
+  Box (N → N)
+when checking that the solution λ z → n of metavariable _y_40 has
+the expected type Box (N → N)

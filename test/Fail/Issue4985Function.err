@@ -1,0 +1,7 @@
+Issue4985Function.agda:26.41-42: error: [UnequalTypes]
+The type
+  Nat
+is not a subtype of
+  N → N
+when checking that the solution 5 of metavariable _y_27 has the
+expected type N → N
