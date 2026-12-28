@@ -1,0 +1,12 @@
+
+Issue8237.agda:18.1-59: warning: -W[no]UselessHiding
+Ignoring names in 'hiding' directive: false
+when scope checking the declaration
+  open import Agda.Builtin.Bool using (false) hiding (false)
+
+———— All done; warnings encountered ————————————————————————
+
+Issue8237.agda:18.1-59: warning: -W[no]UselessHiding
+Ignoring names in 'hiding' directive: false
+when scope checking the declaration
+  open import Agda.Builtin.Bool using (false) hiding (false)
