@@ -1,0 +1,7 @@
+Issue3001.agda:12.14-18: error: [UnequalTerms]
+The terms
+  c 1
+and
+  c' _n_9
+are not equal at type D (1 + 1)
+when checking that the expression c' _ has type D (1 + 1)

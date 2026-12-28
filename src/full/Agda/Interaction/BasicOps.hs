@@ -446,6 +446,7 @@ instance Reify Constraint where
     CmpElim cmp <$> reify t <*> mapM reifyElimToExpr es1
                             <*> mapM reifyElimToExpr es2
   reify (LevelCmp cmp t t')    = CmpLevels cmp <$> reify t <*> reify t'
+  reify (TwinCmp t u v)        = CmpInType CmpEq <$> reify t <*> reify u <*> reify v
   reify (SortCmp cmp s s')     = CmpSorts cmp <$> reify s <*> reify s'
   reify (UnquoteTactic tac _ goal) = do
       tac <- A.App defaultAppInfo_ (A.Unquote exprNoRange) . defaultNamedArg <$> reify tac
@@ -672,6 +673,7 @@ getConstraintsMentioning norm m = getConstrs instantiateBlockingFull (mentionsMe
         -- TODO: extend to other comparisons?
         ElimCmp cmp fs t v as bs   -> Nothing
         LevelCmp cmp u v           -> Nothing
+        TwinCmp t u v              -> isMeta u `mplus` isMeta v
         SortCmp cmp a b            -> Nothing
         UnBlock{}                  -> Nothing
         FindInstance{}             -> Nothing

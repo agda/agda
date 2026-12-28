@@ -34,11 +34,11 @@ import Agda.TypeChecking.Substitute
 import qualified Agda.TypeChecking.SyntacticEquality as SynEq
 import Agda.TypeChecking.Telescope
 import Agda.TypeChecking.Constraints
-import Agda.TypeChecking.Conversion.Pure (pureCompareAs, runPureConversion)
+import Agda.TypeChecking.Conversion.Pure (pureCompareAs, pureConversion, runPureConversion)
 import Agda.TypeChecking.Forcing (isForced, nextIsForced)
 import Agda.TypeChecking.Free
 import Agda.TypeChecking.Free.Reduce (forceNonDepSort, IsFree (..))
-import Agda.TypeChecking.Datatypes (getConType, getFullyAppliedConType)
+import Agda.TypeChecking.Datatypes (getConType, getDatatypeArgs, getFullyAppliedConType)
 import Agda.TypeChecking.Records
 import Agda.TypeChecking.Pretty
 import Agda.TypeChecking.Injectivity
@@ -1325,7 +1325,7 @@ leqType = compareType CmpLeq
 --   currently it only tries to fix problems with hidden function types.
 --
 coerce :: Comparison -> Term -> Type -> Type -> TCM Term
-coerce !cmp !v !t1 !t2 = cutConversionErrors $ blockTerm t2 $ do
+coerce !cmp !v !t1 !t2 = cutConversionErrors $ block =<< newProblem do
   verboseS "tc.conv.coerce" 10 $ do
     (a1,a2) <- reify (t1,t2)
     let dbglvl = 30
@@ -1357,9 +1357,80 @@ coerce !cmp !v !t1 !t2 = cutConversionErrors $ blockTerm t2 $ do
     ifBlocked b2 (\ _ _ -> fallback) $ \ _ _ -> do
       (args, t1') <- implicitArgs n notVisible t1
       let v' = v `apply` args
-      v' <$ coerceSize cmp v' t1' t2
+      (v', t1') <$ coerceSize cmp v' t1' t2
   where
-    fallback = v <$ coerceSize cmp v t1 t2
+    fallback = (v, t1) <$ coerceSize cmp v t1 t2
+    block (pid, (v', t1')) = blockCoercedTerm t1' t2 v' pid
+
+-- | @blockCoercedTerm a b v pid@ returns the term @v : a@ at type @b@,
+--   where @pid@ is the problem of comparing @a@ to @b@.
+--
+--   If @pid@ is unsolved, the result is the twin @u : b@ of @v@,
+--   see 'blockTermOnProblem', and @u@ is only compared to @v@ once @pid@ is solved.
+--   However, solving @pid@ might need the outcome of this comparison (issue #3001).
+--   For example, let @c : (n : Nat) → D (n + n)@ and @v = c ?n@ and @b = D 2@.
+--   Then @pid@ is @?n + ?n = 2@, which is blocked on @?n@.
+--   If @u@ is solved by @c 1@, we get @?n = 1@, but only by comparing @u@ to @v@.
+--
+--   Thus, if @v@ is a constructor application, we compare the constructor arguments
+--   as soon as @u@ is solved, see 'compareTwin'.
+--   Even though @a@ and @b@ might still differ in the indices of the data type,
+--   the arguments are compared at the correct types,
+--   because these only depend on the parameters of the data type.
+blockCoercedTerm :: Type -> Type -> Term -> ProblemId -> TCM Term
+blockCoercedTerm a b v pid = do
+  u <- blockTermOnProblem b v pid
+  case (u, v) of
+    (MetaV{}, Con{}) -> whenM (argsDetermined `and2M` sameParameters) $ compareTwin b u v
+    _ -> return ()
+  return u
+  where
+    -- Does @u = v@ entail that the constructor arguments are equal?
+    -- Not in @Prop@.  With sized types, @a@ might be a proper subtype of @b@,
+    -- then the forced arguments can be different.
+    argsDetermined = (not <$> sizedTypesOption) `and2M` do
+      catchPatternErr (\ _ -> return False) $ not <$> isPropM b
+
+    sameParameters = do
+      da <- getDatatypeArgs =<< reduce a
+      db <- getDatatypeArgs =<< reduce b
+      case (da, db) of
+        (Just (d, pars, _), Just (d', pars', _)) | d == d' -> do
+          t <- defType <$> getConstInfo d
+          pureConversion (return False) (\ _ -> return False) (\ _ -> return True) $
+            compareArgs [] [] t (Def d []) pars pars'
+        _ -> return False
+
+-- | @compareTwin a u v@ compares the twin @u : a@ of the blocked constructor application @v@
+--   to @v@ if @u@ is a constructor application as well.
+--   If @u@ is not solved yet, we try again when it is.
+--   In all other cases, we leave it to the comparison of @u@ to the unblocked @v@.
+--
+--   Precondition: @v@ is well-typed at type @a@ up to the indices of the data type,
+--   see 'blockCoercedTerm'.
+compareTwin :: Type -> Term -> Term -> TCM ()
+compareTwin a u v = do
+  ub <- reduceB u
+  vb <- reduceB v
+  case (ub, vb) of
+    (NotBlocked _ u@(Con c ci us), NotBlocked _ v@(Con c' _ vs))
+      | c == c' -> do
+          a <- reduce a
+          whenJustM (getFullyAppliedConType c a) \ (_, t) ->
+            -- Forced arguments may only be skipped if the types of @u@ and @v@ are equal.
+            -- This is not established here, so we do not pass the forcing information.
+            compareElims (repeat Invariant) [] t (Con c ci []) us vs
+      | otherwise -> failConversion CmpEq u v (AsTermsOf a)
+    (Blocked (UnblockOnMeta m) _, _) -> tryAgain m
+    (_, Blocked (UnblockOnMeta m) _) -> tryAgain m
+    _ -> return ()
+  where
+    -- Like the comparison of @u@ to the unblocked @v@,
+    -- this constraint is not needed to solve the current problem.
+    tryAgain m = do
+      i <- fresh
+      c <- buildProblemConstraint_ (unblockOnMeta m) $ TwinCmp a u v
+      listenToMeta (CheckConstraint i c) m
 
 -- | Account for situations like @k : (Size< j) <= (Size< k + 1)@
 --

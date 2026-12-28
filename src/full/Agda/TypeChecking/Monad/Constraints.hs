@@ -270,6 +270,7 @@ isBlockingConstraint = \case
   CheckLockedVars{}     -> True
   UsableAtModality{}    -> True
   RewConstraint{}       -> True
+  TwinCmp{}             -> True
 
 -- | Start solving constraints
 nowSolvingConstraints :: MonadTCEnv m => m a -> m a

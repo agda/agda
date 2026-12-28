@@ -325,6 +325,7 @@ instance Instantiate Constraint where
   instantiate' (CheckType t)        = CheckType <$> instantiate' t
   instantiate' (UsableAtModality cc ms mod t) = flip (UsableAtModality cc) mod <$> instantiate' ms <*> instantiate' t
   instantiate' (RewConstraint e)    = RewConstraint <$> instantiate' e
+  instantiate' (TwinCmp t u v)      = TwinCmp <$> instantiate' t <*> instantiate' u <*> instantiate' v
 
 instance Instantiate CompareAs where
   instantiate' (AsTermsOf a) = AsTermsOf <$> instantiate' a
@@ -1137,6 +1138,7 @@ instance Reduce Constraint where
   reduce' (CheckType t)         = CheckType <$> reduce' t
   reduce' (UsableAtModality cc ms mod t) = flip (UsableAtModality cc) mod <$> reduce' ms <*> reduce' t
   reduce' (RewConstraint e)     = RewConstraint <$> reduce' e
+  reduce' (TwinCmp t u v)       = TwinCmp <$> reduce' t <*> reduce' u <*> reduce' v
 
 instance Reduce CompareAs where
   reduce' (AsTermsOf a) = AsTermsOf <$> reduce' a
@@ -1320,6 +1322,7 @@ instance Simplify Constraint where
   simplify' (CheckType t)         = CheckType <$> simplify' t
   simplify' (UsableAtModality cc ms mod t) = flip (UsableAtModality cc) mod <$> simplify' ms <*> simplify' t
   simplify' (RewConstraint e)     = RewConstraint <$> simplify' e
+  simplify' (TwinCmp t u v)       = TwinCmp <$> simplify' t <*> simplify' u <*> simplify' v
 
 instance Simplify CompareAs where
   simplify' (AsTermsOf a) = AsTermsOf <$> simplify' a
@@ -1523,6 +1526,7 @@ instance Normalise Constraint where
   normalise' (CheckType t)         = CheckType <$> normalise' t
   normalise' (UsableAtModality cc ms mod t) = flip (UsableAtModality cc) mod <$> normalise' ms <*> normalise' t
   normalise' (RewConstraint e)     = RewConstraint <$> normalise' e
+  normalise' (TwinCmp t u v)       = TwinCmp <$> normalise' t <*> normalise' u <*> normalise' v
 
 instance Normalise CompareAs where
   normalise' (AsTermsOf a) = AsTermsOf <$> normalise' a
@@ -1804,6 +1808,7 @@ instance InstantiateFull Constraint where
     CheckType t         -> CheckType <$!> instantiateFull' t
     UsableAtModality cc ms mod t -> flip (UsableAtModality cc) mod <$!> instantiateFull' ms <*!> instantiateFull' t
     RewConstraint e     -> RewConstraint <$!> instantiateFull' e
+    TwinCmp t u v       -> TwinCmp <$!> instantiateFull' t <*!> instantiateFull' u <*!> instantiateFull' v
 
 instance InstantiateFull CompareAs where
   instantiateFull' (AsTermsOf a) = AsTermsOf <$!> instantiateFull' a

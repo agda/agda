@@ -1,0 +1,7 @@
+Issue3001IllTyped.agda:32.14-17: error: [UnequalTerms]
+The terms
+  1
+and
+  0
+are not equal at type Nat
+when checking that the expression nil has type Vec (h g)

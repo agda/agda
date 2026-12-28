@@ -143,6 +143,7 @@ instance MentionsMeta Constraint where
     CheckLockedVars a b c d -> mm ((a, b), (c, d))
     UsableAtModality _ ms mod t -> mm (ms, t)
     RewConstraint e     -> mm e
+    TwinCmp t u v       -> mm (t, (u, v))
     where
       mm :: forall t. MentionsMeta t => t -> Bool
       mm = mentionsMetas xs
