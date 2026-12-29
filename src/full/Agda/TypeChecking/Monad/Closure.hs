@@ -13,10 +13,13 @@ enterClosure :: (MonadTCEnv m, ReadTCState m, LensClosure c a)
              => c -> (a -> m b) -> m b
 enterClosure c k | Closure _sig env scope cps x <- c ^. lensClosure = do
   isDbg <- viewTC eIsDebugPrinting
+  -- Issue #1314: the highlighting level belongs to the running command,
+  -- not to the command that created the closure.
+  level <- viewTC eHighlightingLevel
   evalWithScope scope
       -- TODO: use the signature here? would that fix parts of issue #118?
     $ locallyTCState stModuleCheckpoints (const cps)
-    $ withEnv (env & eIsDebugPrinting .~ isDbg)
+    $ withEnv (env & eIsDebugPrinting .~ isDbg & eHighlightingLevel .~ level)
     $ k x
 
 {-# INLINE withClosure  #-}
