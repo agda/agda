@@ -283,7 +283,12 @@ runInteraction iotcm = do
       return $ case iotcm (Just (currentFileModule cf)) of
         IOTCM _ _ _ cmd -> cmd
 
-    withCurrentFile $ interpret cmd
+    -- Issue #1314: only highlight code as being type-checked while loading a
+    -- file.  Other commands check code inside of a hole, whose surroundings
+    -- would then stay highlighted, or code that is not in the file at all.
+    applyUnless (independent cmd)
+      (liftCommandMT $ localTC $ over eHighlightingLevel $ min NonInteractive) $
+      withCurrentFile $ interpret cmd
 
     cf' <- gets theCurrentFile
     when (updateInteractionPointsAfter cmd
