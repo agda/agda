@@ -1,0 +1,7 @@
+-- The holes must be created while interactive highlighting is on.
+ioTCM currentFile Interactive Direct (cmd_load currentFile [])
+-- Highlighting is off for this command, so nothing should be highlighted.
+ioTCM currentFile None Direct (Cmd_infer Simplified 0 (intervalsToRange Nothing [Interval () (Pn () 60 7 10) (Pn () 67 7 17)]) "f (f a)")
+-- Commands in a goal should not highlight anything as being type-checked.
+ioTCM currentFile Interactive Direct (Cmd_infer Simplified 0 (intervalsToRange Nothing [Interval () (Pn () 60 7 10) (Pn () 67 7 17)]) "f (f a)")
+ioTCM currentFile Interactive Direct (Cmd_give WithoutForce 0 (intervalsToRange Nothing [Interval () (Pn () 60 7 10) (Pn () 67 7 17)]) "f (f a)")
