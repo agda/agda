@@ -1,0 +1,15 @@
+resolver: nightly-2026-12-30
+compiler: ghc-9.14.2
+compiler-check: match-exact
+
+# Local packages specified by relative directory name.
+packages:
+- '.'
+
+# monad-control fell out of stackage nightly because it does not allow transformers-compat-0.8
+# https://github.com/basvandijk/monad-control/issues/66
+extra-deps:
+- monad-control-1.0.3.1
+allow-newer: true
+allow-newer-deps:
+  - monad-control

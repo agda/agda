@@ -176,7 +176,7 @@ jobs:
         cabal-ver:
         - latest
         ghc-ver:
-        - 9.14.1
+        - 9.14.2
         include:
         - archive-stem: linux-arm64
           os: ubuntu-26.04-arm

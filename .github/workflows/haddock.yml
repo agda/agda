@@ -63,7 +63,7 @@ jobs:
     strategy:
       matrix:
         ghc-ver:
-        - 9.14.1
+        - 9.14.2
         os:
         - ubuntu-26.04
 name: Haddock

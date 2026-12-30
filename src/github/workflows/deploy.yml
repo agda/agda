@@ -46,7 +46,7 @@ jobs:
         include: &deploy-artifacts
           - os: ubuntu-26.04-arm
             archive-stem: linux-arm64
-        ghc-ver: ['9.14.1']
+        ghc-ver: ['9.14.2']
         cabal-ver: [latest]
 
     env:
