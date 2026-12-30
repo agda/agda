@@ -1,0 +1,8 @@
+Issue9047.agda:36.28-32: error: [UnequalTerms]
+The terms
+  pred0W t .WrappedTri.tri
+and
+  t
+are not equal at type Tri
+when checking that the expression refl has type
+mk (pred0W t .WrappedTri.tri) ≡ pred0W (pred0W t .WrappedTri.tri)

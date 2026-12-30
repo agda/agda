@@ -1,0 +1,8 @@
+Issue9047Force.agda:31.28-32: error: [UnequalTerms]
+The terms
+  zero
+and
+  suc zero
+are not equal at type Nat
+when checking that the expression refl has type
+mk (suc zero) ≡ f (mk (suc zero))

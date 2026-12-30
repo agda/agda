@@ -584,8 +584,14 @@ compareAtom cmp t m n =
 
     -- Andreas: what happens if I cut out the eta expansion here?
     -- Answer: Triggers issue 245, does not resolve 348
-    mb' <- etaExpandBlocked =<< reduceB m
+    mb0 <- etaExpandBlocked =<< reduceB m
     nb' <- etaExpandBlocked =<< reduceB n
+
+    -- Eta-expanding a blocker of n can instantiate the head meta of m.
+    -- Refresh it before either meta case below can overwrite its solution (#9047).
+    mb' <- case ignoreBlocking mb0 of
+      MetaV x _ -> ifM (isInstantiatedMeta x) (reduceB m) (return mb0)
+      _         -> return mb0
 
     let blocker = unblockOnEither (getBlocker mb') (getBlocker nb')
     reportSLn "tc.conv.atom.size" 50 $ "term size after reduce: " ++ show (termSize $ ignoreBlocking mb', termSize $ ignoreBlocking nb')
