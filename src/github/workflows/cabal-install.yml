@@ -59,7 +59,7 @@ jobs:
     - uses: haskell-actions/setup@v2
       id: setup-haskell
       with:
-        ghc-version:   '9.14.1'
+        ghc-version:   '9.14.2'
         cabal-version: latest
         cabal-update:  true
 

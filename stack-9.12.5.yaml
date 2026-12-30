@@ -1,4 +1,4 @@
-resolver: nightly-2026-12-16
+resolver: lts-25.3
 compiler: ghc-9.12.5
 compiler-check: match-exact
 
