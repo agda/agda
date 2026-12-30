@@ -1,0 +1,4 @@
+Issue8237b.agda:5.40-57: error: [RepeatedNamesInImportDirective]
+Repeated name in import directive: _+_
+when scope checking the declaration
+  open import Agda.Builtin.Nat renaming (_+_ to _add_; _+_ to _sum_)

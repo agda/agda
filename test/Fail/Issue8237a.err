@@ -1,0 +1,4 @@
+Issue8237a.agda:5.39-59: error: [RepeatedNamesInImportDirective]
+Repeated name in import directive: true
+when scope checking the declaration
+  open import Agda.Builtin.Bool hiding (true) renaming (true to tt)

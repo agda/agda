@@ -886,20 +886,25 @@ applyImportDirectiveM m (ImportDirective rng usn' hdn' ren' public) scope0 = do
     -- Duplicates in @using@ directive are dropped with a warning.
     usingList <- discardDuplicatesInUsing usn'
 
-    -- Check that an import directive doesn't contain repeated names.
     -- Historic note:
     -- The following check was originally performed by the parser.
     -- The Great Ulf Himself added the check back in the dawn of time
     -- (5ba14b647b9bd175733f9563e744176425c39126)
     -- when Agda 2 wasn't even believed to exist yet.
-    let names' = usingList ++ hdn' ++ map renFrom ren'  -- all mentioned names from the imported module
-    -- Report any duplicates in @names'@.
-    List1.unlessNull (mapMaybe List2.fromList1Maybe $ List1.group $ List.sort names') \ yss ->
+    -- jpyamamoto, 2026-12-23, issue #8237
+    -- Check that an import doesn't rename a hidden name.
+    -- This relaxes the previous rule which didn't allow any names to appear
+    -- repeated in an import directive.
+    -- Hiding or renaming the same name twice is still rejected.
+    let concealedNames = hdn' ++ map renFrom ren'
+    -- Report any duplicates in @concealedNames@.
+    List1.unlessNull (mapMaybe List2.fromList1Maybe $ List1.group $ List.sort concealedNames) \ yss ->
       setCurrentRange yss $ typeError $ RepeatedNamesInImportDirective yss
 
+    let expectedNames = usingList ++ concealedNames
     -- We start by checking that all of the names talked about in the import
     -- directive do exist.  If some do not then we remove them and raise a warning.
-    let (missingExports, namesA) = checkExist names'
+    let (missingExports, namesA) = checkExist expectedNames
     () <- List1.unlessNull missingExports \ missingExports1 -> setCurrentRange rng do
       reportSLn "scope.import.apply" 30 $ "non existing names: " ++ prettyShow missingExports
       warning $ ModuleDoesntExport m (Map.keys namesInScope) (Map.keys modulesInScope) missingExports1
