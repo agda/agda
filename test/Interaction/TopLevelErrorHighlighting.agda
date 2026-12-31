@@ -5,3 +5,5 @@ postulate
 
 test : A
 test = {!f b!}
+
+module M where
