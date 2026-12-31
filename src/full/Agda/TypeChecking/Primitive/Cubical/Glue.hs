@@ -385,7 +385,7 @@ prim_unglue' = do
               case unArg $ ignoreBlocking sbA of
                 Lam _ t -> do
                   -- And that its body reduces to a Glue type.
-                  st <- reduceB' (absBody t)
+                  st <- fmap absBody <$> reduceB' t
                   case ignoreBlocking st of
                     -- In this case, we use the Glue data extracted from
                     -- the family we're transporting over.

@@ -1,0 +1,8 @@
+Issue9024.agda:25.17-18: error: [UnequalTerms]
+The terms
+  x
+and
+  transp (λ _ → T b') i0 x
+are not equal at type T b'
+when checking that the expression λ _ → x has type
+transp (λ _ → T b') i0 x ≡ x
