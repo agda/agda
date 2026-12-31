@@ -1247,7 +1247,10 @@ parseAndDoAtToplevel
      -- ^ The expression to parse.
   -> CommandM (Maybe CPUTime, a)
 parseAndDoAtToplevel cmd s = do
-  localStateCommandM $ do
+  -- Issue #8923: the positions in the expression are relative to @s@ and not
+  -- to the current file, so neither parsing nor checking it may produce any
+  -- highlighting.
+  localStateCommandM $ liftCommandMT (withHighlightingLevel None) $ do
     (e, attrs) <- lift $ runPM $ parse exprParser s
     lift $ checkAttributes attrs
     maybeTimed $ atTopLevel $ lift $
