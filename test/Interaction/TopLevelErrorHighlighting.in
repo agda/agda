@@ -1,0 +1,10 @@
+top_command (cmd_load currentFile [])
+-- These expressions are not part of the file, so their errors should not be highlighted.
+ioTCM currentFile NonInteractive Direct (Cmd_infer_toplevel Simplified "f b")
+ioTCM currentFile NonInteractive Direct (Cmd_compute_toplevel DefaultCompute "f zzz")
+ioTCM currentFile NonInteractive Direct (Cmd_show_module_contents_toplevel Simplified "Nope")
+ioTCM currentFile NonInteractive Direct (Cmd_infer_toplevel Simplified "let module N = M; module N = M in A")
+-- Here, the earlier definition of M is in the file, so it should be highlighted.
+ioTCM currentFile NonInteractive Direct (Cmd_infer_toplevel Simplified "let module M = M in A")
+-- The contents of a hole are part of the file, so this error should be highlighted.
+ioTCM currentFile NonInteractive Direct (Cmd_infer Simplified 0 (intervalsToRange (Just (mkAbsolute currentFullPath)) [Interval () (Pn () 62 7 10) (Pn () 65 7 13)]) "f b")

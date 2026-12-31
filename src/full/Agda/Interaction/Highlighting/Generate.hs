@@ -396,8 +396,16 @@ printErrorInfo e =
 errorHighlighting :: TCErr -> TCM HighlightingInfoBuilder
 errorHighlighting e = mconcat
   [ extraErrorHighlighting e
-  , errorHighlighting' (getRange e) <$> TCM.renderError e
+  , ifInFile r . errorHighlighting' r <$> TCM.renderError e
   ]
+  where
+  r = getRange e
+
+-- | Drop the highlighting for a range that is not in a file.
+--   Such a range belongs to an expression that is not in any file,
+--   such as one given to a top-level command, so there is nothing to highlight.
+ifInFile :: Range -> HighlightingInfoBuilder -> HighlightingInfoBuilder
+ifInFile r h = if null (P.rangeFile r) then mempty else h
 
 errorHighlighting'
   :: Range     -- ^ Error range.
@@ -423,13 +431,15 @@ extraErrorHighlighting = \case
       -- The identifier that would be shadowed by the clashing definition
       -- is highlighted as dead code.
       -- (Not sure how good this is.)
-      ClashingDefinition _ y _ -> return $ deadcodeHighlighting $ I.nameBindingSite $ clashingQName y
-      ShadowedModule x ms      -> deadcodeHighlighting . snd <$> TCM.prettyShadowedModule x ms
+      ClashingDefinition _ y _ -> return $ deadcode $ I.nameBindingSite $ clashingQName y
+      ShadowedModule x ms      -> deadcode . snd <$> TCM.prettyShadowedModule x ms
         -- 'prettyShadowedModule' mostly duplicates the work done by @'renderError' ('ShadowedModule' x ms)@
         -- in 'errorHighlighting',
         -- but since throwing an error is a once-in-a-run thing we need not worry.
       _ -> mempty
   _ -> mempty
+  where
+  deadcode r = ifInFile r $ deadcodeHighlighting r
 
 -- | Highlighting for warnings that are considered fatal.
 
