@@ -396,8 +396,12 @@ printErrorInfo e =
 errorHighlighting :: TCErr -> TCM HighlightingInfoBuilder
 errorHighlighting e = mconcat
   [ extraErrorHighlighting e
-  , errorHighlighting' (getRange e) <$> TCM.renderError e
+    -- A range without a file belongs to an expression that is not in any file,
+    -- such as one given to a top-level command, so there is nothing to highlight.
+  , if null (P.rangeFile r) then mempty else errorHighlighting' r <$> TCM.renderError e
   ]
+  where
+  r = getRange e
 
 errorHighlighting'
   :: Range     -- ^ Error range.
