@@ -1,6 +1,6 @@
-Issue3632.agda:8.5-8: error: [NotInScope]
+Issue3632.agda:14.15-18: error: [NotInScope]
 Not in scope:
-  _⇒_ at Issue3632.agda:8.5-8
+  _⇒_ at Issue3632.agda:14.15-18
     (did you mean
        'A._⇒_' or
        'B._⇒_'?)
