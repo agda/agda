@@ -1,0 +1,7 @@
+Issue4985.agda:62.6-12: error: [UnequalTypes]
+The type
+  Box (KFun f)
+is not a subtype of
+  (n : Nat) (x : P n) → f (suc n) (step n x) ≡ f n x
+when checking that the solution _77 of metavariable _k'_79 has the
+expected type KFun f

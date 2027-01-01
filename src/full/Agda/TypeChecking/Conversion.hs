@@ -434,15 +434,46 @@ compareTerm' !cmp !a !m !n =
                           m' n'
                       -- Issue #8636: Eta-expansion may fail if a term is a
                       -- constructor of a different (but possibly definitionally
-                      -- equal under unsolvable constraints) record type. In that
+                      -- equal under unsolvable constraints) record type,
+                      -- or (issue #4985) if it is, e.g., a lambda. In that
                       -- case we fall back to atomic comparison, which will produce a
                       -- proper conversion error rather than crashing.
-                      _ -> compareAtom cmp (AsTermsOf a') (ignoreBlocking m) (ignoreBlocking n)
+                      _ -> compareWithoutEta a' (ignoreBlocking m) (ignoreBlocking n)
 
             else ret do pathview <- pathView a'
                         equalPath pathview a' m n
         _ -> ret $ compareAtom cmp (AsTermsOf a') m n
   where
+    -- Issue #4985: Compare terms that we cannot eta-expand because one of them
+    -- does not have the given type. We can get such a term when a meta is solved
+    -- while the equation between its type and the type of the solution
+    -- is still an unsolved constraint. This constraint may be awake by now,
+    -- and then its error explains the problem better than an error about the terms.
+    -- The error has its own context, hence 'cutConversionErrors'.
+    compareWithoutEta :: Type -> Term -> Term -> TCM ()
+    compareWithoutEta a' m n = do
+      cutConversionErrors $ solveAwakeConstraints' True
+      compareAtom cmp (AsTermsOf a') m n
+
+    -- Is this a term that never has a function type or a path type?
+    -- The term does not have to be reduced. 'True' is always correct,
+    -- but 'False' only means that we do not know: a 'Def' may still
+    -- unfold to, e.g., a 'Pi'. We do not reduce the term first, since this
+    -- would slow down the comparison of well-typed terms, too.
+    cannotApply :: Term -> Bool
+    cannotApply = \case
+      Lit{}      -> True
+      Level{}    -> True
+      Pi{}       -> True
+      Sort{}     -> True
+      DontCare v -> cannotApply v
+      Lam{}      -> False
+      Var{}      -> False
+      Def{}      -> False
+      Con{}      -> False  -- may be partially applied
+      MetaV{}    -> False
+      Dummy{}    -> False
+
     -- equality at function type (accounts for eta)
     equalFun :: Sort -> Term -> Term -> Term -> TCM ()
     equalFun s a@(Pi dom b) m n | domIsFinite dom = do
@@ -461,6 +492,8 @@ compareTerm' !cmp !a !m !n =
         $ addContext (name, dom)
         $ compareTerm cmp (absBody b) (absBody m) (absBody n)
 
+    equalFun s a m n | cannotApply m || cannotApply n = compareWithoutEta (El s a) m n
+
     equalFun _ (Pi dom@(view dInfo -> info) b) m n = do
       whenProfile Profile.Conversion $ tick "compare at function type"
       let
@@ -473,6 +506,7 @@ compareTerm' !cmp !a !m !n =
     equalFun _ _ _ _ = __IMPOSSIBLE__
 
     equalPath :: PathView -> Type -> Term -> Term -> TCM ()
+    equalPath PathType{} a' m n | cannotApply m || cannotApply n = compareWithoutEta a' m n
     equalPath (PathType s _ l a x y) _ m n = do
       whenProfile Profile.Conversion $ tick "compare at path type"
       interval <- el primInterval
