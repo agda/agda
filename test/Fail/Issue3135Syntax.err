@@ -1,12 +1,14 @@
-Issue3135Syntax.agda:16.5-25: error: [AmbiguousParseForApplication]
-Don't know how to parse ∀[ x ] _+ x ≡ _+ x ∎. Could mean any one
-of:
-  all λ x → ((_+ x (section)) ≡ (_+ x))
-  all λ x → ((_+ x (section)) ≡ (_+ x (section)))
-  all λ x → ((_+ x) ≡ (_+ x (section)))
-  all λ x → ((_+ x) ≡ (_+ x))
+Issue3135Syntax.agda:16.9-35: error: [AmbiguousParseForApplication]
+Don't know how to parse a + f ∀[ x ] _+ x ≡ _+ x ∎. Could mean any
+one of:
+  a + (f (all λ x → ((_+ x (section)) ≡ (_+ x))))
+  a + (f (all λ x → ((_+ x (section)) ≡ (_+ x (section)))))
+  a + (f (all λ x → ((_+ x) ≡ (_+ x (section)))))
+  a + (f (all λ x → ((_+ x) ≡ (_+ x))))
 Operators used in the grammar:
+  +      (postfix operator, level 20)        [_+ (Issue3135Syntax.agda:5.3-5)]
+  +      (infix operator, level 20)          [_+_ (Issue3135Syntax.agda:4.3-6)]
   _+     (prefix operator section, level 20) [_+_ (Issue3135Syntax.agda:4.3-6)]
   ≡      (infix operator, level 4)           [_≡_ (Issue3135Syntax.agda:6.3-6)]
   ∀[_]_∎ (closed notation)                   [all (Issue3135Syntax.agda:7.3-6)]
-when scope checking ∀[ x ] _+ x ≡ _+ x ∎
+when scope checking a + f ∀[ x ] _+ x ≡ _+ x ∎
