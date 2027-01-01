@@ -51,7 +51,7 @@ import Agda.Syntax.Common.Pretty ( prettyShow, render )
 import qualified Agda.Syntax.Common.Pretty as P
 import Agda.Syntax.Concrete.Definitions (notSoNiceDeclarations, NiceDeclaration (NiceDataDef, NiceRecDef))
 import Agda.Syntax.Concrete.Definitions.Errors (declarationExceptionString)
-import Agda.Syntax.Concrete.Pretty (attributesForModality)
+import Agda.Syntax.Concrete.Pretty (arrow, attributesForModality, lambda, prettyOpApp)
 import Agda.Syntax.Notation
 import Agda.Syntax.Parser (agdaFileExtensions)
 import Agda.Syntax.Position
@@ -1069,36 +1069,60 @@ instance PrettyTCM TypeError where
       pwords "Could not parse the application" ++ [pretty $ C.RawApp noRange es])
 
     AmbiguousParseForApplication es es' -> fsep (
-      pwords "Don't know how to parse" ++ [pretty_es <> "."] ++
+      pwords "Don't know how to parse" ++ [pure raw <> "."] ++
       pwords "Could mean any one of:"
-      ) $$ nest 2 (vcat $ fmap pretty' es')
+      ) $$ nest 2 (pure $ P.vcat $ map prettyParse parses)
       where
-        pretty_es :: m Doc
-        pretty_es = pretty $ C.RawApp noRange es
+        raw = P.pretty $ C.RawApp noRange es
+        input = render raw
+        parses = [ (render d, d, e, operators e) | e <- List1.toList es', let d = P.pretty e ]
 
-        pretty' :: C.Expr -> m Doc
-        pretty' e = do
-          p1 <- pretty_es
-          p2 <- pretty e
-          if render p1 == render p2 then unambiguous e else return p2
+        -- #3135: Parentheses can make parses look different from the input
+        -- but identical to each other. Keep the operators they have in common.
+        common = Map.fromListWith Set.intersection [ (s, ops) | (s, _, _, ops) <- parses ]
 
-        unambiguous :: C.Expr -> m Doc
-        unambiguous e@(C.OpApp r op _ xs)
-          | all (isOrdinary . namedArg) xs =
-            pretty $
-              foldl (C.App r) (C.Ident op) $
-                (fmap . fmap . fmap) fromOrdinary xs
-          | any (isPlaceholder . namedArg) xs =
-              pretty e <+> "(section)"
-        unambiguous e = pretty e
+        prettyParse (s, d, e, ops)
+          | s == input, C.OpApp r op _ _ <- e = expand (Set.singleton (occurrence r op)) e
+          | Just shared <- Map.lookup s common, shared /= ops = expand (ops Set.\\ shared) e
+          | otherwise = d
+
+        -- A name can occur more than once in the same expression.
+        occurrence :: Range -> C.QName -> (C.QName, Range)
+        occurrence r op = (op, ifNull (getRange op) r id)
+
+        operators :: C.Expr -> Set (C.QName, Range)
+        operators = \case
+          C.Paren _ e       -> operators e
+          C.App _ e arg     -> operators e <> operators (namedArg arg)
+          C.OpApp r op _ xs -> Set.insert (occurrence r op) $
+            foldMap (foldMap (foldMap operators) . namedArg) xs
+          _                 -> Set.empty
+
+        expand :: Set (C.QName, Range) -> C.Expr -> Doc
+        expand ops = go
+          where
+            go (C.Paren _ e)   = P.parens (go e)
+            go (C.App _ e arg) = P.fsep [go e, P.pretty $ (fmap . fmap) go arg]
+            go (C.OpApp r op _ xs)
+              | differs, all (isOrdinary . namedArg) xs =
+                  P.fsep $ P.pretty op : map P.pretty (List1.toList args)
+              | differs, any (isPlaceholder . namedArg) xs = doc P.<+> "(section)"
+              | otherwise = doc
+              where
+                differs = Set.member (occurrence r op) ops
+                args = (fmap . fmap . fmap . fmap) operand xs
+                doc = P.fsep $ prettyOpApp empty op args
+            go e = P.pretty e
+
+            operand (C.Ordinary e) = go e
+            operand (C.SyntaxBindingLambda _ bs e) =
+              P.sep [ lambda P.<+> P.fsep (fmap P.pretty bs) P.<+> arrow
+                    , P.nest 2 $ go e
+                    ]
 
         isOrdinary :: MaybePlaceholder (C.OpApp e) -> Bool
         isOrdinary (NoPlaceholder _ (C.Ordinary _)) = True
         isOrdinary _                                = False
-
-        fromOrdinary :: MaybePlaceholder (C.OpApp e) -> e
-        fromOrdinary (NoPlaceholder _ (C.Ordinary e)) = e
-        fromOrdinary _                                = __IMPOSSIBLE__
 
         isPlaceholder :: MaybePlaceholder a -> Bool
         isPlaceholder Placeholder{}   = True
