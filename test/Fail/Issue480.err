@@ -1,5 +1,6 @@
 error: [UnsolvedConstraints]
-Unsolved constraints
+Failed to solve the following constraints:
+  _15 := λ { a → a } :? _T_6 → _T_6 (blocked on _T_6)
 
 Issue480.agda:14.11-29: error: [UnsolvedMetaVariables]
 Unsolved metas at the following locations:

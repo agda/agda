@@ -15,5 +15,7 @@ module M (r : (F : A → Set) → R F) where
 -- WAS (master after 2.6.0):
 -- <no error> when checking the module application ...
 
--- Expected:
--- Unsolved constraints when checking the module application ...
+-- Expected (#4519):
+-- Failed to solve the following constraints:
+--   _6 := (_ : _4) [ℓ] :? Set (blocked on _4)
+-- when checking the module application ...

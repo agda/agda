@@ -1,5 +1,6 @@
 error: [UnsolvedConstraints]
-Unsolved constraints
+Failed to solve the following constraints:
+  _10 := record { x₁ = A } :? _1 (blocked on _1)
 
 InferRecordTypes-4.agda:17.1-25: error: [UnsolvedMetaVariables]
 Unsolved metas at the following locations:

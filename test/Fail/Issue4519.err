@@ -1,0 +1,10 @@
+error: [UnsolvedConstraints]
+Failed to solve the following constraints:
+  _18 := (_ : _3) [x] :? _9 (blocked on _3)
+
+Issue4519.agda:6.7-16: error: [UnsolvedMetaVariables]
+Unsolved metas at the following locations:
+  Issue4519.agda:6.7-8
+  Issue4519.agda:6.9-10
+  Issue4519.agda:6.9-16
+  Issue4519.agda:6.13-16

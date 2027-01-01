@@ -1,5 +1,6 @@
 error: [UnsolvedConstraints]
-Unsolved constraints
+Failed to solve the following constraints:
+  _30 := (_ : _18) [v] :? A (blocked on _18)
 
 MetaAppUnderLambda.agda:15.16-17.26: error: [UnsolvedMetaVariables]
 Unsolved metas at the following locations:
