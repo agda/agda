@@ -456,15 +456,23 @@ compareTerm' !cmp !a !m !n =
       compareAtom cmp (AsTermsOf a') m n
 
     -- Is this a term that never has a function type or a path type?
-    -- We do not reduce the term first, since this would slow down
-    -- the comparison of well-typed terms, too.
+    -- The term does not have to be reduced. 'True' is always correct,
+    -- but 'False' only means that we do not know: a 'Def' may still
+    -- unfold to, e.g., a 'Pi'. We do not reduce the term first, since this
+    -- would slow down the comparison of well-typed terms, too.
     cannotApply :: Term -> Bool
     cannotApply = \case
-      Lit{}   -> True
-      Level{} -> True
-      Pi{}    -> True
-      Sort{}  -> True
-      _       -> False
+      Lit{}      -> True
+      Level{}    -> True
+      Pi{}       -> True
+      Sort{}     -> True
+      DontCare v -> cannotApply v
+      Lam{}      -> False
+      Var{}      -> False
+      Def{}      -> False
+      Con{}      -> False  -- may be partially applied
+      MetaV{}    -> False
+      Dummy{}    -> False
 
     -- equality at function type (accounts for eta)
     equalFun :: Sort -> Term -> Term -> Term -> TCM ()
