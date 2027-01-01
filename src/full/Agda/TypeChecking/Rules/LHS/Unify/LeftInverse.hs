@@ -11,14 +11,22 @@ import Prelude hiding ((!!), null)
 import Control.Monad
 import Control.Monad.State
 import Control.Monad.Except
+import Control.Monad.Trans.Maybe
 
 import Data.Functor
+import qualified Data.IntMap as IntMap
+import qualified Data.IntSet as IntSet
+import qualified Data.List as List
+import Data.Ord (Down(..))
 
 import qualified Agda.TypeChecking.Monad.Benchmark as Bench
 
 import Agda.Syntax.Common
 import Agda.Syntax.Internal
 
+import Agda.TypeChecking.Conversion.Pure
+import Agda.TypeChecking.Free
+import Agda.TypeChecking.Irrelevance (usableMod)
 import Agda.TypeChecking.Monad
 import Agda.TypeChecking.Primitive hiding (Nat)
 import Agda.TypeChecking.Names
@@ -31,12 +39,14 @@ import Agda.TypeChecking.Records
 import Agda.TypeChecking.Rules.LHS.Problem
 import Agda.TypeChecking.Rules.LHS.Unify.Types
 
+import Agda.Utils.Function (applyUnless)
 import Agda.Utils.List
 import Agda.Utils.Maybe
 import Agda.Utils.Monad
 import Agda.Utils.Null
 import Agda.Utils.Permutation
 import Agda.Utils.Size
+import qualified Agda.Utils.VarSet as VarSet
 
 import Agda.Utils.Impossible
 
@@ -125,6 +135,14 @@ buildLeftInverse s0 log = Bench.billTo [Bench.UnifyIndices, Bench.CubicalLeftInv
           Right x -> Right x
 
     ifNotM cond (return $ Left UnsupportedCxt) $ do
+    -- If the problem was solved by solution steps only, try to contract all the
+    -- solved equations at once.
+    direct <- case lastMaybe log of
+      Just (_, s1) | all (isSolution . fst) log ->
+        buildLeftInverseDirect s0 (varTel s1) $
+          unifySubst $ mconcat [ output | (DUnificationStep _ _ output, _) <- log ]
+      _ -> return Nothing
+    ifJust direct (return . Right) $ do
     equivs <- forM log $ uncurry buildEquiv
     case sequence equivs of
       Left no -> do
@@ -158,6 +176,10 @@ buildLeftInverse s0 log = Bench.billTo [Bench.UnifyIndices, Bench.CubicalLeftInv
               "leftInv:   " <+> prettyTCM leftInv
 
         return $ Right (tau,leftInv)
+
+  where
+    isSolution (DUnificationStep _ DSolution{} _) = True
+    isSolution _ = False
 
 debugBadStep :: NoLeftInv -> TCM ()
 debugBadStep = \case
@@ -284,6 +306,207 @@ composeRetract (prob0,rho0,tau0,leftInv0) phi0 (prob1,rho1,tau1,leftInv1) = do
           reportSDoc "tc.lhs.unify.inv" 40 $ "leftInv    :" <+> pretty (absBody leftInv)
           reportSDoc "tc.lhs.unify.inv" 40 $ "leftInvSub :" <+> pretty sigma
       return $ Right (prob, rho, tau, sigma)
+
+-- | Which side of an equation the contracted variable is on.
+data ContractSide = OnLeft | OnRight
+  deriving (Eq, Show)
+
+-- | Build the left inverse for a unification problem that was solved by 'Solution' steps only,
+--   without building and composing one retract per step.
+--
+--   With @pₖ : uₖ ≡ vₖ@ the path witnessing the @k@-th equation, we pick for every equation a
+--   variable @xₖ@ which is one of its sides, so that @(xₖ, pₖ)@ is a singleton.  All these
+--   singletons are contracted at the same time: at time @i@ we send
+--
+--   @
+--     xₖ ↦ pₖ i            pₖ ↦ λ j → pₖ (i ∨ j)       if xₖ is the left-hand side
+--     xₖ ↦ pₖ (~ i)        pₖ ↦ λ j → pₖ (~ i ∧ j)     if xₖ is the right-hand side
+--   @
+--
+--   and the remaining variables of @Γ@ are transported along the resulting line of telescopes
+--   (only those whose type mentions a contracted variable actually move).  At time @1@ all
+--   equations hold by reflexivity, so this is a path from the identity to @ρ[τ]@.
+--
+--   In contrast to 'composeRetract' we never have to transport the equations themselves, so the
+--   result does not contain nested transports and compositions whose size is exponential in the
+--   number of equations (#8090).
+--
+--   The variables we contract need not be the ones the unifier solved, but they have to satisfy
+--   the same conditions (see 'solutionStep'), since the other side of the equation is used in
+--   their place.  Moreover, nothing but the contracted variable may move in the type and in the
+--   other side of each equation.  We return 'Nothing' if we cannot find such variables, or if a
+--   type cannot be transported; the caller then falls back to the step-by-step construction.
+buildLeftInverseDirect
+  :: UnifyState           -- ^ Initial state, with variables @Γ@.
+  -> Telescope            -- ^ @Γ'@, the variables of the final state.
+  -> PatternSubstitution  -- ^ @Γ' ⊢ ρ : Γ@
+  -> TCM (Maybe (Substitution, Substitution))
+buildLeftInverseDirect s0 gamma' rho = runMaybeT $ do
+  let
+    gamma = varTel s0
+    n     = size gamma
+    eqs   = eqTel s0
+    neqs  = size eqs
+    us    = map' unArg $ eqLHS s0
+    vs    = map' unArg $ eqRHS s0
+
+    -- Types of the variables, in context Γ.
+    gammaTys :: [Dom Type]
+    gammaTys = flattenTel gamma
+    varType x = indexWithDefault __IMPOSSIBLE__ gammaTys (n - 1 - x)
+
+    -- Types of the equations, the k-th one in context Γ, e₀, …, eₖ₋₁.
+    eqTysOpen :: Telescope -> [Dom Type]
+    eqTysOpen EmptyTel          = []
+    eqTysOpen (ExtendTel a tel) = a : eqTysOpen (absBody tel)
+
+    -- Types of the given sides of the equations, in context Γ.
+    eqTysAt :: Telescope -> [Term] -> [Type]
+    eqTysAt (ExtendTel a tel) (w : ws) = unDom a : eqTysAt (lazyAbsApp tel w) ws
+    eqTysAt EmptyTel          []       = []
+    eqTysAt _                 _        = __IMPOSSIBLE__
+
+  -- A variable can be contracted under the conditions of 'solutionStep':
+  -- it is flexible, its type is the type of the equation, and the other side
+  -- of the equation can be used in place of the variable.
+  envmod   <- lift currentModality
+  localRew <- lift localRewritingOption
+  let
+    flexible = IntSet.fromList $ map' flexVar $ flexVars s0
+    contractible :: Dom Type -> (ContractSide, Int, Term, Type) -> TCM Bool
+    contractible dom (_, x, w, a) = do
+      let dom'   = varType x
+          eqrel  = getRelevance dom
+          varmod = getModality dom'
+          mod    = applyUnless (shapeIrrelevant `moreRelevant` eqrel) (setRelevance eqrel)
+                 $ applyUnless (usableQuantity envmod) (setQuantity zeroQuantity)
+                 $ varmod
+      andM
+        [ pure $ x `IntSet.member` flexible
+        , pure $ not $ localRew && x `VarSet.member` inRewVars gamma
+        , pure $ getCohesion dom `moreCohesion` getCohesion varmod
+        , either (const False) id <$> pureBlockOrEqualType a (unDom dom')
+        , either (const False) id <$> runExceptT (usableMod mod w)
+        ]
+  candidates <- lift $ addContext gamma $ forM
+    (List.zip5 (eqTysOpen eqs) us vs (eqTysAt eqs us) (eqTysAt eqs vs)) $ \ (dom, u, v, a, b) ->
+      map' (\ (s, x, _, _) -> (s, x)) <$> filterM (contractible dom)
+        ([ (OnRight, y, u, b) | Var y [] <- [v] ] ++! [ (OnLeft, x, v, a) | Var x [] <- [u] ])
+
+  let
+    -- Choose the variable to contract for each equation.
+    pick :: ContractSide -> IntSet.IntSet -> [[(ContractSide, Int)]] -> Maybe [(ContractSide, Int)]
+    pick _      _    []          = Just []
+    pick prefer used (cs : rest) = do
+      c@(_, x) <- List.find (not . (`IntSet.member` used) . snd) $ List.sortOn ((prefer /=) . fst) cs
+      (c :) <$> pick prefer (IntSet.insert x used) rest
+
+    -- Check that contracting the chosen variables gives a well-typed line of substitutions.
+    valid :: [(ContractSide, Int)] -> Bool
+    valid choice = sideOk && typeOk
+      where
+        sides      = map' fst choice
+        contracted = IntSet.fromList $ map' snd choice
+        -- Variables that do not stay put: the contracted ones and those that have to be
+        -- transported since their type mentions a variable that moves.
+        moving     = List.foldl'
+          (\ m (x, a) -> if anyFreeVar (`IntSet.member` m) a then IntSet.insert x m else m)
+          contracted (zip (downFrom n) gammaTys)
+        fixed x    = not $ x `IntSet.member` moving
+        -- The other side of each equation has to stay put.
+        sideOk     = and $ zipWith3 (\ s u v -> allFreeVar fixed $ if s == OnLeft then v else u) sides us vs
+        -- In the type of an equation the variables have to stay put, and the equations it
+        -- depends on have to be contracted in the same direction.
+        typeOk     = and $ zipWith3
+          (\ k s a -> allFreeVar (\ i -> if i < k then indexWithDefault __IMPOSSIBLE__ sides (k - 1 - i) == s
+                                                    else fixed (i - k)) a)
+          [0..] sides (eqTysOpen eqs)
+
+  -- We prefer to contract the variables on the right-hand side, which are the indices
+  -- of the type we split on in the coverage checker.
+  choice <- MaybeT $ return $ List.find valid $
+    mapMaybe (\ prefer -> pick prefer IntSet.empty candidates) [OnRight, OnLeft]
+
+  let sides = map' fst choice
+      -- de Bruijn levels of the contracted variables
+      lvls  = map' ((n - 1 -) . snd) choice
+
+  interval <- lift primIntervalType
+  let gamma_phi = abstract gamma $ telFromList [defaultDom ("phi0", interval)]
+  -- working_tel = Γ, φ : I, eqs : us ≡ vs
+  working_tel <- fmap (abstract gamma_phi) $ MaybeT $ either (const Nothing) Just <$>
+    runExceptT (pathTelescope' (raise 1 eqs) (raise 1 $ eqLHS s0) (raise 1 $ eqRHS s0))
+
+  let
+    (gamma_args, phi_arg, path_args) = case splitAt' n (teleArgs working_tel :: [Arg Term]) of
+      (gs, p : ps) -> (gs, unArg p, map' unArg ps)
+      _            -> __IMPOSSIBLE__
+    -- The variables that are not contracted.
+    rest_args = [ a | (l, a) <- zip [0..] gamma_args, l `notElem` lvls ]
+    -- Instantiate the variables of Γ at the given levels.
+    instantiate :: [(Int, Term)] -> Telescope
+    instantiate = List.foldl' (\ tel (l, t) -> applyUnder l tel (raise l t)) gamma . List.sortOn (Down . fst)
+    -- Put the terms for the contracted variables and those for the remaining ones back in order.
+    merge :: [Term] -> [Term] -> [Term]
+    merge xs ys = go 0 (List.sortOn fst $ zip lvls xs) ys
+      where
+        go l ((l', x) : xs) ys | l == l' = x : go (l + 1) xs ys
+        go l xs (y : ys)                 = y : go (l + 1) xs ys
+        go _ [] []                       = []
+        go _ _  []                       = __IMPOSSIBLE__
+
+  tNeg <- lift primINeg
+  tMin <- lift primIMin
+  tMax <- lift primIMax
+  res <- lift $ runExceptT $ addContext working_tel $ runNamesT [] $ do
+    let neg i   = pure tNeg <@> i
+        min i j = pure tMin <@> i <@> j
+        max i j = pure tMax <@> i <@> j
+    phi   <- open phi_arg
+    paths <- forM (zip3 path_args us vs) $ \ (p, u, v) ->
+      (,,) <$> open p <*> open (raise (1 + neqs) u) <*> open (raise (1 + neqs) v)
+    let
+      -- The contracted variables at time i, given (i, ~ i).
+      contr (i, ni) = forM (zip sides paths) $ \ (s, (p, u, v)) ->
+        p <@@> (u, v, if s == OnLeft then i else ni)
+      -- Γ at time i, as a telescope of the remaining variables.
+      telAt ii = instantiate . zip lvls <$> contr ii
+    rest <- open rest_args
+    -- τ sends the remaining variables to time 1.
+    d    <- bind "i" $ \ i -> telAt (i, neg i)
+    tau  <- lift $ map' unArg <$> transpTel' True d phi_arg rest_args
+    -- leftInv r is the contraction at time ~ r.
+    linv <- bind "r" $ \ r -> addContext ("r" :: String, defaultDom interval) $ do
+      d'    <- bind "j" $ \ j -> telAt (min j (neg r), max (neg j) r)
+      face  <- max r phi
+      rest  <- rest
+      fills <- lift $ map' unArg <$> transpTel' True d' face rest
+      xs    <- contr (neg r, r)
+      phieq <- max (neg r) phi
+      ps    <- forM (zip sides paths) $ \ (s, (p, u, v)) -> lam "j" $ \ j ->
+        p <@@> (u, v, if s == OnLeft then max j (neg r) else min j r)
+      return $ merge xs fills ++! (phieq : ps)
+    return (tau, absBody linv)
+
+  (tauRest, leftInv) <- MaybeT $ return $ either (const Nothing) Just res
+
+  let
+    -- The contraction at time 1, in context working_tel.
+    others = zipWith3 (\ s u v -> raise (1 + neqs) $ if s == OnLeft then v else u) sides us vs
+    final  = merge others tauRest
+    -- Γ' ⊢ ρ : Γ maps the variables that were not solved to variables.
+    reps   = IntMap.fromList
+      [ (y, t) | (Var y [], t) <- zip (map' (lookupS $ fromPatternSubstitution rho) (downFrom n)) final ]
+  tau <- MaybeT $ return $ forM (downFrom $ size gamma') (`IntMap.lookup` reps)
+
+  let tauS     = termsS __IMPOSSIBLE__ tau
+      leftInvS = termsS __IMPOSSIBLE__ leftInv
+  lift $ reportSDoc "tc.lhs.unify.inv" 20 $ addContext working_tel $ vcat
+    [ "=== contracting all equations at once"
+    , "tau    :" <+> prettyTCM tauS
+    , addContext ("r" :: String, __DUMMY_DOM__) $ "leftInv:   " <+> prettyTCM leftInvS
+    ]
+  return (tauS, leftInvS)
 
 -- | Build the left inverse corresponding to a single unification step.
 buildEquiv :: DigestedUnifyLogEntry -> UnifyState -> TCM (Either NoLeftInv (Retract,Term))
