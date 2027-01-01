@@ -6,6 +6,6 @@ open import Agda.Builtin.Cubical.Equiv
 
 -- should error
 primitive
-  primGlue : ∀ {ℓ ℓ'} (A : Set ℓ) {φ : I}
-             → (T : Partial φ (Set ℓ')) → (e : PartialP φ (λ o → T o ≃ A))
-             → Set ℓ'
+  primGlue : ∀ {ℓ} (A : Set ℓ) {φ : I}
+             → (T : Partial φ (Set ℓ)) → (e : PartialP φ (λ o → T o ≃ A))
+             → Set ℓ

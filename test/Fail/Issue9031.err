@@ -1,0 +1,7 @@
+Issue9031.agda:17.34-39: error: [UnequalTypes]
+The types
+  Set
+and
+  Set₁
+are not equal
+when checking that the expression Empty has type Set₁

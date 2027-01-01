@@ -142,32 +142,31 @@ sideConditionPOr = \case
         equalTermOnFace phi t1 (unArg u) (unArg v)
     _ -> return Nothing
 
--- | @prim^glue : ∀ {ℓ ℓ'} {A : Set ℓ} {φ : I}
---              → {T : Partial φ (Set ℓ')} → {e : PartialP φ (λ o → T o ≃ A)}
+-- | @prim^glue : ∀ {ℓ} {A : Set ℓ} {φ : I}
+--              → {T : Partial φ (Set ℓ)} → {e : PartialP φ (λ o → T o ≃ A)}
 --              → (t : PartialP φ T) → (a : A) → primGlue A T e@
 --
 --   Check   @φ ⊢ a = e 1=1 (t 1=1)@  or actually the equivalent:  @(\ _ → a) = (\ o -> e o (t o)) : PartialP φ A@
 sideCondition_glue :: Args -> TCM (Maybe SideCondition)
 sideCondition_glue = \case
-    la : lb : bA : phi : bT : e : t : a : _ -> do
+    la : bA : phi : bT : e : t : a : _ -> do
       v <- runNamesT [] $ do
-            lb  <- open . unArg $ lb
             la  <- open . unArg $ la
             bA  <- open . unArg $ bA
             phi <- open . unArg $ phi
             bT  <- open . unArg $ bT
             e   <- open . unArg $ e
             t   <- open . unArg $ t
-            let f o = cl primEquivFun <#> lb <#> la <#> (bT <..> o) <#> bA <@> (e <..> o)
+            let f o = cl primEquivFun <#> la <#> la <#> (bT <..> o) <#> bA <@> (e <..> o)
             glam defaultIrrelevantArgInfo "o" $ \ o -> f o <@> (t <..> o)
       ty <- runNamesT [] $ do
-            lb  <- open . unArg $ lb
+            la  <- open . unArg $ la
             phi <- open . unArg $ phi
             bA  <- open . unArg $ bA
-            el's lb $ cl primPartialP <#> lb <@> phi <@> glam defaultIrrelevantArgInfo "o" (\ _ -> bA)
+            el's la $ cl primPartialP <#> la <@> phi <@> glam defaultIrrelevantArgInfo "o" (\ _ -> bA)
       let a' = FLam defaultIrrelevantArgInfo (NoAbs "o" $ unArg a)
       ta <- el' (pure $ unArg la) (pure $ unArg bA)
-      return $ Just $ SideCondition 7 ta $ equalTerm ty a' v
+      return $ Just $ SideCondition 6 ta $ equalTerm ty a' v
     _ -> return Nothing
 
 -- | @prim^glueU : ∀ {ℓ} {φ : I}

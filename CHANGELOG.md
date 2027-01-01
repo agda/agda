@@ -75,6 +75,13 @@ Changes to type checker and other components defining the Agda language.
   for example a postulate `i : I` or `h n` with `h : Nat → I`,
   Agda now compares such elements without η.
 
+* `primGlue`, `prim^glue`, and `prim^unglue` now take a single universe
+  level `ℓ` shared by the base type `A` and the partial type `T`
+  (see [#9031](https://github.com/agda/agda/issues/9031)).
+  Previously they took independent levels `ℓ` and `ℓ'` and returned a
+  type in `Set ℓ'`, which allowed encoding `Set` into `Set₀` at `φ = i0`
+  and deriving an inconsistency under `--safe --cubical`.
+
 Builtins
 --------
 
