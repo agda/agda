@@ -33,3 +33,4 @@ instance CheckInternal Elims
 
 checkType :: Type -> TCM ()
 infer :: Term -> TCM Type
+checkPathLambdaEndpoints :: Abs Type -> Abs Term -> (Term, Term) -> TCM ()

@@ -12,6 +12,7 @@ module Agda.TypeChecking.CheckInternal
   ( checkType, infer, inferSpine
   , CheckInternal(..)
   , Action(..), defaultAction, eraseUnusedAction
+  , checkPathLambdaEndpoints
   ) where
 
 import Control.Monad
@@ -470,6 +471,8 @@ checkSpine action a hd es cmp t = do
 --
 --   The type checker checks the same in
 --   'Agda.TypeChecking.Rules.Term.checkPath'.
+--   Meta variable assignment also uses this check, see
+--   'Agda.TypeChecking.MetaVars.assignMeta''.
 checkPathLambdaEndpoints :: Abs Type -> Abs Term -> (Term, Term) -> TCM ()
 checkPathLambdaEndpoints b u (x, y) = do
   izero <- primIZero

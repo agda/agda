@@ -1,0 +1,8 @@
+PathMetaSolutionEndPoints.agda:34.8-9: error: [UnequalTerms]
+The terms
+  a
+and
+  b
+are not equal at type A
+when checking that the expression f has type
+PathP (λ i → b ≡ a) (λ i → q i) (λ i → q i) → Set
