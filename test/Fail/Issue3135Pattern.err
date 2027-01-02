@@ -1,0 +1,11 @@
+Issue3135Pattern.agda:13.1-18: error: [AmbiguousParseForLHS]
+Don't know how to parse h ((y □) ∷ (c □)). Could mean any one of:
+  h ((y □) ∷ (c □))
+  h ((y □) ∷ (_□ c))
+Operators used in the grammar:
+  ∷ (infix operator, level 20)   [_∷_ (Issue3135Pattern.agda:6.3-6)]
+  □ (postfix operator, level 20) [_□ (Issue3135Pattern.agda:5.3-5)]
+Identifiers used in the grammar that overlap with the operators:
+  □
+when scope checking the left-hand side h ((y □) ∷ (c □)) in the
+definition of h

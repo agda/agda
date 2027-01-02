@@ -1,0 +1,14 @@
+Issue3135Syntax.agda:16.9-35: error: [AmbiguousParseForApplication]
+Don't know how to parse a + f ∀[ x ] _+ x ≡ _+ x ∎. Could mean any
+one of:
+  a + (f (all λ x → ((λ y → y + x) ≡ (_+ x))))
+  a + (f (all λ x → ((λ y → y + x) ≡ (λ y → y + x))))
+  a + (f (all λ x → ((_+ x) ≡ (λ y → y + x))))
+  a + (f (all λ x → ((_+ x) ≡ (_+ x))))
+Operators used in the grammar:
+  +      (postfix operator, level 20)        [_+ (Issue3135Syntax.agda:5.3-5)]
+  +      (infix operator, level 20)          [_+_ (Issue3135Syntax.agda:4.3-6)]
+  _+     (prefix operator section, level 20) [_+_ (Issue3135Syntax.agda:4.3-6)]
+  ≡      (infix operator, level 4)           [_≡_ (Issue3135Syntax.agda:6.3-6)]
+  ∀[_]_∎ (closed notation)                   [all (Issue3135Syntax.agda:7.3-6)]
+when scope checking a + f ∀[ x ] _+ x ≡ _+ x ∎

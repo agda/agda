@@ -51,7 +51,8 @@ import Agda.Syntax.Common.Pretty ( prettyShow, render )
 import qualified Agda.Syntax.Common.Pretty as P
 import Agda.Syntax.Concrete.Definitions (notSoNiceDeclarations, NiceDeclaration (NiceDataDef, NiceRecDef))
 import Agda.Syntax.Concrete.Definitions.Errors (declarationExceptionString)
-import Agda.Syntax.Concrete.Pretty (attributesForModality)
+import Agda.Syntax.Concrete.Pattern (foldCPattern, mapCPattern)
+import Agda.Syntax.Concrete.Pretty (arrow, attributesForModality, lambda, prettyOpApp)
 import Agda.Syntax.Notation
 import Agda.Syntax.Parser (agdaFileExtensions)
 import Agda.Syntax.Position
@@ -1069,36 +1070,69 @@ instance PrettyTCM TypeError where
       pwords "Could not parse the application" ++ [pretty $ C.RawApp noRange es])
 
     AmbiguousParseForApplication es es' -> fsep (
-      pwords "Don't know how to parse" ++ [pretty_es <> "."] ++
+      pwords "Don't know how to parse" ++ [pure raw <> "."] ++
       pwords "Could mean any one of:"
-      ) $$ nest 2 (vcat $ fmap pretty' es')
+      ) $$ nest 2 (pure $ P.vcat $ map prettyParse parses)
       where
-        pretty_es :: m Doc
-        pretty_es = pretty $ C.RawApp noRange es
+        raw = P.pretty $ C.RawApp noRange es
+        input = render raw
+        parses = [ (render d, d, e, operators e) | e <- List1.toList es', let d = P.pretty e ]
 
-        pretty' :: C.Expr -> m Doc
-        pretty' e = do
-          p1 <- pretty_es
-          p2 <- pretty e
-          if render p1 == render p2 then unambiguous e else return p2
+        -- #3135: Parentheses can make parses look different from the input
+        -- but identical to each other. Keep the operators they have in common.
+        common = Map.fromListWith Set.intersection [ (s, ops) | (s, _, _, ops) <- parses ]
 
-        unambiguous :: C.Expr -> m Doc
-        unambiguous e@(C.OpApp r op _ xs)
-          | all (isOrdinary . namedArg) xs =
-            pretty $
-              foldl (C.App r) (C.Ident op) $
-                (fmap . fmap . fmap) fromOrdinary xs
-          | any (isPlaceholder . namedArg) xs =
-              pretty e <+> "(section)"
-        unambiguous e = pretty e
+        prettyParse (s, d, e, ops)
+          | s == input, C.OpApp r op _ _ <- e = expand s (Set.singleton (occurrence r op)) e
+          | Just shared <- Map.lookup s common, shared /= ops = expand s (ops Set.\\ shared) e
+          | otherwise = d
+
+        -- A name can occur more than once in the same expression.
+        occurrence :: Range -> C.QName -> (C.QName, Range)
+        occurrence r op = (op, ifNull (getRange op) r id)
+
+        operators :: C.Expr -> Set (C.QName, Range)
+        operators = \case
+          C.Paren _ e       -> operators e
+          C.App _ e arg     -> operators e <> operators (namedArg arg)
+          C.OpApp r op _ xs -> Set.insert (occurrence r op) $
+            foldMap (foldMap (foldMap operators) . namedArg) xs
+          _                 -> Set.empty
+
+        -- Print the given operators by name and their sections as lambdas.
+        -- The string is the printed expression. The lambdas avoid the names in it.
+        expand :: String -> Set (C.QName, Range) -> C.Expr -> Doc
+        expand s ops = go
+          where
+            go (C.Paren _ e)   = P.parens (go e)
+            go (C.App _ e arg) = P.fsep [go e, P.pretty $ (fmap . fmap) go arg]
+            go (C.OpApp r op _ xs)
+              | differs, all (isOrdinary . namedArg) xs =
+                  P.fsep $ P.pretty op : map P.pretty (List1.toList args)
+              | differs, n > 0 =
+                  lam (map P.text $ take n fresh) $ app $ snd $ List.mapAccumL fill fresh args
+              | otherwise = app args
+              where
+                differs = Set.member (occurrence r op) ops
+                n = length $ List1.filter (isPlaceholder . namedArg) xs
+                args = (fmap . fmap . fmap . fmap) operand xs
+                app = P.fsep . prettyOpApp empty op
+            go e = P.pretty e
+
+            operand (C.Ordinary e) = go e
+            operand (C.SyntaxBindingLambda _ bs e) = lam (map P.pretty $ List1.toList bs) $ go e
+
+            lam bs d = P.sep [ lambda P.<+> P.fsep bs P.<+> arrow, P.nest 2 d ]
+
+            -- Put the variables into the holes of a section.
+            fill (x : xs) arg | isPlaceholder (namedArg arg) = (xs, setNamedArg arg $ noPlaceholder $ P.text x)
+            fill xs       arg = (xs, arg)
+
+            fresh = [ x | i <- "" : map show [1 :: Int ..], c <- "xyz", let x = c : i, not $ x `List.isInfixOf` s ]
 
         isOrdinary :: MaybePlaceholder (C.OpApp e) -> Bool
         isOrdinary (NoPlaceholder _ (C.Ordinary _)) = True
         isOrdinary _                                = False
-
-        fromOrdinary :: MaybePlaceholder (C.OpApp e) -> e
-        fromOrdinary (NoPlaceholder _ (C.Ordinary e)) = e
-        fromOrdinary _                                = __IMPOSSIBLE__
 
         isPlaceholder :: MaybePlaceholder a -> Bool
         isPlaceholder Placeholder{}   = True
@@ -1175,7 +1209,24 @@ instance PrettyTCM TypeError where
         pretty' :: Doc -> C.Pattern -> m Doc
         pretty' d1 p' = do
           d2 <- pretty p'
-          if render d1 == render d2 then pretty $ unambiguousP p' else return d2
+          let (shared, same) = Map.findWithDefault __IMPOSSIBLE__ (render d2) groups
+          pretty $ if render d1 == render d2 && same then unambiguousP p' else mapCPattern (unparse shared) p'
+
+        -- #3135: For alternatives that are printed the same: the operators
+        -- they have in common, and whether these are all their operators.
+        groups = Map.map (\ ops -> let shared = List.foldr1 Set.intersection ops in (shared, all (== shared) ops)) $
+          Map.fromListWith (++) [ (render $ P.pretty q, [operators q]) | q <- List2.toList ps ]
+
+        operators :: C.Pattern -> Set (C.QName, Range)
+        operators = foldCPattern $ \case
+          C.OpAppP _ op _ _ -> Set.singleton (op, getRange op)
+          _                 -> Set.empty
+
+        -- Print the operators by name that are not shared.
+        unparse :: Set (C.QName, Range) -> C.Pattern -> C.Pattern
+        unparse shared (C.OpAppP _ op _ xs)
+          | Set.notMember (op, getRange op) shared = foldl C.AppP (C.IdentP True op) xs
+        unparse _ q = q
 
         -- the entire pattern is shown, not just the ambiguous part,
         -- so we need to dig in order to find the OpAppP's.
