@@ -785,49 +785,52 @@ primFaceForall' = do
       case unArg $ ignoreBlocking $ sphi of
         Lam _ t -> do
           t <- reduce' t
-          case t of
-            NoAbs _ t -> redReturn t
-            Abs _ t ->
-              maybe (return $ NoReduction [reduced sphi]) redReturn
-                =<< toFaceMapsPrim t
+          ifNoAbs t redReturn $ \u ->
+            maybe (return $ NoReduction [reduced sphi]) redReturn
+              =<< toFaceMapsPrim u
         _ -> return (NoReduction [reduced sphi])
     _ -> __IMPOSSIBLE__
   where
     toFaceMapsPrim t = do
-      view <- intervalView'
       unview <- intervalUnview'
-      us' <- decomposeInterval t
+      us' <- decomposeInterval' t
       fr <- getTerm (getBuiltinId PrimFaceForall) PrimFaceForall
       let
-        v = view t
-        -- We decomposed the interval expression, without regard for
-        -- inconsistent mappings, and now we keep only those which are
-        -- stuck (the ts) and those which do not mention the 0th variable.
+        -- Decompose the interval expression while keeping inconsistent
+        -- mappings (such as x ∧ ~ x): primFaceForall returns an interval
+        -- element rather than a face, so dropping inconsistent disjuncts
+        -- is unstable under substitution (e.g. y := x in
+        -- primFaceForall (λ i → i ∨ (x ∧ ~ y))).
+        -- Keep only disjuncts that do not mention the bound variable 0.
         us :: [[Either (Int, Bool) Term]]
-        us = [ map Left (IntMap.toList bsm) ++ map Right ts
+        us = [ [ Left (i, b) | (i, bs) <- IntMap.toList bsm, b <- BoolSet.toList bs ]
+               ++ map Right ts
              | (bsm, ts) <- us', 0 `IntMap.notMember` bsm
              ]
 
         -- Turn a face mapping back into an interval expression:
         fm (i, b) = if b then var (i - 1) else unview (INeg (argN (var $ i - 1)))
-        -- Apply ∀ to any indecomposable expressions we have encountered
-        ffr t = fr `apply` [argN $ FLam defaultArgInfo $ Abs "i" t]
+        -- Apply ∀ to any indecomposable expressions that mention variable 0;
+        -- strengthen those that do not.
+        ffr u = fromMaybe (fr `apply` [argN $ FLam defaultArgInfo $ Abs "i" u])
+                  (tryStrengthen0 u)
 
         -- Unfold one step of the foldr to avoid generation of the last
-        -- ∧ i1. Marginal savings at best but it's cleaner.
+        -- ∧ i1 or ∨ i0.
         conjuncts :: [Either (Int, Bool) Term] -> Term
-        conjuncts [] = unview IOne
-        conjuncts [x] = either fm ffr x
+        conjuncts []     = unview IOne
         conjuncts (x:xs) =
           foldr (\x r -> unview (IMin (argN (either fm ffr x)) (argN r)))
             (either fm ffr x)
             xs
 
-        disjuncts = foldr
-          (\conj rest -> unview (IMax (argN (conjuncts conj)) (argN rest)))
-          (unview IZero)
-          us
-      --   traceSLn "cube.forall" 20 (unlines [show v, show us', show us, show r]) $
+        disjuncts :: Term
+        disjuncts = case us of
+          []     -> unview IZero
+          c : cs ->
+            foldr (\conj rest -> unview (IMax (argN (conjuncts conj)) (argN rest)))
+              (conjuncts c)
+              cs
       return $ case us' of
         [(m, [_])] | null m -> Nothing
         _ -> Just disjuncts
