@@ -674,9 +674,15 @@ memoToScopeInfo (ScopeMemo names mods) =
     }
 
 -- | Mark a name as being a copy in the TC state, associating it with
--- the given 'A.ScopeCopyRef' for liveness information.
+-- the original name. This is used to compute opaque blocks.
+-- The copy also inherits the usage warning of the source name, if any.
 copyName :: A.QName -> A.QName -> ScopeM ()
 copyName from to = do
+  imported <- useTC stImportedUserWarnings
+  local    <- useTC stLocalUserWarnings
+  whenJust (Map.lookup from imported `mplus` Map.lookup from local) $ \ msg ->
+    modifyTCLens stLocalUserWarnings $ Map.insert to msg
+
   from <- fromMaybe from . HMap.lookup from <$> useTC stCopiedNames
   modifyTCLens stCopiedNames $ HMap.insert to from
   let

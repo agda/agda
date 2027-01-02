@@ -1,0 +1,26 @@
+
+Issue5617.agda:6.8-9: warning: -W[no]UserWarning
+Don't use B!
+when scope checking B
+
+Issue5617.agda:18.12-18: warning: -W[no]UserWarning
+Don't use C!
+when scope checking Test.C
+
+Issue5617.agda:21.12-13: warning: -W[no]UserWarning
+Don't use C!
+when scope checking C
+
+———— All done; warnings encountered ————————————————————————
+
+Issue5617.agda:6.8-9: warning: -W[no]UserWarning
+Don't use B!
+when scope checking B
+
+Issue5617.agda:18.12-18: warning: -W[no]UserWarning
+Don't use C!
+when scope checking Test.C
+
+Issue5617.agda:21.12-13: warning: -W[no]UserWarning
+Don't use C!
+when scope checking C

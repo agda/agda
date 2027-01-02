@@ -1,2 +1,2 @@
-top_command (cmd_load currentFile ["-i.","-i../../std-lib/src/"])
+top_command (cmd_load currentFile ["-WnoUserWarning","-i.","-i../../std-lib/src/"])
 goal_command 1 cmd_make_case "p"
