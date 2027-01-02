@@ -96,6 +96,7 @@ target k = Map.member k . biMapBack
 
 -- | Lookup. O(log n).
 
+{-# INLINABLE lookup #-}
 lookup :: Ord k => k -> BiMap k v -> Maybe v
 lookup a = Map.lookup a . biMapThere
 
@@ -118,6 +119,7 @@ singleton k v =
 --
 -- Precondition: See 'insertPrecondition'.
 
+{-# INLINABLE insert #-}
 insert ::
   (Ord k, HasTag v, Ord (Tag v)) =>
   k -> v -> BiMap k v -> BiMap k v
@@ -152,6 +154,7 @@ insertPrecondition k v m =
 -- inserted into @m@, and @'tag' v@ is defined, then no key other than
 -- @k@ may map to a value @v'@ for which @'tag' v' = 'tag' v@.
 
+{-# INLINABLE alterM #-}
 alterM ::
   forall k v m. (Ord k, Ord (Tag v), HasTag v, Monad m) =>
   (Maybe v -> m (Maybe v)) -> k -> BiMap k v -> m (BiMap k v)
@@ -224,6 +227,7 @@ updatePrecondition f = alterPrecondition (f =<<)
 --
 -- Precondition: See 'adjustPrecondition'.
 
+{-# INLINABLE adjust #-}
 adjust ::
   (Ord k, Ord (Tag v), HasTag v) =>
   (v -> v) -> k -> BiMap k v -> BiMap k v
@@ -245,6 +249,7 @@ adjustPrecondition f = updatePrecondition (Just . f)
 --
 -- Precondition: See 'insertLookupWithKeyPrecondition'.
 
+{-# INLINABLE insertLookupWithKey #-}
 insertLookupWithKey ::
   forall k v. (Ord k, Ord (Tag v), HasTag v) =>
   (k -> v -> v -> v) -> k -> v -> BiMap k v -> (Maybe v, BiMap k v)
@@ -272,6 +277,7 @@ insertLookupWithKeyPrecondition f k v =
 --
 -- Precondition: See 'mapWithKeyPrecondition'.
 
+{-# INLINABLE mapWithKey #-}
 mapWithKey ::
   (Ord k, Ord (Tag v), HasTag v) =>
   (k -> v -> v) -> BiMap k v -> BiMap k v
@@ -312,6 +318,7 @@ mapWithKeyFixedTagsPrecondition f m = and
 --
 -- Precondition: See 'unionPrecondition'.
 
+{-# INLINABLE union #-}
 union :: (Ord k, Ord (Tag v)) => BiMap k v -> BiMap k v -> BiMap k v
 union (BiMap t1 b1) (BiMap t2 b2) =
   BiMap (Map.union t1 t2) (Map.union b1 b2)
@@ -355,6 +362,7 @@ unionPrecondition m1@(BiMap t1 _) m2@(BiMap t2 _) =
 --
 -- Precondition: See 'fromListPrecondition'.
 
+{-# INLINABLE fromList #-}
 fromList ::
   (Ord k, Ord (Tag v), HasTag v) =>
   [(k, v)] -> BiMap k v

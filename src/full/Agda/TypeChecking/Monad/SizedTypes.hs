@@ -37,10 +37,12 @@ import Agda.Utils.Impossible
 
 -- | Ensure that option @--sized-types@ is on, for the given reason.
 --
+{-# INLINABLE requireOptionSizedTypes #-}
 requireOptionSizedTypes :: (HasCallStack, HasOptions m, MonadTCError m) => String -> m ()
 requireOptionSizedTypes reason = unlessM sizedTypesOption $
   typeError $ NeedOptionSizedTypes reason
 
+{-# INLINABLE getBuiltinSize #-}
 getBuiltinSize :: (HasBuiltins m) => m (Maybe QName, Maybe QName)
 getBuiltinSize = do
   size   <- getBuiltinName' builtinSize
@@ -101,6 +103,7 @@ instance IsSizeType CompareAs where
   isSizeType AsSizes       = return $ Just BoundedNo
   isSizeType AsTypes       = return Nothing
 
+{-# INLINABLE isSizeTypeTest #-}
 isSizeTypeTest :: (HasOptions m, HasBuiltins m) => m (Term -> Maybe BoundedSize)
 isSizeTypeTest =
   flip (ifM sizedTypesOption) (return $ const Nothing) $ do
@@ -110,11 +113,13 @@ isSizeTypeTest =
         testType _                                    = Nothing
     return testType
 
+{-# INLINABLE isSizeNameTest #-}
 isSizeNameTest :: (HasOptions m, HasBuiltins m) => m (QName -> Bool)
 isSizeNameTest = ifM sizedTypesOption
   isSizeNameTestRaw
   (return $ const False)
 
+{-# INLINABLE isSizeNameTestRaw #-}
 isSizeNameTestRaw :: (HasOptions m, HasBuiltins m) => m (QName -> Bool)
 isSizeNameTestRaw = do
   (size, sizelt) <- getBuiltinSize
@@ -142,6 +147,7 @@ sizeType :: (HasBuiltins m) => m Type
 sizeType = El sizeSort . fromMaybe __IMPOSSIBLE__ <$> getBuiltin' builtinSize
 
 -- | The name of @SIZESUC@.
+{-# INLINABLE sizeSucName #-}
 sizeSucName :: (HasBuiltins m, HasOptions m) => m (Maybe QName)
 sizeSucName = do
   ifM (not <$> sizedTypesOption) (return Nothing) $ do
@@ -150,6 +156,7 @@ sizeSucName = do
       _               -> return Nothing
 
 {-# SPECIALIZE sizeSuc :: Nat -> Term -> TCM Term #-}
+{-# INLINABLE sizeSuc #-}
 sizeSuc :: HasBuiltins m => Nat -> Term -> m Term
 sizeSuc n v | n < 0     = __IMPOSSIBLE__
             | n == 0    = return v
@@ -161,6 +168,7 @@ sizeSuc_ :: QName -> Term -> Term
 sizeSuc_ suc v = Def suc [Apply $ defaultArg v]
 
 -- | Transform list of terms into a term build from binary maximum.
+{-# INLINABLE sizeMax #-}
 sizeMax :: (HasBuiltins m, MonadError TCErr m, MonadTCEnv m, ReadTCState m)
         => List1 Term -> m Term
 sizeMax vs = case vs of
@@ -178,6 +186,7 @@ sizeMax vs = case vs of
 data SizeView = SizeInf | SizeSuc Term | OtherSize Term
 
 -- | Expects argument to be 'reduce'd.
+{-# INLINABLE sizeView #-}
 sizeView :: (HasBuiltins m)
          => Term -> m SizeView
 sizeView v = do
@@ -281,6 +290,7 @@ unSizeView SizeInf       = primSizeInf
 unSizeView (SizeSuc v)   = sizeSuc 1 v
 unSizeView (OtherSize v) = return v
 
+{-# INLINABLE unDeepSizeView #-}
 unDeepSizeView :: (HasBuiltins m, MonadError TCErr m, MonadTCEnv m, ReadTCState m)
                => DeepSizeView -> m Term
 unDeepSizeView = \case
@@ -325,6 +335,7 @@ sizeViewComparableWithMax v (w :| ws) =
 maxViewSuc_ :: QName -> SizeMaxView -> SizeMaxView
 maxViewSuc_ suc = fmap (sizeViewSuc_ suc)
 
+{-# INLINABLE unMaxView #-}
 unMaxView :: (HasBuiltins m, MonadError TCErr m, MonadTCEnv m, ReadTCState m)
           => SizeMaxView -> m Term
 unMaxView vs = sizeMax =<< Trav.mapM unDeepSizeView vs

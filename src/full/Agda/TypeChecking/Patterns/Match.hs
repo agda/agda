@@ -66,6 +66,7 @@ matchedArgs' n vs = map get [0 .. n - 1]
     get k = IntMap.lookup k vs
 
 -- | Builds a proper substitution from an IntMap produced by match(Co)patterns
+{-# INLINABLE buildSubstitution #-}
 buildSubstitution :: (DeBruijn a)
                   => Impossible -> Int -> IntMap (Arg a) -> Substitution' a
 buildSubstitution err n vs = foldr cons idS $ matchedArgs' n vs
@@ -189,6 +190,7 @@ type MonadMatch m = PureTCM m
 --   In any case, also returns spine @es@ in reduced form
 --   (with all the weak head reductions performed that were necessary
 --   to come to a decision).
+{-# INLINABLE matchCopatterns #-}
 matchCopatterns :: MonadMatch m
                 => [NamedArg DeBruijnPattern]
                 -> [Elim]
@@ -222,6 +224,7 @@ matchCopattern p       (Apply v) = second Apply <$> matchPattern p v
 matchCopattern p       e@(IApply x y r) = second (mergeElim e) <$> matchPattern p (defaultArg r)
 
 {-# SPECIALIZE matchPatterns :: [NamedArg DeBruijnPattern] -> [Arg Term] -> TCM (Match Term, [Arg Term]) #-}
+{-# INLINABLE matchPatterns #-}
 matchPatterns :: MonadMatch m
               => [NamedArg DeBruijnPattern]
               -> [Arg Term]
@@ -244,6 +247,7 @@ matchPatterns ps vs = do
   foldMatch (matchPattern . namedArg) ps vs
 
 -- | Match a single pattern.
+{-# INLINABLE matchPattern #-}
 matchPattern :: MonadMatch m
              => DeBruijnPattern
              -> Arg Term

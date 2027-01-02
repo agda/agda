@@ -151,6 +151,7 @@ dontAssignMetas cont = do
 
 -- | Is the meta-variable from another top-level module?
 
+{-# INLINABLE isRemoteMeta #-}
 isRemoteMeta :: ReadTCState m => m (MetaId -> Bool)
 isRemoteMeta = do
   h <- currentModuleNameHash
@@ -160,6 +161,7 @@ isRemoteMeta = do
 -- 'MetaId' (unless the state is changed too much, for instance by
 -- 'setTopLevelModule').
 
+{-# INLINABLE nextLocalMeta #-}
 nextLocalMeta :: ReadTCState m => m MetaId
 nextLocalMeta = useR stFreshMetaId
 
@@ -173,6 +175,7 @@ data LocalMetaStores = LocalMetaStores
   }
 
 -- | Run a computation and record which new metas it created.
+{-# INLINABLE metasCreatedBy #-}
 metasCreatedBy ::
   forall m a. ReadTCState m => m a -> m (a, LocalMetaStores)
 metasCreatedBy m = do
@@ -191,6 +194,7 @@ metasCreatedBy m = do
 
 -- | Find information about the given local meta-variable, if any.
 {-# SPECIALIZE lookupLocalMeta' :: MetaId -> TCM (Maybe MetaVariable) #-}
+{-# INLINABLE lookupLocalMeta' #-}
 lookupLocalMeta' :: ReadTCState m => MetaId -> m (Maybe MetaVariable)
 lookupLocalMeta' m = do
   tc <- getTCState
@@ -201,6 +205,7 @@ lookupLocalMeta' m = do
 -- | Find information about the given local meta-variable.
 
 {-# SPECIALIZE lookupLocalMeta :: MetaId -> TCM MetaVariable #-}
+{-# INLINABLE lookupLocalMeta #-}
 lookupLocalMeta ::
   (HasCallStack, MonadDebug m, ReadTCState m) =>
   MetaId -> m MetaVariable
@@ -219,6 +224,7 @@ lookupLocalMeta m =
 -- incorrectly defined.
 
 {-# SPECIALIZE lookupMeta :: MetaId -> TCM (Maybe (Either RemoteMetaVariable MetaVariable)) #-}
+{-# INLINABLE lookupMeta #-}
 lookupMeta ::
   ReadTCState m =>
   MetaId -> m (Maybe (Either RemoteMetaVariable MetaVariable))
@@ -231,6 +237,7 @@ lookupMeta m = do
 -- | Find the meta-variable's instantiation.
 
 {-# SPECIALIZE lookupMetaInstantiation :: MetaId -> TCM MetaInstantiation #-}
+{-# INLINABLE lookupMetaInstantiation #-}
 lookupMetaInstantiation ::
   ReadTCState m => MetaId -> m MetaInstantiation
 lookupMetaInstantiation m = do
@@ -242,6 +249,7 @@ lookupMetaInstantiation m = do
 
 -- | Find the meta-variable's judgement.
 
+{-# INLINABLE lookupMetaJudgement #-}
 lookupMetaJudgement :: ReadTCState m => MetaId -> m (Judgement MetaId)
 lookupMetaJudgement m = do
   mi <- lookupMeta m
@@ -252,6 +260,7 @@ lookupMetaJudgement m = do
 
 -- | Find the meta-variable's modality.
 
+{-# INLINABLE lookupMetaModality #-}
 lookupMetaModality :: ReadTCState m => MetaId -> m Modality
 lookupMetaModality m = do
   mi <- lookupMeta m
@@ -339,6 +348,7 @@ getMetaType m = do
 {-# SPECIALIZE getMetaContextArgs :: MetaVariable -> TCM Args #-}
 -- | Compute the context variables that a local meta-variable should
 -- be applied to, accounting for pruning.
+{-# INLINABLE getMetaContextArgs #-}
 getMetaContextArgs :: MonadTCEnv m => MetaVariable -> m Args
 getMetaContextArgs MetaVar{ mvPermutation = p } = do
   args <- getContextArgs
@@ -347,6 +357,7 @@ getMetaContextArgs MetaVar{ mvPermutation = p } = do
 {-# SPECIALIZE getMetaTypeInContext :: MetaId -> TCM Type #-}
 -- | Given a local meta-variable, return the type applied to the
 -- current context.
+{-# INLINABLE getMetaTypeInContext #-}
 getMetaTypeInContext ::
   (HasBuiltins m, HasCallStack, MonadDebug m, MonadReduce m) =>
   MetaId -> m Type
@@ -408,6 +419,7 @@ instance IsInstantiatedMeta a => IsInstantiatedMeta (Abs a) where
   isInstantiatedMeta = isInstantiatedMeta . unAbs
 
 {-# SPECIALIZE isInstantiatedMeta' :: MetaId -> TCM (Maybe Term) #-}
+{-# INLINABLE isInstantiatedMeta' #-}
 isInstantiatedMeta' :: (ReadTCState m) => MetaId -> m (Maybe Term)
 isInstantiatedMeta' m = do
   inst <- lookupMetaInstantiation m
@@ -527,6 +539,7 @@ getMetaNameSuggestion ::
 getMetaNameSuggestion mi =
   miNameSuggestion . mvInfo <$> lookupLocalMeta mi
 
+{-# INLINABLE setMetaNameSuggestion #-}
 setMetaNameSuggestion :: MonadMetaSolver m => MetaId -> MetaNameSuggestion -> m ()
 setMetaNameSuggestion mi s = unless (null s || isUnderscore s) $ do
   reportSLn "tc.meta.name" 20 $
@@ -647,6 +660,7 @@ removeInteractionPoint ii =
 
 -- | Get a list of unsolved interaction ids.
 {-# SPECIALIZE getInteractionPoints :: TCM [InteractionId] #-}
+{-# INLINABLE getInteractionPoints #-}
 getInteractionPoints :: ReadTCState m => m [InteractionId]
 getInteractionPoints =
   map fst . filter (not . ipSolved . snd) . BiMap.toList <$> useR stInteractionPoints
@@ -656,14 +670,17 @@ getInteractionPoints =
   -- map fst <$> getInteractionIdsAndMetas
 
 -- | Get all metas that correspond to unsolved interaction ids.
+{-# INLINABLE getInteractionMetas #-}
 getInteractionMetas :: ReadTCState m => m [MetaId]
 getInteractionMetas =
   mapMaybe ipMeta . filter (not . ipSolved) . BiMap.elems <$> useR stInteractionPoints
 
+{-# INLINABLE getUniqueMetasRanges #-}
 getUniqueMetasRanges ::
   (HasCallStack, MonadDebug m, ReadTCState m) => [MetaId] -> m [Range]
 getUniqueMetasRanges = fmap (nubOn id) . mapM getMetaRange
 
+{-# INLINABLE getUnsolvedMetas #-}
 getUnsolvedMetas ::
   (HasCallStack, MonadDebug m, ReadTCState m) => m [Range]
 getUnsolvedMetas = do
@@ -676,6 +693,7 @@ getUnsolvedInteractionMetas ::
 getUnsolvedInteractionMetas = getUniqueMetasRanges =<< getInteractionMetas
 
 -- | Get all metas that correspond to unsolved interaction ids.
+{-# INLINABLE getInteractionIdsAndMetas #-}
 getInteractionIdsAndMetas :: ReadTCState m => m [(InteractionId,MetaId)]
 getInteractionIdsAndMetas =
   mapMaybe f . filter (not . ipSolved . snd) . BiMap.toList <$> useR stInteractionPoints
@@ -684,6 +702,7 @@ getInteractionIdsAndMetas =
 -- | Does the meta variable correspond to an interaction point?
 --
 --   Time: @O(log n)@ where @n@ is the number of interaction metas.
+{-# INLINABLE isInteractionMeta #-}
 isInteractionMeta :: ReadTCState m => MetaId -> m (Maybe InteractionId)
 isInteractionMeta x = BiMap.invLookup x <$> useR stInteractionPoints
 
@@ -707,6 +726,7 @@ lookupInteractionId ii =
     ipMeta <$> lookupInteractionPoint ii
 
 -- | Check whether an interaction id is already associated with a meta variable.
+{-# INLINABLE lookupInteractionMeta #-}
 lookupInteractionMeta :: ReadTCState m => InteractionId -> m (Maybe MetaId)
 lookupInteractionMeta ii = lookupInteractionMeta_ ii <$> useR stInteractionPoints
 
@@ -747,6 +767,7 @@ getInteractionRange = ipRange <.> lookupInteractionPoint
 
 -- | Set the 'Range' for an interaction point.
 {-# SPECIALIZE setInteractionRange :: Range -> InteractionId -> TCM () #-}
+{-# INLINABLE setInteractionRange #-}
 setInteractionRange :: (MonadInteractionPoints m, MonadDebug m)
   => Range -> InteractionId -> m ()
 setInteractionRange r ii = do
@@ -758,6 +779,7 @@ getMetaRange ::
   (HasCallStack, MonadDebug m, ReadTCState m) => MetaId -> m Range
 getMetaRange = getRange <.> lookupLocalMeta
 
+{-# INLINABLE getInteractionScope #-}
 getInteractionScope ::
   (MonadDebug m, ReadTCState m, MonadError TCErr m,
    MonadTCEnv m) =>
@@ -768,6 +790,7 @@ getInteractionScope =
 withMetaInfo' :: (MonadTrace m) => MetaVariable -> m a -> m a
 withMetaInfo' mv = withMetaInfo (miClosRange $ mvInfo mv)
 
+{-# INLINABLE withMetaInfo #-}
 withMetaInfo :: (MonadTrace m) => Closure Range -> m a -> m a
 withMetaInfo mI cont = enterClosure mI $ \ r ->
   setCurrentRange r cont
@@ -786,6 +809,7 @@ withMetaId m ret = do
   mv <- lookupLocalMeta m
   withMetaInfo' mv ret
 
+{-# INLINABLE getOpenMetas #-}
 getOpenMetas :: ReadTCState m => m [MetaId]
 getOpenMetas = MapS.keys <$> useR stOpenMetaStore
 
@@ -820,6 +844,7 @@ etaExpandMetaSafe :: (MonadMetaSolver m) => MetaId -> m ()
 etaExpandMetaSafe = etaExpandMeta [SingletonRecords,Levels]
 
 -- | Eta expand metavariables listening on the current meta.
+{-# INLINABLE etaExpandListeners #-}
 etaExpandListeners :: MonadMetaSolver m => MetaId -> m ()
 etaExpandListeners m = do
   ls <- getMetaListeners m
@@ -827,6 +852,7 @@ etaExpandListeners m = do
   mapM_ wakeupListener ls
 
 -- | Wake up a meta listener and let it do its thing
+{-# INLINABLE wakeupListener #-}
 wakeupListener :: MonadMetaSolver m => Listener -> m ()
   -- Andreas 2010-10-15: do not expand record mvars, lazyness needed for irrelevance
 wakeupListener (EtaExpand x)         = etaExpandMetaSafe x
@@ -881,6 +907,7 @@ isFrozen x = do
 
 -- | Temporarily freeze all open metas (from 'stOpenMetaStore')
 --   and unfreeze exactly those that were frozen in the first step.
+{-# INLINABLE withFrozenMetas #-}
 withFrozenMetas ::
     (MonadMetaSolver m, MonadTCState m)
   => m a -> m a

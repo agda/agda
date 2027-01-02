@@ -135,6 +135,7 @@ unblockOnAllMetas = unblockOnAll . Set.mapMonotonic unblockOnMeta
 unblockOnAnyMeta :: Set MetaId -> Blocker
 unblockOnAnyMeta = unblockOnAny . Set.mapMonotonic unblockOnMeta
 
+{-# INLINABLE onBlockingMetasM #-}
 onBlockingMetasM :: Monad m => (MetaId -> m Blocker) -> Blocker -> m Blocker
 onBlockingMetasM f (UnblockOnAll bs)    = unblockOnAll . Set.fromList <$> mapM (onBlockingMetasM f) (Set.toList bs)
 onBlockingMetasM f (UnblockOnAny bs)    = unblockOnAny . Set.fromList <$> mapM (onBlockingMetasM f) (Set.toList bs)

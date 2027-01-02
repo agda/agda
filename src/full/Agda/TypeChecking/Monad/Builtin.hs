@@ -143,6 +143,7 @@ bindBuiltinRewriteRelation x =
     Map.insertWith unionBuiltin (BuiltinName builtinRewrite) (BuiltinRewriteRelations $ singleton x)
 
 -- | Get the currently registered rewrite relation symbols.
+{-# INLINABLE getBuiltinRewriteRelations #-}
 getBuiltinRewriteRelations :: (HasBuiltins m, MonadTCError m) => m (Set QName)
 getBuiltinRewriteRelations =
   fromMaybeM (typeError $ NoBindingForBuiltin builtinRewrite) getBuiltinRewriteRelations'
@@ -172,6 +173,7 @@ getBuiltinName_ x =
 --       _        -> Nothing
 
 {-# SPECIALIZE getBuiltin :: BuiltinId -> TCM Term #-}
+{-# INLINABLE getBuiltin #-}
 getBuiltin :: (HasBuiltins m, MonadTCError m)
            => BuiltinId -> m Term
 getBuiltin x =
@@ -225,12 +227,14 @@ getName' = go . someBuiltin where
 -- throws an error otherwise.
 -- The @use@ argument describes how the name is used for the sake of
 -- the error message.
+{-# INLINABLE getTerm #-}
 getTerm :: (HasBuiltins m, IsBuiltin a) => String -> a -> m Term
 getTerm use name = flip fromMaybeM (getTerm' name) $
   return $! throwImpossible (ImpMissingDefinitions [getBuiltinId name] use)
 
 
 -- | Rewrite a literal to constructor form if possible.
+{-# INLINABLE constructorForm #-}
 constructorForm :: HasBuiltins m => Term -> m Term
 constructorForm v = do
   let pZero = fromMaybe __IMPOSSIBLE__ <$> getBuiltin' builtinZero
@@ -239,6 +243,7 @@ constructorForm v = do
   constructorForm' pZero pSuc v
 
 -- | Produce a function that rewrites a literal to constructor form if possible.
+{-# INLINABLE constructorFormer #-}
 constructorFormer :: HasBuiltins m => m (Term -> Term)
 constructorFormer = do
   mz <- getBuiltin' builtinZero
@@ -605,6 +610,7 @@ mkSortKit prop set sset propomega setomega ssetomega = SortKit
 -- When 'optLoadPrimitives' is set to 'False', 'sortKit' is a fallible operation,
 -- so for the uses of 'sortKit' in fallible contexts (e.g. 'TCM'),
 -- we report a type error rather than exploding.
+{-# INLINABLE sortKit #-}
 sortKit :: (HasBuiltins m, MonadTCError m) => m SortKit
 sortKit = do
   prop      <- getBuiltinName_ builtinProp
@@ -619,6 +625,7 @@ sortKit = do
 -- 'Reify'). This should only be used when we are sure that the
 -- primitive sorts have been bound, i.e. because it is "after" type
 -- checking.
+{-# INLINABLE infallibleSortKit #-}
 infallibleSortKit :: HasBuiltins m => m SortKit
 infallibleSortKit = do
   prop      <- fromMaybe __IMPOSSIBLE__ <$> getBuiltinName' builtinProp
@@ -642,9 +649,11 @@ getPrimName = \case
   Var 0 [Proj _ x]  -> x
   _                 -> __IMPOSSIBLE__
 
+{-# INLINABLE getBuiltinName' #-}
 getBuiltinName' :: HasBuiltins m => BuiltinId -> m (Maybe QName)
 getBuiltinName' n = fmap getPrimName <$> getBuiltin' n
 
+{-# INLINABLE getPrimitiveName' #-}
 getPrimitiveName' :: HasBuiltins m => PrimitiveId -> m (Maybe QName)
 getPrimitiveName' n = fmap primFunName <$> getPrimitive' n
 
@@ -681,12 +690,14 @@ intervalView t = do
   f <- intervalView'
   return (f t)
 
+{-# INLINABLE intervalUnview #-}
 intervalUnview :: HasBuiltins m => IntervalView -> m Term
 intervalUnview t = do
   f <- intervalUnview'
   return (f t)
 
 {-# SPECIALIZE intervalUnview' :: TCM (IntervalView -> Term) #-}
+{-# INLINABLE intervalUnview' #-}
 intervalUnview' :: HasBuiltins m => m (IntervalView -> Term)
 intervalUnview' = do
   iz <- fromMaybe __IMPOSSIBLE__ <$> getBuiltin' builtinIZero -- should it be a type error instead?
@@ -718,6 +729,7 @@ pathView t0 = do
   return $ view t0
 
 {-# SPECIALIZE pathView' :: TCM (Type -> PathView)  #-}
+{-# INLINABLE pathView' #-}
 pathView' :: HasBuiltins m => m (Type -> PathView)
 pathView' = do
  mpath  <- getBuiltinName' builtinPath

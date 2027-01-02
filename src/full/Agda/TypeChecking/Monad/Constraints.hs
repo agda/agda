@@ -50,6 +50,7 @@ isProblemSolved = isProblemSolved' False
 isProblemCompletelySolved :: (MonadTCEnv m, ReadTCState m) => ProblemId -> m Bool
 isProblemCompletelySolved = isProblemSolved' True
 
+{-# INLINABLE isProblemSolved' #-}
 isProblemSolved' :: (MonadTCEnv m, ReadTCState m) => Bool -> ProblemId -> m Bool
 isProblemSolved' completely pid = do
   active <- viewTC eActiveProblems
@@ -76,10 +77,12 @@ isProblemSolved'' pid = do
       | otherwise                                        = False
 
 {-# SPECIALIZE getConstraintsForProblem :: ProblemId -> TCM Constraints #-}
+{-# INLINABLE getConstraintsForProblem #-}
 getConstraintsForProblem :: ReadTCState m => ProblemId -> m Constraints
 getConstraintsForProblem pid = filter' (Set.member pid . constraintProblems) <$> getAllConstraints
 
 -- | Get the awake constraints
+{-# INLINABLE getAwakeConstraints #-}
 getAwakeConstraints :: ReadTCState m => m Constraints
 getAwakeConstraints = useR stAwakeConstraints
 
@@ -138,11 +141,13 @@ takeAwakeConstraint' p = do
       modifyAwakeConstraints $ const (cs0 ++! cs)
       return $ Just c
 
+{-# INLINABLE getAllConstraints #-}
 getAllConstraints :: ReadTCState m => m Constraints
 getAllConstraints = do
   s <- getTCState
   return $! s ^. stAwakeConstraints ++! s ^. stSleepingConstraints
 
+{-# INLINABLE withConstraint #-}
 withConstraint :: MonadConstraint m => (Constraint -> m a) -> ProblemConstraint -> m a
 withConstraint f (PConstr pids _ c) = do
   -- We should preserve the problem stack and the isSolvingConstraint flag
@@ -287,16 +292,19 @@ isInstanceConstraint :: Constraint -> Bool
 isInstanceConstraint FindInstance{} = True
 isInstanceConstraint _              = False
 
+{-# INLINABLE canDropRecursiveInstance #-}
 canDropRecursiveInstance :: (ReadTCState m, HasOptions m) => m Bool
 canDropRecursiveInstance =
   and2M ((^. stConsideringInstance) <$> getTCState)
         (not . optBacktrackingInstances <$> pragmaOptions)
 
+{-# INLINABLE shouldPostponeInstanceSearch #-}
 shouldPostponeInstanceSearch :: (ReadTCState m, HasOptions m) => m Bool
 shouldPostponeInstanceSearch = canDropRecursiveInstance `or2M` ((^. stPostponeInstanceSearch) <$> getTCState)
 
 -- | Wake constraints matching the given predicate (and aren't instance
 --   constraints if 'shouldPostponeInstanceSearch').
+{-# INLINABLE wakeConstraints' #-}
 wakeConstraints' :: MonadConstraint m => (ProblemConstraint -> WakeUp) -> m ()
 wakeConstraints' p = do
   skipInstance <- shouldPostponeInstanceSearch

@@ -114,6 +114,7 @@ iterateUntilM r f = loop where
 --
 -- The applications are calculated strictly.
 
+{-# INLINABLE iterate' #-}
 iterate' :: Integral i => i -> (a -> a) -> a -> a
 iterate' n f x
   | n >= 0    = go n x

@@ -81,6 +81,7 @@ import Agda.Utils.Applicative (forA)
 instantiate :: (Instantiate a, MonadReduce m) => a -> m a
 instantiate = liftReduce . instantiate'
 
+{-# INLINABLE instantiateFull #-}
 instantiateFull :: (InstantiateFull a, MonadReduce m) => a -> m a
 instantiateFull = liftReduce . instantiateFull'
 
@@ -427,6 +428,7 @@ ifBlocked t blocked unblocked = do
       Nothing   -> unblocked nb t
 
 -- | Throw pattern violation if blocked or a meta.
+{-# INLINABLE abortIfBlocked #-}
 abortIfBlocked :: (MonadReduce m, MonadBlock m, IsMeta t, Reduce t) => t -> m t
 abortIfBlocked t = ifBlocked t (const . patternViolation) (const return)
 
@@ -866,6 +868,7 @@ reduceDefCopyTCM :: QName -> Elims -> TCM (Reduced () Term)
 reduceDefCopyTCM = reduceDefCopy
 
 -- | Reduce a non-primitive definition if it is a copy linking to another def.
+{-# INLINABLE reduceDefCopy #-}
 reduceDefCopy :: forall m. PureTCM m => QName -> Elims -> m (Reduced () Term)
 reduceDefCopy f es = do
   info <- getConstInfo f
@@ -922,6 +925,7 @@ reduceDefCopies v = do
     YesReduction _ v' -> reduceDefCopies v'
 
 -- | Reduce simple (single clause) definitions.
+{-# INLINABLE reduceHead #-}
 reduceHead :: PureTCM m => Term -> m (Blocked Term)
 reduceHead v = do -- ignoreAbstractMode $ do
   -- Andreas, 2013-02-18 ignoreAbstractMode leads to information leakage
@@ -957,6 +961,7 @@ reduceHead v = do -- ignoreAbstractMode $ do
 
 -- | Unfold as many copies as possible, and then potentially a single
 -- inline function.
+{-# INLINABLE unfoldInlined #-}
 unfoldInlined :: PureTCM m => Term -> m Term
 unfoldInlined v = do
   inTypes <- viewTC eWorkingOnTypes

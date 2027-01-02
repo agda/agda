@@ -250,6 +250,7 @@ containsAsPattern = containsAPattern $ \case
 
 -- | Check if any user-written pattern variables occur more than once,
 --   and throw the given error if they do.
+{-# INLINABLE checkPatternLinearity #-}
 checkPatternLinearity :: (Monad m, APatternLike p)
   => p -> (List1 C.Name -> m ()) -> m ()
 checkPatternLinearity =
@@ -340,6 +341,7 @@ instance PatternToExpr Pattern Expr where
 -- | Make sure that there are no dot or equality patterns (called on pattern synonyms).
 --   Also disallows annotated patterns.
 --
+{-# INLINABLE noDotOrEqPattern #-}
 noDotOrEqPattern :: forall m e. Monad m
   => m (A.Pattern' Void)   -- ^ Exception or replacement for dot (etc.) patterns.
   -> A.Pattern' e          -- ^ In pattern.

@@ -194,12 +194,14 @@ initWithDefault _  (a:as) = init1 a as
 --   It is right-folding just like 'Foldable.asum'.
 --
 --   Precondition: the right-unit law holds, i.e. @m <|> A.empty = m@.
+{-# INLINABLE asum #-}
 asum :: Alternative m => [m a] -> m a
 asum []     = A.empty
 asum (x:xs) = asum1 x xs
 
 -- | A right-folding 'Foldable.asum' for nonempty lists,
 --   never producing 'A.empty'.
+{-# INLINABLE asum1 #-}
 asum1 :: Alternative m => m a -> [m a] -> m a
 asum1 x []     = x
 asum1 x (y:ys) = x <|> asum1 y ys
@@ -267,6 +269,7 @@ genericElemIndex x xs =
 
 -- | @downFrom n = [n-1,..1,0]@.
 --   O(n).
+{-# INLINABLE downFrom #-}
 downFrom :: Integral a => a -> [a]
 downFrom n | n <= 0    = []
            | otherwise = let !n' = n-1 in (n' :) $! downFrom n'
@@ -359,6 +362,7 @@ type Suffix a = [a]  -- ^ The list after the split point.
 
 -- | @splitExactlyAt n xs = Just (ys, zs)@ iff @xs = ys ++ zs@
 --   and @genericLength ys = n@.
+{-# INLINABLE splitExactlyAt #-}
 splitExactlyAt :: Integral n => n -> [a] -> Maybe (Prefix a, Suffix a)
 splitExactlyAt 0 xs       = return ([], xs)
 splitExactlyAt n []       = Nothing
@@ -396,6 +400,7 @@ break' p = go where
 -- | @takeExactly a n as == take n (as ++ repeat a)@
 --
 {-# SPECIALIZE takeExactly :: a -> Int -> [a] -> [a] #-}
+{-# INLINABLE takeExactly #-}
 takeExactly :: forall a n. Integral n => a -> n -> [a] -> [a]
 takeExactly a = go
   where
@@ -545,6 +550,7 @@ mapMaybeAndRest f = loop [] where
 --   dropFrom marker (xs ++ marker ++ ys) == xs
 --   dropFrom marker xs == xs
 -- @
+{-# INLINABLE dropFrom #-}
 dropFrom :: Eq a => List1 a -> [a] -> [a]
 dropFrom marker xs = headWithDefault __IMPOSSIBLE__ $ splitOn (List1.toList marker) xs
 
@@ -562,6 +568,7 @@ holes (x:xs) = (x, xs) : map (second (x:)) (holes xs)
 
 -- | Compute the common prefix of two lists.
 --   O(min n m).
+{-# INLINABLE commonPrefix #-}
 commonPrefix :: Eq a => [a] -> [a] -> Prefix a
 commonPrefix [] _ = []
 commonPrefix _ [] = []
@@ -604,6 +611,7 @@ type ReversedSuffix a = [a]
 
 -- | @stripReversedSuffix rsuf xs = Just pre@ iff @xs = pre ++ reverse suf@.
 --   O(n).
+{-# INLINABLE stripReversedSuffix #-}
 stripReversedSuffix :: forall a. Eq a => ReversedSuffix a -> [a] -> Maybe (Prefix a)
 stripReversedSuffix rs = final . foldr step (SSSStrip rs)
   where
@@ -711,6 +719,7 @@ chopWhen p (x:xs) = loop (x :| xs)
 -- | Monadic version of 'sortOn'.
 --   The effect is executed exactly once for each list element.
 
+{-# INLINABLE sortOnM #-}
 sortOnM :: (Monad m, Ord b) => (a -> m b) -> [a] -> m [a]
 sortOnM f xs =
   map fst . List.sortBy (compare `on` snd) <$> forM xs \ !x -> (x,) <$> f x
@@ -741,6 +750,7 @@ allConsecutive cmp xs = and $ zipWith cmp xs $ drop 1 xs
 --   * Subsequently: @O(log n)@.
 --
 --   Specification: @hasElem xs == (`elem` xs)@.
+{-# INLINABLE hasElem #-}
 hasElem :: Ord a => [a] -> a -> Bool
 hasElem xs = (`Set.member` Set.fromList xs)
 
@@ -748,6 +758,7 @@ hasElem xs = (`Set.member` Set.fromList xs)
 --   Assumes that the 'Eq' instance stands for an equivalence relation.
 --
 --   O(n²) in the worst case @distinct xs == True@.
+{-# INLINABLE distinct #-}
 distinct :: Eq a => [a] -> Bool
 distinct []     = True
 distinct (x:xs) = x `notElem` xs && distinct xs
@@ -757,6 +768,7 @@ distinct (x:xs) = x `notElem` xs && distinct xs
 --
 --   Precondition: The list's length must fit in an 'Int'.
 
+{-# INLINABLE fastDistinct #-}
 fastDistinct :: Ord a => [a] -> Bool
 fastDistinct xs = Set.size (Set.fromList xs) == length xs
 
@@ -789,6 +801,7 @@ allDuplicates = concatMap (List1.tail . List1.reverse) . Bag.groups . Bag.fromLi
 --  > nubAndDuplicatesOn f xs = (ys, xs List.\\ ys)
 --  >   where ys = nubOn f xs
 
+{-# INLINABLE nubAndDuplicatesOn #-}
 nubAndDuplicatesOn :: Ord b => (a -> b) -> [a] -> ([a], [a])
 nubAndDuplicatesOn f = loop Set.empty
   where
@@ -805,6 +818,7 @@ nubAndDuplicatesOn f = loop Set.empty
 --
 -- > nubOn f xs == 'nubBy' ((==) `'on'` f) xs.
 
+{-# INLINABLE nubOn #-}
 nubOn :: Ord b => (a -> b) -> [a] -> [a]
 nubOn f = loop Set.empty
   where
@@ -888,6 +902,7 @@ allEqual (x : xs) = all (== x) xs
 
 -- | Non-efficient, monadic 'nub'.
 -- O(n²).
+{-# INLINABLE nubM #-}
 nubM :: Monad m => (a -> a -> m Bool) -> [a] -> m [a]
 nubM eq = loop where
   loop []     = return []
@@ -982,6 +997,7 @@ editDistanceSpec (x : xs) (y : ys)
 
 -- | Implemented using dynamic programming and @Data.Array@.
 --   O(n*m).
+{-# INLINABLE editDistance #-}
 editDistance :: forall a. Eq a => [a] -> [a] -> Int
 editDistance xs ys = editD 0 0
   where

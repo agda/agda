@@ -69,6 +69,7 @@ workOnTypes' experimental
   . typeLevelReductions
   . localTC (set eWorkingOnTypes True)
 
+{-# INLINABLE applyPolarityToContext #-}
 applyPolarityToContext :: (MonadTCEnv tcm, LensModalPolarity p) => p -> tcm a -> tcm a
 applyPolarityToContext p = localTC
   $ over eContext     (fmap $ inverseApplyPolarity pol)
@@ -83,6 +84,7 @@ applyPolarityToContext p = localTC
 --   may be used, so they are awoken before type checking the argument.
 --
 --   Also allow the use of irrelevant definitions.
+{-# INLINABLE applyRelevanceToContext #-}
 applyRelevanceToContext :: (MonadTCEnv tcm, LensRelevance r) => r -> tcm a -> tcm a
 applyRelevanceToContext thing =
   applyUnless (isRelevant rel)
@@ -96,6 +98,7 @@ applyRelevanceToContext thing =
 --   may be used, so they are awoken before type checking the argument.
 --
 --   Precondition: @Relevance /= Relevant@
+{-# INLINABLE applyRelevanceToContextOnly #-}
 applyRelevanceToContextOnly :: (MonadTCEnv tcm) => Relevance -> tcm a -> tcm a
 applyRelevanceToContextOnly rel = localTC
   $ over eContext     (fmap $ inverseApplyRelevance rel)
@@ -124,6 +127,7 @@ applyRelevanceToContextFunBody thing cont = expand \ret ->
 -- (typing/equality) judgement.
 --
 -- Precondition: The quantity must not be @'Quantity1' something@.
+{-# INLINABLE applyQuantityToJudgement #-}
 applyQuantityToJudgement ::
   (MonadTCEnv tcm, LensQuantity q) => q -> tcm a -> tcm a
 applyQuantityToJudgement =
@@ -137,12 +141,14 @@ applyCohesionToContext thing =
       | otherwise         -> applyCohesionToContextOnly   m
                              -- Cohesion does not apply to the judgment.
 
+{-# INLINABLE applyCohesionToContextOnly #-}
 applyCohesionToContextOnly :: (MonadTCEnv tcm) => Cohesion -> tcm a -> tcm a
 applyCohesionToContextOnly q = localTC
   $ over eContext     (fmap $ inverseApplyCohesion q)
   . over eLetBindings (Map.map . fmap . onLetBindingType $ inverseApplyCohesion q)
 
 -- | Can we split on arguments of the given cohesion?
+{-# INLINABLE splittableCohesion #-}
 splittableCohesion :: (HasOptions m, LensCohesion a) => a -> m Bool
 splittableCohesion a = do
   let c = getCohesion a

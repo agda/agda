@@ -28,6 +28,7 @@ import Agda.Utils.Size
 import Agda.Utils.Maybe.Strict qualified as Strict
 
 -- | Parse @quote@.
+{-# INLINABLE quotedName #-}
 quotedName :: (MonadTCError m, MonadAbsToCon m) => A.Expr -> m QName
 quotedName = \case
   -- Andreas, 2024-09-27, issue #7514

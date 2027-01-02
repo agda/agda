@@ -722,6 +722,7 @@ applyAttr attr@(Attr _ _ a) = maybe failure return . setPristineAttribute a
 --   Expects a reversed list of attributes.
 --   This will fail if one of the attributes is already set
 --   in the thing to something else than the default value.
+{-# INLINABLE applyAttrsDropTactic #-}
 applyAttrsDropTactic :: LensAttribute a => [Attr] -> a -> Parser a
 applyAttrsDropTactic rattrs arg = do
   let (tactics, attrs) = List.partition isTactic rattrs
@@ -737,6 +738,7 @@ applyAttrsDropTactic rattrs arg = do
 --   Expects a reversed list of attributes.
 --   This will fail if one of the attributes is already set
 --   in the thing to something else than the default value.
+{-# INLINABLE applyAttrs #-}
 applyAttrs :: LensAttribute a => [Attr] -> a -> Parser a
 applyAttrs rattrs arg = do
   let attrs = reverse rattrs
@@ -799,6 +801,7 @@ prettyAttr :: Attr -> String
 prettyAttr = ("@" ++) . attrName
 
 -- | Apply some attributes to some binders.
+{-# INLINABLE applyAttributes #-}
 applyAttributes :: Functor f
   => [Attr]
        -- ^ Can contain @tactic@ attribute.

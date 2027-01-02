@@ -60,6 +60,7 @@ type SM a = ReaderT SearchOptions TCM a
 getRecordFields :: (HasConstInfo tcm) => QName -> tcm [QName]
 getRecordFields = fmap (map unDom . recFields . theDef) . getConstInfo
 
+{-# INLINABLE getRecordInfo #-}
 getRecordInfo :: (MonadTCM tcm, HasConstInfo tcm) => Type
               -> tcm (Maybe ( QName     -- Record name
                            , Args      -- Record parameters converted to (hidden) arguments
@@ -196,6 +197,7 @@ localVarCount = do
   cur <- length <$> getContext
   pure $ cur - top
 
+{-# INLINABLE getOpenComponent #-}
 getOpenComponent :: (MonadTCM tcm, MonadDebug tcm) => Open Component -> tcm Component
 getOpenComponent openComp = do
   let comp = openThing openComp
@@ -372,6 +374,7 @@ collectComponents opts costs ii mDefName whereNames metaId = do
           addData     = qnameToComponent (costSet     costs) qname <&> \ comp -> comps{hintDataTypes = comp : hintDataTypes comps}
 
 
+{-# INLINABLE qnameToComponent #-}
 qnameToComponent :: (HasConstInfo tcm, ReadTCState tcm, MonadFresh CompId tcm)
   => Cost -> QName -> tcm Component
 qnameToComponent cost qname = do
@@ -776,6 +779,7 @@ bench k ma = billTo (mimerAccount : k) ma
     -- to debug Mimer performance.
     mimerAccount = Bench.Sort
 
+{-# INLINABLE writeTime #-}
 writeTime :: (ReadTCState m, MonadError TCErr m, MonadTCM m, MonadDebug m)
           => InteractionId
           -> CPUTime

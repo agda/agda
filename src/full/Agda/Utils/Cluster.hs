@@ -27,6 +27,7 @@ import Agda.Utils.Singleton
 --   characteristics of @a@, partition a list of @a@s into groups such
 --   that each element in a group shares at least one characteristic
 --   with at least one other element of the group.
+{-# INLINABLE cluster #-}
 cluster :: Ord c => (a -> NonEmpty c) -> [a] -> [NonEmpty a]
 cluster = liftList1 . cluster1
 

@@ -68,6 +68,7 @@ terminates = terminatesFilter False $ const True
 
 -- | While no counterexample to termination is found,
 --   complete the given call graph step-by-step.
+{-# INLINABLE terminatesFilter #-}
 terminatesFilter :: forall cinfo. (Monoid cinfo, ?cutoff :: CutOff)
   => Bool              -- ^ Use guardedness?
   -> (Node -> Bool)    -- ^ Only consider calls whose source and target satisfy this predicate.

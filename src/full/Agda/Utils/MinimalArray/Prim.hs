@@ -38,6 +38,7 @@ map f (Array arr) = Array (A.imapPrimArray f arr)
 toList :: Prim a => Array a -> [a]
 toList = GHC.Exts.toList
 
+{-# INLINABLE fromList #-}
 fromList :: Prim a => [a] -> Array a
 fromList = GHC.Exts.fromList
 

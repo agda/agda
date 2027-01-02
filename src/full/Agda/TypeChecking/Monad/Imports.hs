@@ -79,9 +79,11 @@ visitModule mi =
 setVisitedModules :: VisitedModules -> TCM ()
 setVisitedModules ms = setTCLens stVisitedModules ms
 
+{-# INLINABLE getVisitedModules #-}
 getVisitedModules :: ReadTCState m => m VisitedModules
 getVisitedModules = useTC stVisitedModules
 
+{-# INLINABLE getPrettyVisitedModules #-}
 getPrettyVisitedModules :: ReadTCState m => m Doc
 getPrettyVisitedModules = do
   visited <-  fmap (uncurry (<>) . (pretty *** (prettyCheckMode . miMode))) . Map.toList
@@ -92,6 +94,7 @@ getPrettyVisitedModules = do
   prettyCheckMode ModuleTypeChecked                  = ""
   prettyCheckMode ModuleScopeChecked                 = " (scope only)"
 
+{-# INLINABLE getVisitedModule #-}
 getVisitedModule :: ReadTCState m
                  => TopLevelModuleName
                  -> m (Maybe ModuleInfo)

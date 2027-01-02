@@ -110,6 +110,7 @@ instance Null (DiscrimTree a) where
 -- results, though it does so slightly naïvely, without considerable
 -- optimisations (e.g. it does not turn single-alternative 'CaseDT's
 -- into 'DoneDT's).
+{-# INLINABLE mergeDT #-}
 mergeDT :: Ord a => DiscrimTree a -> DiscrimTree a -> DiscrimTree a
 mergeDT EmptyDT    x = x
 mergeDT (DoneDT s) x = case x of

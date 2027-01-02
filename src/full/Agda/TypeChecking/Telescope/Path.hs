@@ -128,6 +128,7 @@ instance IApplyVars p => IApplyVars [p] where
 
 {-# SPECIALIZE isInterval :: Type -> TCM Bool #-}
 -- | Check whether a type is the built-in interval type.
+{-# INLINABLE isInterval #-}
 isInterval :: (MonadTCM m) => Type -> m Bool
 isInterval t = liftTCM $ do
   caseMaybeM (getName' builtinInterval) (return False) $ \ i -> do

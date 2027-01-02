@@ -128,6 +128,7 @@ isEmpty m = rows sz <= 0 || cols sz <= 0
 
 -- | Compute the matrix size of the union of two matrices.
 
+{-# INLINABLE supSize #-}
 supSize :: Ord i => Matrix i a -> Matrix i b -> Size i
 supSize (Matrix (Size r1 c1) _) (Matrix (Size r2 c2) _) =
   Size (max r1 r2) (max c1 c2)
@@ -183,6 +184,7 @@ toSparseRows (Matrix _ ((MIx i j, b) : m)) = aux i [(j,b)] m
 --   at the missing positions.
 --   @O(size)@ where @size@ is the dimension of the vector.
 
+{-# INLINABLE blowUpSparseVec #-}
 blowUpSparseVec :: (Integral i) => b -> i -> [(i,b)] -> [b]
 blowUpSparseVec zero n l = aux 1 l
   where aux i []           = List.genericReplicate (n + 1 - i) zero
@@ -205,6 +207,7 @@ blowUpSparseVec zero n l = aux 1 l
 -- | Converts a matrix to a list of row lists.
 --   @O(size)@ where @size = rows × cols@.
 
+{-# INLINABLE toLists #-}
 toLists :: (Integral i, HasZero b) => Matrix i b -> [[b]]
 toLists m@(Matrix size@(Size nrows ncols) _) =
     blowUpSparseVec emptyRow nrows $
@@ -294,6 +297,7 @@ mapNonZeros f (Matrix size m) = Matrix size $ mapMaybe f' m
 --   @fs@ is possibly more efficient version of
 --   @'mapMaybe' (\ (i, a) -> (i,) <$> f a)@, and same for @gs@ and @g@.
 
+{-# INLINABLE zipAssocWith #-}
 zipAssocWith :: (Ord i)
   => ([(i,a)] -> [(i,c)]) -- ^ Only left map remaining.
   -> ([(i,b)] -> [(i,c)]) -- ^ Only right map remaining.
@@ -326,6 +330,7 @@ unionAssocWith f g h = zipAssocWith (map_ f) (map_ g) f g h
 -- | General pointwise combination function for sparse matrices.
 --   @O(n1 + n2)@.
 
+{-# INLINABLE zipMatrices #-}
 zipMatrices :: forall a b c i . (Ord i)
   => (a -> c)       -- ^ Element only present in left matrix.
   -> (b -> c)       -- ^ Element only present in right matrix.
@@ -362,6 +367,7 @@ intersectWith f m1 m2 = Matrix (infSize m1 m2) $ interAssocWith f (unM m1) (unM 
 --   Used to combine sparse matrices, it might introduce zero elements
 --   if @f@ can return zero for non-zero arguments.
 
+{-# INLINABLE interAssocWith #-}
 interAssocWith :: (Ord i) => (a -> a -> a) -> [(i,a)] -> [(i,a)] -> [(i,a)]
 interAssocWith f [] m = []
 interAssocWith f l [] = []
@@ -387,6 +393,7 @@ interAssocWith f l@((i,a):l') m@((j,b):m')
 --   patched with zeros to match up for multiplication.
 --   For sparse matrices, this patching is a no-op.
 
+{-# INLINABLE mul #-}
 mul :: (Ix i, Eq a)
     => Semiring a -> Matrix i a -> Matrix i a -> Matrix i a
 mul semiring m1 m2 = Matrix (Size { rows = rows (size m1), cols = cols (size m2) }) $

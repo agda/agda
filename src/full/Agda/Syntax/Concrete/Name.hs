@@ -347,6 +347,7 @@ sameRoot = (==) `on` nameRoot
 ------------------------------------------------------------------------
 
 -- | Lens for the unqualified part of a QName
+{-# INLINABLE lensQNameName #-}
 lensQNameName :: Lens' QName Name
 lensQNameName f (QName n)  = QName <$> f n
 lensQNameName f (Qual m n) = Qual m <$> lensQNameName f n

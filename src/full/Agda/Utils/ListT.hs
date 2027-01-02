@@ -62,6 +62,7 @@ allListT :: Monad m => ListT m a -> (a -> m Bool) -> m Bool
 allListT xs f = foldListT (and2M . f) (return True) xs
 
 -- | Force all values in the lazy list, effects left-to-right
+{-# INLINABLE sequenceListT #-}
 sequenceListT :: Monad m => ListT m a -> m [a]
 sequenceListT = foldListT ((<$>) . (:)) $ pure []
 
@@ -107,6 +108,7 @@ mapMListT_alt f = runMListT . foldListT cons (return nilListT)
   where cons a ml = consMListT (f a) <$> ml
 
 -- | Change from one monad to another
+{-# INLINABLE liftListT #-}
 liftListT :: (Monad m, Monad m') => (forall a. m a -> m' a) -> ListT m a -> ListT m' a
 liftListT lift xs = runMListT $ caseMaybeM (lift $ runListT xs) (return nilListT) $
     \(x,xs) -> return $ consListT x $ liftListT lift xs

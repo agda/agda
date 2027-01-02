@@ -1114,6 +1114,7 @@ alt sc a = do
                        _           -> body'
         return $ HS.Alt pat (HS.UnGuardedRhs body'') emptyBinds
 
+{-# INLINABLE literal #-}
 literal :: forall m. Monad m => Literal -> CCT m HS.Exp
 literal l = case l of
   LitNat    _   -> return $ typed "Integer"

@@ -115,6 +115,7 @@ unProjView = \case
 
 -- | Top-level 'ProjectionView' (no reduction).
 {-# SPECIALIZE projView :: Term -> TCM ProjectionView #-}
+{-# INLINABLE projView #-}
 projView :: HasConstInfo m => Term -> m ProjectionView
 projView v = do
   let fallback = return $ NoProjection v
@@ -136,6 +137,7 @@ projView v = do
 --   (Also reduces projections, but they should not be there,
 --   since Internal is in lambda- and projection-beta-normal form.)
 --
+{-# INLINABLE reduceProjectionLike #-}
 reduceProjectionLike :: PureTCM m => Term -> m Term
 reduceProjectionLike v = do
   -- Andreas, 2013-11-01 make sure we do not reduce a constructor
@@ -185,6 +187,7 @@ elimView loneProjectionLikeToLambda v = do
 -- | Which @Def@ heads are eligible for the principle argument
 --   of a projection-like function?
 --   They need to be injective, which is the case for data, record, and axiom.
+{-# INLINABLE eligibleForProjectionLike #-}
 eligibleForProjectionLike :: (HasConstInfo m) => QName -> m Bool
 eligibleForProjectionLike d = eligible . theDef <$> getConstInfo d
   where

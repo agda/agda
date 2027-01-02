@@ -16,6 +16,7 @@ import Agda.Utils.Graph.AdjacencyMap.Unidirectional qualified as G
 --   Note: should be stable to preserve order of generalizable variables. Algorithm due to Richard
 --   Eisenberg, and works by walking over the list left-to-right and moving each node the minimum
 --   distance left to guarantee topological ordering.
+{-# INLINABLE topSort #-}
 topSort :: Ord n => Set n -> [(n, n)] -> Maybe [n]
 topSort nodes edges = go [] (Set.toList nodes)
   where

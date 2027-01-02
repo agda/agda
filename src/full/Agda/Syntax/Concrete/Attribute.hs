@@ -263,6 +263,7 @@ setPristineRewriteAnn q a
 
 -- | Setting an unset attribute (to e.g. an 'Arg').
 
+{-# INLINABLE setPristineAttribute #-}
 setPristineAttribute :: (LensAttribute a) => Attribute -> a -> Maybe a
 setPristineAttribute = \case
   RelevanceAttribute r -> setPristineRelevance r

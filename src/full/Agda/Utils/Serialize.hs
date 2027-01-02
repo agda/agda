@@ -131,6 +131,7 @@ serialize a = do
     then pure str
     else error "Agda.Utils.Serialize.serialize: impossible mismatch of computed and written size"
 
+{-# INLINABLE deserialize #-}
 deserialize :: forall a. Serialize a => B.ByteString -> IO a
 deserialize (B.BS (ForeignPtr p fp) (I# l)) =
   IO \s -> keepAlive# fp s \s ->

@@ -374,6 +374,7 @@ reintroduceEllipsis (ExpandedEllipsis r k) p | hasWithPatterns p =
   in foldl AppP (EllipsisP r $ Just $ core) wargs
 reintroduceEllipsis _ p = p
 
+{-# INLINABLE splitEllipsis #-}
 splitEllipsis :: (IsWithP p) => Int -> [p] -> ([p],[p])
 splitEllipsis _ [] = ([] , [])
 splitEllipsis k (p:ps)

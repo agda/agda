@@ -40,6 +40,7 @@ prettyConstraint c = f (locallyTCState stInstantiateBlocking (const True) $ pret
           else d $$ nest 4 ("[ at" <+> prettyTCM r <+> "]")
 
 {-# SPECIALIZE interestingConstraint :: ProblemConstraint -> TCM Bool #-}
+{-# INLINABLE interestingConstraint #-}
 interestingConstraint :: MonadPretty m => ProblemConstraint -> m Bool
 interestingConstraint pc =
   case clValue (theConstraint pc) of
@@ -51,6 +52,7 @@ interestingConstraint pc =
     _ -> return True
 
 {-# SPECIALIZE prettyInterestingConstraints :: [ProblemConstraint] -> TCM [Doc] #-}
+{-# INLINABLE prettyInterestingConstraints #-}
 prettyInterestingConstraints :: MonadPretty m => [ProblemConstraint] -> m [Doc]
 prettyInterestingConstraints cs = do
   cs' <- filterM interestingConstraint cs
@@ -61,6 +63,7 @@ prettyInterestingConstraints cs = do
   mapM (prettyConstraint . stripPids) $ List.sortBy (compare `on` isBlocked) cs'
 
 
+{-# INLINABLE prettyRangeConstraint #-}
 prettyRangeConstraint ::
   (MonadPretty m, Foldable f, Null (f ProblemId)) => Range -> f ProblemId -> Blocker -> Doc -> m Doc
 prettyRangeConstraint r pids unblock c =

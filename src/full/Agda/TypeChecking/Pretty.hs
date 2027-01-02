@@ -161,6 +161,7 @@ prettyList = fmap P.pretty . sequenceAFoldable
 -- | 'prettyList' without the brackets.
 {-# SPECIALIZE prettyList_ :: [TCM Doc]       -> TCM Doc #-}
 {-# SPECIALIZE prettyList_ :: List1 (TCM Doc) -> TCM Doc #-}
+{-# INLINABLE prettyList_ #-}
 prettyList_ :: (Applicative m, Semigroup (m Doc), Foldable t) => t (m Doc) -> m Doc
 prettyList_ = fsep . punctuate comma
 

@@ -176,6 +176,7 @@ instance (Pretty n, Pretty e) => Pretty (Edge n e) where
 -- | If there is an edge from @s@ to @t@, then @lookup s t g@ is
 -- @'Just' e@, where @e@ is the edge's label. /O(log n)/.
 
+{-# INLINABLE lookup #-}
 lookup :: Ord n => n -> n -> Graph n e -> Maybe e
 lookup s t (Graph g) = Map.lookup t =<< Map.lookup s g
 
@@ -235,6 +236,7 @@ diagonal = map (\ (s, e) -> Edge s s e) . loops
 
 -- | All self-loops. /O(n log n)/.
 
+{-# INLINABLE loops #-}
 loops ::  Ord n => Graph n e -> [(n, e)]
 loops (Graph g) =
   [ (s, e)
@@ -254,6 +256,7 @@ sourceNodes = Map.keysSet . Map.filter (not . Map.null) . graph
 
 -- | Nodes with incoming edges. /O(n + e log n)/.
 
+{-# INLINABLE targetNodes #-}
 targetNodes :: Ord n => Graph n e -> Set n
 targetNodes = Set.fromList . map target . edges
 
@@ -270,6 +273,7 @@ data Nodes n = Nodes
 
 -- | Constructs a 'Nodes' structure. /O(n + e log n)/.
 
+{-# INLINABLE computeNodes #-}
 computeNodes :: Ord n => Graph n e -> Nodes n
 computeNodes g =
   Nodes { srcNodes = Set.filter (not . null . flip neighbours g) ns
@@ -308,6 +312,7 @@ acyclic = all isAcyclic . sccs'
 -- | Constructs a completely disconnected graph containing the given
 --   nodes. /O(n log n)/.
 
+{-# INLINABLE fromNodes #-}
 fromNodes :: Ord n => [n] -> Graph n e
 fromNodes ns = Graph $ Map.fromList $ map (, Map.empty) ns
 
@@ -320,6 +325,7 @@ fromNodeSet ns = Graph $ Map.fromSet (\_ -> Map.empty) ns
 -- | @fromEdges es@ is a graph containing the edges in @es@, with the
 -- caveat that later edges overwrite earlier edges. /O(|@es@| log n)/.
 
+{-# INLINABLE fromEdges #-}
 fromEdges :: Ord n => [Edge n e] -> Graph n e
 fromEdges = fromEdgesWith $ \ new old -> new
 
@@ -342,6 +348,7 @@ singleton s t e = insert s t e empty
 
 -- | Inserts an edge into the graph. /O(log n)/.
 
+{-# INLINABLE insert #-}
 insert :: Ord n => n -> n -> e -> Graph n e -> Graph n e
 insert = insertWith $ \ new old -> new
 
@@ -376,6 +383,7 @@ insertEdgeWith f (Edge s t e) = insertWith f s t e
 --
 -- Time complexity: See 'unionWith'.
 
+{-# INLINABLE union #-}
 union :: Ord n => Graph n e -> Graph n e -> Graph n e
 union = unionWith $ \ left right -> left
 
@@ -392,6 +400,7 @@ union = unionWith $ \ left right -> left
 -- Less complicated time complexity: /O((n + e) log n/ (where /n/ and
 -- /e/ refer to the resulting graph).
 
+{-# INLINABLE unionWith #-}
 unionWith ::
   Ord n => (e -> e -> e) -> Graph n e -> Graph n e -> Graph n e
 unionWith f (Graph g) (Graph g') =
@@ -491,6 +500,7 @@ filterEdges f =
 -- Worst-case time complexity: /O(e n log n)/ (this has not been
 -- verified carefully).
 
+{-# INLINABLE filterNodesKeepingEdges #-}
 filterNodesKeepingEdges ::
   forall n e. (Ord n, SemiRing e) =>
   (n -> Bool) -> Graph n e -> Graph n e
@@ -590,6 +600,7 @@ instance Pretty n => Pretty (WithUniqueInt n) where
 --
 -- Time complexity: /O(n + e log n)/.
 
+{-# INLINABLE addUniqueInts #-}
 addUniqueInts ::
   forall n e. Ord n => Graph n e -> Graph (WithUniqueInt n) e
 addUniqueInts g =
@@ -832,6 +843,7 @@ reachableFromSet g ns = Map.keysSet (reachableFromInternal g ns)
 
 -- | Used to implement 'reachableFrom' and 'reachableFromSet'.
 
+{-# INLINABLE reachableFromInternal #-}
 reachableFromInternal ::
   Ord n => Graph n e -> Set n -> Map n (Int, [Edge n e])
 reachableFromInternal g ns =
@@ -861,6 +873,7 @@ reachableFromInternal g ns =
 -- Amortised time complexity (assuming that comparisons and the
 -- predicates take constant time to compute): /O(n + e log n)/.
 
+{-# INLINABLE walkSatisfying #-}
 walkSatisfying ::
   Ord n =>
   (Edge n e -> Bool) -> (Edge n e -> Bool) ->
@@ -898,6 +911,7 @@ walkSatisfying every some g from to =
 --
 -- The algorithm is based on one found on Wikipedia.
 
+{-# INLINABLE longestPaths #-}
 longestPaths ::
   forall n e. Ord n => Graph n e -> Graph n (Int, [[Edge n e]])
 longestPaths g =
@@ -941,6 +955,7 @@ longestPaths g =
 --
 --   Relatively efficient, see Issue 1560.
 
+{-# INLINABLE complete #-}
 complete :: (Eq e, Null e, SemiRing e, Ord n) => Graph n e -> Graph n e
 complete g = repeatWhile (first (not . discrete) . combineNewOld' g) g
   where

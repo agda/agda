@@ -66,6 +66,7 @@ filterKeys p = Map.filterWithKey (const . p)
 #endif
 
 -- | Filter a map and rewrite the keys.
+{-# INLINABLE mapKeysMaybe #-}
 mapKeysMaybe :: Ord k => (k -> Maybe k) -> Map k a -> Map k a
 mapKeysMaybe f = Map.fromList . mapMaybe (\ (k, a) -> (, a) <$> f k) . Map.toList
 

@@ -72,6 +72,7 @@ instance MonadStatistics TCM where
        in rnf b' `seq` Statistics a b'
 
 -- | Get the statistics.
+{-# INLINABLE getStatistics #-}
 getStatistics :: ReadTCState m => m Statistics
 getStatistics = useR stStatistics
 

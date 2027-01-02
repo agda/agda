@@ -409,6 +409,7 @@ instance MonadFileId ReduceM where
 
 -- | Does the given 'FileId' belong to one of Agda's builtin modules?
 
+{-# INLINABLE isBuiltinModule #-}
 isBuiltinModule :: ReadTCState m => FileId -> m (Maybe IsBuiltinModule)
 isBuiltinModule fi = EnumMap.lookup fi <$> useSession lensBuiltinModuleIds
 
@@ -416,6 +417,7 @@ isBuiltinModule fi = EnumMap.lookup fi <$> useSession lensBuiltinModuleIds
 --
 -- Implies @isJust . 'isBuiltinModule'@.
 
+{-# INLINABLE isBuiltinModuleWithSafePostulates #-}
 isBuiltinModuleWithSafePostulates :: ReadTCState m => FileId -> m Bool
 isBuiltinModuleWithSafePostulates fi = do
   isBuiltinModule fi <&> \case
@@ -428,6 +430,7 @@ isBuiltinModuleWithSafePostulates fi = do
 -- | Is the current module, if any, a builtin module that only uses
 -- safe postulates?
 
+{-# INLINABLE currentModuleIsBuiltinModuleWithSafePostulates #-}
 currentModuleIsBuiltinModuleWithSafePostulates ::
   ReadTCState m => m Bool
 currentModuleIsBuiltinModuleWithSafePostulates = do
@@ -475,6 +478,7 @@ setTopLevelModule top = do
     currentTopLevelModule :: TCM (Maybe TopLevelModuleName) #-}
 {-# SPECIALIZE
     currentTopLevelModule :: ReduceM (Maybe TopLevelModuleName) #-}
+{-# INLINABLE currentTopLevelModule #-}
 currentTopLevelModule ::
   (MonadTCEnv m, ReadTCState m) => m (Maybe TopLevelModuleName)
 currentTopLevelModule = do
@@ -497,6 +501,7 @@ withTopLevelModule x m = do
   return y
 
 {-# SPECIALIZE currentModuleNameHash :: TCM ModuleNameHash #-}
+{-# INLINABLE currentModuleNameHash #-}
 currentModuleNameHash :: ReadTCState m => m ModuleNameHash
 currentModuleNameHash = do
   NameId _ h <- useTC stFreshNameId
@@ -516,6 +521,7 @@ topLevelModuleNameWithSourceFileCompleter = do
 
 -- | Look for a backend of the given name.
 
+{-# INLINABLE lookupBackend #-}
 lookupBackend :: ReadTCState m => BackendName -> m (Maybe Backend)
 lookupBackend name = useSession lensBackends <&> \ backends ->
   listToMaybe [ b | b@(Backend b') <- backends, backendName b' == name ]
@@ -559,6 +565,7 @@ setInteractionOutputCallback = setSession lensInteractionOutputCallback
 -- * Pattern synonyms
 ---------------------------------------------------------------------------
 
+{-# INLINABLE getPatternSyns #-}
 getPatternSyns :: ReadTCState m => m PatternSynDefns
 getPatternSyns = useR stPatternSyns
 
@@ -569,6 +576,7 @@ setPatternSyns m = modifyPatternSyns (const m)
 modifyPatternSyns :: (PatternSynDefns -> PatternSynDefns) -> TCM ()
 modifyPatternSyns f = stPatternSyns `modifyTCLens` f
 
+{-# INLINABLE getPatternSynImports #-}
 getPatternSynImports :: ReadTCState m => m PatternSynDefns
 getPatternSynImports = useR stPatternSynImports
 

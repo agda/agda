@@ -24,6 +24,7 @@ import Agda.Utils.Lens
 import Agda.Utils.Maybe
 
 -- | Create an open term in the current context.
+{-# INLINABLE makeOpen #-}
 makeOpen :: (ReadTCState m, MonadTCEnv m) => a -> m (Open a)
 makeOpen x = do
     cp  <- viewTC eCurrentCheckpoint
@@ -33,6 +34,7 @@ makeOpen x = do
 
 -- | Extract the value from an open term. The checkpoint at which it was
 --   created must be in scope.
+{-# INLINABLE getOpen #-}
 getOpen :: (TermSubst a, MonadTCEnv m) => Open a -> m a
 getOpen (OpenThing cp _ _ x) = do
   sub <- checkpointSubstitution cp
@@ -40,6 +42,7 @@ getOpen (OpenThing cp _ _ x) = do
 
 -- | Try to extract the value from an open local rewrite rule.
 --   The checkpoint at which it was created must be in scope.
+{-# INLINABLE tryGetOpenRew #-}
 tryGetOpenRew :: (MonadTCEnv m)
   => (Substitution -> m RewriteRule)
        -- ^ Action to take if the substitution fails
@@ -55,6 +58,7 @@ tryGetOpenRew fallback (OpenThing cp _ _ rew) = do
 -- | Extract the value from an open term. If the checkpoint is no longer in scope use the provided
 --   function to pull the object to the most recent common checkpoint. The function is given the
 --   substitution from the common ancestor to the checkpoint of the thing.
+{-# INLINABLE tryGetOpen #-}
 tryGetOpen :: (TermSubst a, ReadTCState m, MonadTCEnv m) => (Substitution -> a -> Maybe a) -> Open a -> m (Maybe a)
 tryGetOpen extract open = do
   OpenThing cp env _ x <- restrict open -- Strip the env if from another module

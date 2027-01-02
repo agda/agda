@@ -133,6 +133,7 @@ data DoWarn = NoWarn | DoWarn
 --   The reason for this is that these declarations have to appear at the same
 --   level (or possibly outside an abstract or mutual block) as their target
 --   declaration.
+{-# INLINABLE fixitiesAndPolarities #-}
 fixitiesAndPolarities :: MonadFixityError m => DoWarn -> [Declaration] -> m (Fixities, Polarities)
 fixitiesAndPolarities doWarn ds = do
   (fixs, pols) <- runMonadicFixPol $ fixitiesAndPolarities' ds
@@ -188,6 +189,7 @@ fixitiesAndPolarities doWarn ds = do
 
   return (fixs, pols)
 
+{-# INLINABLE fixitiesAndPolarities' #-}
 fixitiesAndPolarities' :: MonadFixityError m => [Declaration] -> MonadicFixPol m
 fixitiesAndPolarities' = foldMap $ \case
   -- These declarations define polarities:

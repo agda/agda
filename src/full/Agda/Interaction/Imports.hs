@@ -962,6 +962,7 @@ getInterface x isMain msrc = locallyTC eImportStack (x :) do
 
 -- | If checking produced non-benign warnings, error out.
 --
+{-# INLINABLE raiseNonFatalErrors #-}
 raiseNonFatalErrors :: (HasOptions m, MonadTCError m)
   => CheckResult  -- ^ E.g. obtained from 'typeCheckMain'.
   -> m ()

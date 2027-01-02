@@ -238,6 +238,7 @@ translateCompiledClauses defn cc = ignoreAbstractMode $ do
 --
 --   A change is signalled if definitional equalities might not hold after the
 --   translation, e.g. if a non-eta constructor was turned to copattern matching.
+{-# INLINABLE recordRHSsToCopatterns #-}
 recordRHSsToCopatterns ::
      forall m. (MonadChange m, PureTCM m)
   => [Clause]
@@ -246,6 +247,7 @@ recordRHSsToCopatterns cls = do
   reportSLn "tc.inline.con" 40 $ "enter recordRHSsToCopatterns with " ++ show (length cls) ++ " clauses"
   concatMapM recordRHSToCopatterns cls
 
+{-# INLINABLE recordRHSToCopatterns #-}
 recordRHSToCopatterns ::
      forall m. (MonadChange m, PureTCM m)
   => Clause

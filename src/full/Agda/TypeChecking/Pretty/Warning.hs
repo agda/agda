@@ -90,6 +90,7 @@ instance PrettyTCM Warning where
   prettyTCM = prettyWarning
 
 {-# SPECIALIZE prettyWarning :: Warning -> TCM Doc #-}
+{-# INLINABLE prettyWarning #-}
 prettyWarning :: MonadPretty m => Warning -> m Doc
 prettyWarning = \case
 
@@ -950,6 +951,7 @@ tcWarningsToError x mws = case (unsolvedHoles, otherWarnings) of
 -- | Depending which flags are set, one may happily ignore some
 -- warnings.
 
+{-# INLINABLE applyFlagsToTCWarningsPreserving #-}
 applyFlagsToTCWarningsPreserving :: HasOptions m => Set WarningName -> Set TCWarning -> m (Set TCWarning)
 applyFlagsToTCWarningsPreserving additionalKeptWarnings ws = do
   -- For some reason some SafeFlagPragma seem to be created multiple times.

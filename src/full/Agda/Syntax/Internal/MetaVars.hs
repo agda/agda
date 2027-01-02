@@ -59,6 +59,7 @@ instance AllMetas a => AllMetas [a]       where allMetas f xs = foldMap (allMeta
 instance AllMetas a => AllMetas (Maybe a) where allMetas f xs = foldMap (allMetas f) xs
 instance AllMetas a => AllMetas (Arg a)   where allMetas f xs = foldMap (allMetas f) xs
 
+{-# INLINABLE allMetas' #-}
 allMetas' :: (TermLike a, Monoid m) => (MetaId -> m) -> a -> m
 allMetas' singl = foldTerm metas
   where

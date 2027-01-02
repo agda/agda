@@ -163,10 +163,12 @@ curIsMainModule = mazIsMainModule <$> askHsModuleEnv
 -- | This is the same value as @curMName@, but does not rely on the TCM's state.
 --   (@curMName@ and co. should be removed, but the current @Backend@ interface
 --   is not sufficient yet to allow that)
+{-# INLINABLE curAgdaMod #-}
 curAgdaMod :: ReadGHCModuleEnv m => m TopLevelModuleName
 curAgdaMod = mazModuleName <$> askHsModuleEnv
 
 -- | Get the Haskell module name of the currently-focused Agda module
+{-# INLINABLE curHsMod #-}
 curHsMod :: ReadGHCModuleEnv m => m HS.ModuleName
 curHsMod = mazMod <$> curAgdaMod
 

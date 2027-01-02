@@ -178,6 +178,7 @@ singletonS n u = map deBruijnVar [0..n-1] ++# consS u (raiseS n)
 --    ---------------------------------
 --    Γ, A, Δ ⊢ inplace |Δ| u : Γ, A, Δ
 --   @
+{-# INLINABLE inplaceS #-}
 inplaceS :: EndoSubst a => Int -> a -> Substitution' a
 inplaceS k u = singletonS k u `composeS` liftS (k + 1) (raiseS 1)
 
@@ -253,6 +254,7 @@ us ++# rho = foldr consS rho us
 --      ----------------------------- (treating Nothing as having any type)
 --        Γ ⊢ prependS vs ρ : Δ, Θ
 --   @
+{-# INLINABLE prependS #-}
 prependS :: DeBruijn a => Impossible -> [Maybe a] -> Substitution' a -> Substitution' a
 prependS err us rho = go 0 us
   where
@@ -273,6 +275,7 @@ prependS err us rho = go 0 us
 --   @
 --
 --   Note the @Γ@ in @Γ, Δ@.
+{-# INLINABLE parallelS #-}
 parallelS :: DeBruijn a => [a] -> Substitution' a
 parallelS us = us ++# idS
 
@@ -325,6 +328,7 @@ lookupS' w rho i = case rho of
 -- | lookupS (listS [(x0,t0)..(xn,tn)]) xi = ti, assuming x0 < .. < xn.
 
 
+{-# INLINABLE listS #-}
 listS :: EndoSubst a => [(Int,a)] -> Substitution' a
 listS ((i,t):ts) = singletonS i t `composeS` listS ts
 listS []         = IdS

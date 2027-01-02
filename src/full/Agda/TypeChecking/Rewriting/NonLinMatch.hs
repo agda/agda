@@ -95,6 +95,7 @@ nlmSub f s = f (_nlmSub s) <&> \x -> s {_nlmSub = x}
 nlmEqs :: Lens' NLMState PostponedEquations
 nlmEqs f s = f (_nlmEqs s) <&> \x -> s {_nlmEqs = x}
 
+{-# INLINABLE runNLM #-}
 runNLM :: (MonadReduce m) => NLM () -> m (Either Blocked_ NLMState)
 runNLM nlm = do
   (ok,out) <- liftReduce $ runStateT (runExceptT $ unNLM nlm) empty
@@ -439,6 +440,7 @@ makeSubstitution gamma sub =
       val i = IntMap.lookup i sub <&> \ (rel, v) -> applyWhen (isIrrelevant rel) dontCare v
 
 {-# SPECIALIZE checkPostponedEquations :: Substitution -> PostponedEquations -> TCM (Maybe Blocked_) #-}
+{-# INLINABLE checkPostponedEquations #-}
 checkPostponedEquations :: PureTCM m
                         => Substitution -> PostponedEquations -> m (Maybe Blocked_)
 checkPostponedEquations sub eqs = forM' eqs $
@@ -450,6 +452,7 @@ checkPostponedEquations sub eqs = forM' eqs $
       addContext k $ equal a lhs' rhs
 
 -- main function
+{-# INLINABLE nonLinMatch #-}
 nonLinMatch :: (PureTCM m, Match a b)
             => Telescope -> TypeOf b -> a -> b -> m (Either Blocked_ Substitution)
 nonLinMatch gamma t p v = do
@@ -470,6 +473,7 @@ nonLinMatch gamma t p v = do
 -- | Typed βη-equality, also handles empty record types.
 --   Returns `Nothing` if the terms are equal, or `Just b` if the terms are not
 --   (where b contains information about possible metas blocking the comparison)
+{-# INLINABLE equal #-}
 equal :: PureTCM m => Type -> Term -> Term -> m (Maybe Blocked_)
 equal a u v = pureBlockOrEqualTermPureTCM a u v >>= \case
   Left b      -> return $ Just $ Blocked b ()
@@ -483,6 +487,7 @@ equal a u v = pureBlockOrEqualTermPureTCM a u v >>= \case
 -- | Utility function for getting the name and type of a head term (i.e. a
 --   `Def` or `Con` with no arguments)
 --   Fails on variable heads
+{-# INLINABLE getTypedHead #-}
 getTypedHead :: PureTCM m => Term -> m (Maybe (QName, Type))
 getTypedHead x = do
   t <- getLocalHeadType x
@@ -493,6 +498,7 @@ getTypedHead x = do
 
 -- | Utility function for getting the type of a head term. Includes a case
 --   for variables (which are valid heads of local rewrite rules)
+{-# INLINABLE getLocalHeadType #-}
 getLocalHeadType :: PureTCM m => Term -> m (Maybe (Maybe QName, Type))
 getLocalHeadType =  \case
   Def f []   -> Just . (Just f,) . defType <$> getConstInfo f

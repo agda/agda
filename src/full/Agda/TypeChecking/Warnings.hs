@@ -95,6 +95,7 @@ warnUrl :: String -> String
 warnUrl = docsUrl . ("tools/command-line-options.html#cmdoption-arg-" ++)
 
 {-# SPECIALIZE warning'_ :: CallStack -> Warning -> TCM TCWarning #-}
+{-# INLINABLE warning'_ #-}
 warning'_ :: (MonadWarning m) => CallStack -> Warning -> m TCWarning
 warning'_ loc w = do
   r <- viewTC eRange
@@ -137,6 +138,7 @@ warning_ = withCallerCallStack . flip warning'_
 --  AllWarnings   -> w <$ guard (Set.member (warningName w) $ wm ^. warningSet)
 
 {-# SPECIALIZE warnings' :: CallStack -> List1 Warning -> TCM () #-}
+{-# INLINABLE warnings' #-}
 warnings' :: MonadWarning m => CallStack -> List1 Warning -> m ()
 warnings' loc ws = do
 

@@ -48,6 +48,7 @@ levelType =
 
 {-# SPECIALIZE levelType' :: TCM Type #-}
 -- | Get the 'primLevel' as a 'Type'.  Unsafe, crashes if the BUILTIN LEVEL is undefined.
+{-# INLINABLE levelType' #-}
 levelType' :: (HasBuiltins m) => m Type
 levelType' =
   El LevelUniv . fromMaybe __IMPOSSIBLE__ <$> getBuiltin' builtinLevel
@@ -62,6 +63,7 @@ isLevelType a = reduce (unEl a) >>= \case
 
 {-# SPECIALIZE builtinLevelKit :: TCM LevelKit #-}
 {-# SPECIALIZE builtinLevelKit :: ReduceM LevelKit #-}
+{-# INLINABLE builtinLevelKit #-}
 builtinLevelKit :: (HasBuiltins m) => m LevelKit
 builtinLevelKit = do
     level <- fromMaybe __IMPOSSIBLE__ <$> getBuiltinName' builtinLevel
@@ -81,6 +83,7 @@ builtinLevelKit = do
 
 {-# SPECIALIZE requireLevels :: TCM LevelKit #-}
 -- | Raises an error if no level kit is available.
+{-# INLINABLE requireLevels #-}
 requireLevels :: (HasBuiltins m, MonadTCError m) => m LevelKit
 requireLevels = do
     level <- getBuiltinName_ builtinLevel
@@ -99,6 +102,7 @@ requireLevels = do
       }
 
 -- | Checks whether level kit is fully available.
+{-# INLINABLE haveLevels #-}
 haveLevels :: HasBuiltins m => m Bool
 haveLevels = caseMaybeM (allJustM $ map getBuiltin' levelBuiltins)
     (return False)
@@ -144,6 +148,7 @@ levelView a = do
   return v
 
 {-# SPECIALIZE levelView' :: Term -> TCM Level #-}
+{-# INLINABLE levelView' #-}
 levelView' :: PureTCM m => Term -> m Level
 levelView' a = do
   lzero <- fromMaybe __IMPOSSIBLE__ <$> getBuiltinName' builtinLevelZero

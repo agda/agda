@@ -53,6 +53,7 @@ getCPUTime = liftIO $ CPUTime <$> CPU.getCPUTime
 
 -- | Measure the time of a computation.
 --   Of course, does not work with exceptions.
+{-# INLINABLE measureTime #-}
 measureTime :: MonadIO m => m a -> m (a, CPUTime)
 measureTime m = do
   start <- liftIO $ getCPUTime

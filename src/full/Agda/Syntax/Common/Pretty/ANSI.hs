@@ -86,6 +86,7 @@ aspSGR = \case
 -- renderAnsiIO :: Doc -> IO ()
 -- renderAnsiIO = renderDecoratedM startAnn endAnn putStr (putStr "\n")
 
+{-# INLINABLE putDocTree #-}
 putDocTree :: (MonadIO m, HasOptions m) => DocTree -> m ()
 putDocTree doc = do
   col <- commandLineOptions <&> optDiagnosticsColour >>= \case

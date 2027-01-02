@@ -189,6 +189,7 @@ isBounded i = isBoundedSizeType =<< typeOfBV i
 isBoundedProjVar :: ProjectedVar -> TCM BoundedSize
 isBoundedProjVar pv = isBoundedSizeType =<< infer (unviewProjectedVar pv)
 
+{-# INLINABLE isBoundedSizeType #-}
 isBoundedSizeType :: PureTCM m => Type -> m BoundedSize
 isBoundedSizeType t =
   reduce (unEl t) >>= \case
@@ -418,6 +419,7 @@ trivial u v = do
 ------------------------------------------------------------------------
 
 -- | Test whether a problem consists only of size constraints.
+{-# INLINABLE isSizeProblem #-}
 isSizeProblem :: (ReadTCState m, HasOptions m, HasBuiltins m) => ProblemId -> m Bool
 isSizeProblem pid = do
   test <- isSizeTypeTest

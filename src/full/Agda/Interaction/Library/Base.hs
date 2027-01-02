@@ -364,6 +364,7 @@ type LibErrWarns = [Either LibError LibWarning]
 warnings :: MonadWriter LibErrWarns m => List1 LibWarning -> m ()
 warnings = tell . map Right . toList
 
+{-# INLINABLE warnings' #-}
 warnings' :: MonadWriter LibErrWarns m => List1 LibWarning' -> m ()
 warnings' = tell . map (Right . LibWarning Nothing) . toList
 

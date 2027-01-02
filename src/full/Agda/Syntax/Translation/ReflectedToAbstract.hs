@@ -109,6 +109,7 @@ toAbstract_ ::
 toAbstract_ = withShowAllArguments . toAbstractWithoutImplicit
 
 -- | Drop implicit arguments unless --show-implicit is on.
+{-# INLINABLE toAbstractWithoutImplicit #-}
 toAbstractWithoutImplicit ::
   (ToAbstract r
   , MonadFresh NameId m

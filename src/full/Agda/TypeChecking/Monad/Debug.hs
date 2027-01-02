@@ -250,6 +250,7 @@ instance ReportS Doc       where reportS k n = reportSDoc k n . pure
 
 -- | Conditionally println debug string. Works regardless of the debug flag.
 {-# SPECIALIZE alwaysReportSLn :: VerboseKey -> VerboseLevel -> String -> TCM () #-}
+{-# INLINABLE alwaysReportSLn #-}
 alwaysReportSLn :: MonadDebug m => VerboseKey -> VerboseLevel -> String -> m ()
 alwaysReportSLn k n s = alwaysTraceSLn k n s (pure ())
 
@@ -279,6 +280,7 @@ reportSDoc _ _ _ = pure ()
 {-# INLINE reportSDoc #-}
 
 -- | Raise internal error with extra information.
+{-# INLINABLE __IMPOSSIBLE_VERBOSE__ #-}
 __IMPOSSIBLE_VERBOSE__ :: (HasCallStack, MonadDebug m) => String -> m a
 __IMPOSSIBLE_VERBOSE__ s = do
   -- Andreas, 2023-07-19, issue #6728 is fixed by manually inlining reportSLn here.
@@ -343,6 +345,7 @@ alwaysTraceSLn :: MonadDebug m => VerboseKey -> VerboseLevel -> String -> m a ->
 alwaysTraceSLn k n s = applyWhenVerboseS k n $ traceDebugMessage k n $ text s
 
 -- | Conditionally render debug 'Doc', print it, and then continue. Works regardless of the debug flag.
+{-# INLINABLE alwaysTraceSDoc #-}
 alwaysTraceSDoc :: MonadDebug m => VerboseKey -> VerboseLevel -> TCM Doc -> m a -> m a
 alwaysTraceSDoc k n d = applyWhenVerboseS k n $ \cont -> do
   doc <- formatDebugMessage k n $ locallyTC eIsDebugPrinting (const True) d
@@ -390,6 +393,7 @@ closeVerboseBracketException k n = displayDebugMessage k n "} (exception)"
 --   reportSDoc
 
 -- | Get the verbosity level for a given key.
+{-# INLINABLE getVerbosityLevel #-}
 getVerbosityLevel :: MonadDebug m => VerboseKey -> m VerboseLevel
 getVerbosityLevel k = do
   t <- getVerbosity
@@ -420,6 +424,7 @@ hasExactVerbosity k n = (n ==) <$> getVerbosityLevel k
 whenExactVerbosity :: MonadDebug m => VerboseKey -> VerboseLevel -> m () -> m ()
 whenExactVerbosity k n = whenM $ hasExactVerbosity k n
 
+{-# INLINABLE __CRASH_WHEN__ #-}
 __CRASH_WHEN__ :: (HasCallStack, MonadDebug m) => VerboseKey -> VerboseLevel -> m ()
 __CRASH_WHEN__ k n = whenExactVerbosity k n (throwImpossible err)
   where
@@ -432,12 +437,14 @@ __CRASH_WHEN__ k n = whenExactVerbosity k n (throwImpossible err)
 {-# SPECIALIZE verboseS :: VerboseKey -> VerboseLevel -> TCM () -> TCM () #-}
 -- {-# SPECIALIZE verboseS :: MonadIO m => VerboseKey -> VerboseLevel -> TCMT m () -> TCMT m () #-} -- RULE left-hand side too complicated to desugar
 -- {-# SPECIALIZE verboseS :: MonadTCM tcm => VerboseKey -> VerboseLevel -> tcm () -> tcm () #-}
+{-# INLINABLE verboseS #-}
 verboseS :: MonadDebug m => VerboseKey -> VerboseLevel -> m () -> m ()
 verboseS k n action = whenM (hasVerbosity k n) $ nowDebugPrinting action
 
 -- | Apply a function if a certain verbosity level is activated.
 --
 --   Precondition: The level must be non-negative.
+{-# INLINABLE applyWhenVerboseS #-}
 applyWhenVerboseS :: MonadDebug m => VerboseKey -> VerboseLevel -> (m a -> m a) -> m a -> m a
 applyWhenVerboseS k n f a = ifM (hasVerbosity k n) (f a) a
 

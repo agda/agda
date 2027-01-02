@@ -176,6 +176,7 @@ instance Eq Aspects where
 
 -- | Compute the 'Aspects' which (possibly) contain a 'DefinitionSite'
 -- for the given thing-with-range.
+{-# INLINABLE rangeDefinitionSite #-}
 rangeDefinitionSite :: HasRange a => a -> Aspects
 rangeDefinitionSite thing = do
   let

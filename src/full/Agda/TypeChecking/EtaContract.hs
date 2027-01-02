@@ -54,6 +54,7 @@ binAppView t = case t of
 -- | Contracts all eta-redexes it sees without reducing.
 {-# SPECIALIZE etaContract :: TermLike a => a -> TCM a #-}
 {-# SPECIALIZE etaContract :: TermLike a => a -> ReduceM a #-}
+{-# INLINABLE etaContract #-}
 etaContract :: (HasConstInfo m, TermLike a) => a -> m a
 etaContract = traverseTermM etaOnce
 

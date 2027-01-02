@@ -427,6 +427,7 @@ doneDT s = DoneDT s
 
 -- | Remove a set of values from the discrimination tree. The tree is
 -- rebuilt so that cases with no leaves are removed.
+{-# INLINABLE deleteFromDT #-}
 deleteFromDT :: Ord a => Set.Set a -> DiscrimTree a -> DiscrimTree a
 deleteFromDT gone = \case
   EmptyDT -> EmptyDT

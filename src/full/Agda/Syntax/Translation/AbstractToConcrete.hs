@@ -110,30 +110,37 @@ type MonadAbsToCon m =
   , Semigroup (m Doc)
   )
 
+{-# INLINABLE abstractToConcreteScope #-}
 abstractToConcreteScope :: (ToConcrete a, MonadAbsToCon m)
   => ScopeInfo -> a -> m (ConOfAbs a)
 abstractToConcreteScope scope a = runReaderT (unAbsToCon $ toConcrete a) =<< makeEnv scope
 
+{-# INLINABLE abstractToConcreteCtx #-}
 abstractToConcreteCtx :: (ToConcrete a, MonadAbsToCon m)
   => Precedence -> a -> m (ConOfAbs a)
 abstractToConcreteCtx ctx x = runAbsToCon $ withPrecedence ctx (toConcrete x)
 
+{-# INLINABLE abstractToConcrete_ #-}
 abstractToConcrete_ :: (ToConcrete a, MonadAbsToCon m)
   => a -> m (ConOfAbs a)
 abstractToConcrete_ = runAbsToCon . toConcrete
 
+{-# INLINABLE abstractToConcreteHiding #-}
 abstractToConcreteHiding :: (LensHiding i, ToConcrete a, MonadAbsToCon m)
   => i -> a -> m (ConOfAbs a)
 abstractToConcreteHiding i = runAbsToCon . toConcreteHiding i
 
+{-# INLINABLE abstractToConcreteTelescope #-}
 abstractToConcreteTelescope :: MonadAbsToCon m
   => A.Telescope -> m [Maybe C.TypedBinding]
 abstractToConcreteTelescope tel = runAbsToCon $ bindToConcrete tel return
 
+{-# INLINABLE abstractToConcreteQName #-}
 abstractToConcreteQName :: MonadAbsToCon m
   => AllowAmbiguousNames -> A.QName -> m (C.QName)
 abstractToConcreteQName amb = runAbsToCon . lookupQName amb
 
+{-# INLINABLE abstractToConcreteUnqualify #-}
 abstractToConcreteUnqualify :: (ToConcrete a, MonadAbsToCon m)
   => a -> m (ConOfAbs a)
 abstractToConcreteUnqualify = runAbsToCon . doUnqualifyOutOfScopeNames . toConcrete
@@ -170,6 +177,7 @@ deriving instance (Monad m, IsString  (m Doc)) => IsString (AbsToConT m Doc)
 deriving instance (Monad m, Null      (m Doc)) => Null (AbsToConT m Doc)
 deriving instance (Monad m) => Semigroup (AbsToConT m Doc)
 
+{-# INLINABLE runAbsToCon #-}
 runAbsToCon :: MonadAbsToCon m => AbsToConT m c -> m c
 runAbsToCon m = do
   scope <- getScope
@@ -203,6 +211,7 @@ data Env = Env
       -- ^ Print out-of-scope names unqualified (`a` instead of `A.B.a`).
   }
 
+{-# INLINABLE makeEnv #-}
 makeEnv :: MonadAbsToCon m => ScopeInfo -> m Env
 makeEnv scope = do
       -- zero and suc doesn't have to be in scope for natural number literals to work
@@ -319,6 +328,7 @@ unsafeQNameToName = C.unqualify
 
 -- | Like 'isRecordConstructor' but does not throw IMPOSSIBLE if the
 -- name is not in scope.
+{-# INLINABLE isExistingRecordConstructor #-}
 isExistingRecordConstructor :: MonadToConcrete m => A.QName -> m (Maybe (A.QName, RecordData))
 isExistingRecordConstructor c = getConstInfo' c >>= \case
   Left (SigUnknown err)     -> return Nothing
@@ -339,6 +349,7 @@ exprNameKind x =
       Right d -> Just $ defnToNameKind $ theDef d
       Left{}  -> Nothing
 
+{-# INLINABLE lookupQName #-}
 lookupQName :: MonadToConcrete m => AllowAmbiguousNames -> A.QName -> m C.QName
 lookupQName ambCon x | Just s <- getGeneralizedFieldName x =
   return (C.QName $ C.Name noRange C.InScope $ C.stringNameParts s)
@@ -392,12 +403,14 @@ lookupModule x =
 
 -- | Is this concrete name currently in use by a particular abstract
 --   name in the current scope?
+{-# INLINABLE lookupNameInScope #-}
 lookupNameInScope :: MonadToConcrete m => C.Name -> m (Maybe A.Name)
 lookupNameInScope y =
   asks ((fmap localVar . lookup y) . ((^. scopeLocals) . currentScope))
 
 -- | Have we already committed to a specific concrete name for this
 --   abstract name? If yes, return the concrete name(s).
+{-# INLINABLE hasConcreteNames #-}
 hasConcreteNames :: (MonadStConcreteNames m) => A.Name -> m [C.Name]
 hasConcreteNames x = maybe [] List1.toList . Map.lookup x <$> useConcreteNames
 
@@ -406,6 +419,7 @@ hasConcreteNames x = maybe [] List1.toList . Map.lookup x <$> useConcreteNames
 ---  concrete name(s), the new name is only used when all previous
 ---  names are shadowed. Precondition: the abstract name should be in
 --   scope.
+{-# INLINABLE pickConcreteName #-}
 pickConcreteName :: (MonadStConcreteNames m) => A.Name -> C.Name -> m ()
 pickConcreteName x y = modifyConcreteNames $ flip Map.alter x $ Just . \case
     Nothing -> singleton y
@@ -416,6 +430,7 @@ shadowingNames :: (ReadTCState m)
                => A.Name -> m (Set RawName)
 shadowingNames x = pure mempty -- TODO
 
+{-# INLINABLE toConcreteName #-}
 toConcreteName :: MonadToConcrete m => A.Name -> m C.Name
 toConcreteName x | y <- nameConcrete x , isNoName y = return y
 toConcreteName x = hasConcreteNames x >>= loop
@@ -440,6 +455,7 @@ toConcreteName x = hasConcreteNames x >>= loop
 -- | Choose a new unshadowed name for the given abstract name
 -- | NOTE: See @withName@ in @Agda.Syntax.Translation.ReflectedToAbstract@ for similar logic.
 -- | NOTE: See @freshConcreteName@ in @Agda.Syntax.Scope.Monad@ also for similar logic.
+{-# INLINABLE chooseName #-}
 chooseName :: MonadToConcrete m => A.Name -> m C.Name
 chooseName x = lookupNameInScope (nameConcrete x) >>= \case
   -- If the name is currently in scope, we do not rename it

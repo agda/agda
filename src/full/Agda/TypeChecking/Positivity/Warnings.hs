@@ -119,6 +119,7 @@ boundToEverySome = Map.fromListWith __IMPOSSIBLE__
 --
 -- There is a property for this function in
 -- Internal.Utils.Graph.AdjacencyMap.Unidirectional.
+{-# INLINABLE productOfEdgesInBoundedWalk #-}
 productOfEdgesInBoundedWalk ::
   (SemiRing e, Ord n) =>
   (e -> Occurrence) -> Graph n e -> n -> n -> Occurrence -> Maybe e

@@ -798,6 +798,7 @@ etaExpandMetaTCM kinds m =
 -- | Eta expand blocking metavariables of record type, and reduce the
 -- blocked thing.
 
+{-# INLINABLE etaExpandBlocked #-}
 etaExpandBlocked :: (MonadMetaSolver m, IsMeta t, Reduce t)
                  => Blocked t -> m (Blocked t)
 etaExpandBlocked t@NotBlocked{} = return t
