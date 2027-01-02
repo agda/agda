@@ -411,7 +411,7 @@ instance Hilite Erased where
   hilite = singleAspect Symbol
 
 instance Hilite ModuleInfo where
-  hilite (ModuleInfo _r rAsTo asName _open _impDir)
+  hilite ModuleInfo{ minfoAsTo = rAsTo, minfoAsName = asName }
     =  singleAspect Symbol rAsTo            -- TODO: 'to' already covered by A.ImportDirective
     <> maybe mempty hiliteAsName asName
     -- <> hilite impDir                     -- Should be covered by A.ImportDirective

@@ -4,6 +4,7 @@ module Agda.TypeChecking.Monad.Mutual where
 
 import Prelude hiding (null)
 
+import Control.Monad (unless)
 import qualified Data.Set as Set
 import qualified Data.IntMap as IntMap
 
@@ -35,9 +36,9 @@ insertMutualBlockInfo :: MutualId -> Info.MutualInfo -> TCM ()
 insertMutualBlockInfo (MutualId i) info =
   stMutualBlocks `modifyTCLens` IntMap.alter f (fromIntegral i)
   where
-  f Nothing = Just $ MutualBlock info empty
-  f (Just mb@(MutualBlock info0 xs))
-    | null info0 = Just $ MutualBlock info xs
+  f Nothing = Just empty{ mutualInfo = info }
+  f (Just mb)
+    | null (mutualInfo mb) = Just mb{ mutualInfo = info }
     | otherwise  = Just mb
 
 -- | Set the mutual block for a definition.
@@ -47,13 +48,30 @@ setMutualBlock m@(MutualId i) x = do
   stMutualBlocks `modifyTCLens` IntMap.alter f (fromIntegral i)
   stSignature    `modifyTCLens` updateDefinition x \ defn -> defn { defMutual = m }
   where
-  f Nothing                    = Just $ MutualBlock empty $ Set.singleton x
-  f (Just (MutualBlock mi xs)) = Just $ MutualBlock mi $ Set.insert x xs
+  f Nothing   = Just empty{ mutualNames = Set.singleton x }
+  f (Just mb) = Just mb{ mutualNames = Set.insert x (mutualNames mb) }
 
 -- | Get the current mutual block, if any, otherwise a fresh mutual
 -- block is returned.
 currentOrFreshMutualBlock :: TCM MutualId
 currentOrFreshMutualBlock = maybe fresh return =<< viewTC eMutualBlock
+
+-- | Schedule a check in the context in which the declaration was accepted.
+queueIncoherentCheck :: MutualId -> IncoherentCheck -> TCM ()
+queueIncoherentCheck (MutualId i) q = do
+  check <- buildClosure q
+  modifyTCLens' stMutualBlocks $ IntMap.adjust
+    (\ mb -> mb{ mutualIncoherentChecks = check : mutualIncoherentChecks mb })
+    (fromIntegral i)
+
+-- | Take the checks in declaration order and release their saved contexts.
+takeIncoherentChecks :: MutualId -> TCM [Closure IncoherentCheck]
+takeIncoherentChecks mid@(MutualId i) = do
+  checks <- mutualIncoherentChecks <$> lookupMutualBlock mid
+  unless (null checks) $
+    modifyTCLens' stMutualBlocks $ IntMap.adjust
+      (\ mb -> mb{ mutualIncoherentChecks = [] }) (fromIntegral i)
+  pure $ reverse checks
 
 lookupMutualBlock :: ReadTCState tcm => MutualId -> tcm MutualBlock
 lookupMutualBlock (MutualId i) =

@@ -305,6 +305,11 @@ prettyWarning = \case
       "Instances should be of type {Γ} → C, where C evaluates to a postulated name or the name of " ++
       "a data or record type, so `instance' is ignored here."
 
+    IncoherentInstanceOverlap new old -> hcat
+      [ "INCOHERENT instance `", prettyTCM new, "' conflicts with `", prettyTCM old
+      , "'; they have equally specific types"
+      ]
+
     InstanceWithExplicitArg _kwr q -> fsep $
       pwords "Instance declarations with explicit arguments are never considered by instance search," ++
       pwords "so making" ++ [prettyTCM q] ++ pwords "into an instance has no effect."

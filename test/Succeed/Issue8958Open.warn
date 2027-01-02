@@ -1,0 +1,44 @@
+
+Issue8958Open.agda:11.3-19: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'b' conflicts with 'a'; they have equally specific types
+
+Issue8958Open.agda:19.3-27: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'tt' conflicts with 'ff'; they have equally specific types
+when checking the pragma INCOHERENT tt
+
+Issue8958Open.agda:23.3-25: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'tt' conflicts with 'ff'; they have equally specific types
+
+Issue8958Open.agda:26.3-14: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'tt' conflicts with 'ff'; they have equally specific types
+
+Issue8958Open.agda:34.15-31: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'b' conflicts with 'a'; they have equally specific types
+when checking the let binding open B using (b)
+
+Issue8958Open.agda:40.17-36: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'tt' conflicts with 'ff'; they have equally specific types
+when checking the let binding open M b using (tt)
+
+———— All done; warnings encountered ————————————————————————
+
+Issue8958Open.agda:11.3-19: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'b' conflicts with 'a'; they have equally specific types
+
+Issue8958Open.agda:19.3-27: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'tt' conflicts with 'ff'; they have equally specific types
+when checking the pragma INCOHERENT tt
+
+Issue8958Open.agda:23.3-25: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'tt' conflicts with 'ff'; they have equally specific types
+
+Issue8958Open.agda:26.3-14: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'tt' conflicts with 'ff'; they have equally specific types
+
+Issue8958Open.agda:34.15-31: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'b' conflicts with 'a'; they have equally specific types
+when checking the let binding open B using (b)
+
+Issue8958Open.agda:40.17-36: warning: -W[no]IncoherentInstanceOverlap
+INCOHERENT instance 'tt' conflicts with 'ff'; they have equally specific types
+when checking the let binding open M b using (tt)
