@@ -673,7 +673,9 @@ memoToScopeInfo (ScopeMemo names mods) =
     , renModules  = Map.map (pure . fst) mods
     }
 
--- | Inherit the source name's usage warning and track the copy for liveness.
+-- | Mark a name as being a copy in the TC state, associating it with
+-- the original name. This is used to compute opaque blocks.
+-- The copy also inherits the usage warning of the source name, if any.
 copyName :: A.QName -> A.QName -> ScopeM ()
 copyName from to = do
   imported <- useTC stImportedUserWarnings
