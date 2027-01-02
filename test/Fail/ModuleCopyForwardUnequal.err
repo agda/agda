@@ -1,0 +1,8 @@
+ModuleCopyForwardUnequal.agda:10.7-11: error: [UnequalTerms]
+The terms
+  0
+and
+  1
+are not equal at type Nat
+when checking that the expression refl has type
+Copy.forwarding zero ≡ Copy.forwarding 1
