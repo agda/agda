@@ -453,6 +453,7 @@ constraintMetas = \case
       CheckLockedVars a b c d  -> gatherMetas (a, b, c, d)
       UsableAtModality{}       -> return mempty
       RewConstraint e          -> gatherMetas e
+      TwinCmp _ u v            -> gatherMetas (u, v)
   where
     -- For blocked constant twin variables
     listenerMetas EtaExpand{}           = return Set.empty

@@ -14,6 +14,7 @@ compareElims      :: [Polarity] -> [IsForced] -> Type -> Term -> [Elim] -> [Elim
 compareType       :: Comparison -> Type -> Type -> TCM ()
 compareSort       :: Comparison -> Sort -> Sort -> TCM ()
 compareLevel      :: Comparison -> Level -> Level -> TCM ()
+compareTwin       :: Type -> Term -> Term -> TCM ()
 equalTerm         :: Type -> Term -> Term -> TCM ()
 equalTermOnFace   :: Term -> Type -> Term -> Term -> TCM ()
 equalType         :: Type -> Type -> TCM ()

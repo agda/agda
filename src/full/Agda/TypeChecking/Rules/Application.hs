@@ -513,7 +513,7 @@ traceCallE call m = do
 coerce' :: Comparison -> CheckedTarget -> Term -> Type -> Type -> TCM Term
 coerce' cmp NotCheckedTarget           v inferred expected = coerce cmp v inferred expected
 coerce' cmp (CheckedTarget Nothing)    v _        _        = return v
-coerce' cmp (CheckedTarget (Just pid)) v _        expected = blockTermOnProblem expected v pid
+coerce' cmp (CheckedTarget (Just pid)) v inferred expected = blockCoercedTerm inferred expected v pid
 
 -- | Check a list of arguments: @checkArgs args t0 t1@ checks that
 --   @t0 = Delta -> t0'@ and @args : Delta@. Inserts hidden arguments to

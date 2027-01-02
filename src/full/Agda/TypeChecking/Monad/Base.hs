@@ -1708,6 +1708,10 @@ data Constraint
   | ElimCmp [Polarity] [IsForced] Type Term [Elim] [Elim]
   | SortCmp Comparison Sort Sort
   | LevelCmp Comparison Level Level
+  | TwinCmp Type Term Term
+    -- ^ @TwinCmp a u v@ compares the twin @u : a@ of the blocked constructor application @v@ to @v@,
+    --   see 'Agda.TypeChecking.Conversion.compareTwin'.
+    --   The type of @v@ might differ from @a@ in the indices of the data type.
 --  | ShortCut MetaId Term Type
 --    -- ^ A delayed instantiation.  Replaces @ValueCmp@ in 'postponeTypeCheckingProblem'.
   | HasBiggerSort Sort
@@ -1755,6 +1759,7 @@ instance HasRange Constraint where
   getRange ElimCmp{}             = noRange
   getRange SortCmp{}             = noRange
   getRange LevelCmp{}            = noRange
+  getRange TwinCmp{}             = noRange
   getRange UnBlock{}             = noRange
   getRange ValueCmpOnFace{}      = noRange
   getRange HasBiggerSort{}       = noRange
@@ -1777,6 +1782,7 @@ instance Free Constraint where
     ElimCmp _ _ t u es es'      -> ret $ freeVars (t, u, es, es')
     SortCmp _ s s'              -> ret $ freeVars (s, s')
     LevelCmp _ l l'             -> ret $ freeVars (l, l')
+    TwinCmp t u v               -> ret $ freeVars (t, u, v)
     UnBlock _                   -> ret $ mempty
     IsEmpty _ t                 -> ret $ freeVars t
     CheckSizeLtSat u            -> ret $ freeVars u
@@ -1807,6 +1813,7 @@ instance TermLike Constraint where
       ValueCmpOnFace _ p t u v -> foldTerm f (p, t, u, v)
       ElimCmp _ _ t u es es' -> foldTerm f (t, u, es, es')
       LevelCmp _ l l'        -> foldTerm f (Level l, Level l')  -- Note wrapping as term, to ensure f gets to act on l and l'
+      TwinCmp t u v          -> foldTerm f (t, u, v)
       IsEmpty _ t            -> foldTerm f t
       CheckSizeLtSat u       -> foldTerm f u
       UnquoteTactic t h g    -> foldTerm f (t, h, g)

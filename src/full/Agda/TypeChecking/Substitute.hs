@@ -1215,6 +1215,7 @@ instance Subst Constraint where
     CheckType t              -> CheckType (rf t)
     UsableAtModality cc ms mod m -> UsableAtModality cc (rf ms) mod (rf m)
     RewConstraint e          -> RewConstraint (rf e)
+    TwinCmp t u v            -> TwinCmp (rf t) (rf u) (rf v)
     where
       {-# INLINE rf #-}
       rf :: forall a. TermSubst a => a -> a

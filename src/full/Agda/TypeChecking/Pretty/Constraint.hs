@@ -100,6 +100,7 @@ instance PrettyTCM Constraint where
             <?> (":" <+> prettyTCMCtx TopCtx ty)
         ElimCmp cmps fs t v us vs -> prettyCmp "~~" us vs   <?> (":" <+> prettyTCMCtx TopCtx t)
         LevelCmp cmp a b         -> prettyCmp (prettyTCM cmp) a b
+        TwinCmp ty s t           -> prettyCmp (prettyTCM CmpEq) s t <?> (":" <+> prettyTCMCtx TopCtx ty)
         SortCmp cmp s1 s2        -> prettyCmp (prettyTCM cmp) s1 s2
         UnBlock m   -> do
             lookupMetaInstantiation m >>= \case
