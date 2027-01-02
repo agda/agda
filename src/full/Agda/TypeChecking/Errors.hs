@@ -1127,8 +1127,7 @@ instance PrettyTCM TypeError where
             fill (x : xs) arg | isPlaceholder (namedArg arg) = (xs, setNamedArg arg $ noPlaceholder $ P.text x)
             fill xs       arg = (xs, arg)
 
-            fresh = [ x | i <- "" : map show [1 :: Int ..], c <- "xyz", let x = c : i, Set.notMember x taken ]
-            taken = Set.fromList $ map List1.toList $ List1.wordsBy (`elem` (" \n_.;@\"(){}" :: String)) s
+            fresh = [ x | i <- "" : map show [1 :: Int ..], c <- "xyz", let x = c : i, not $ x `List.isInfixOf` s ]
 
         isOrdinary :: MaybePlaceholder (C.OpApp e) -> Bool
         isOrdinary (NoPlaceholder _ (C.Ordinary _)) = True
