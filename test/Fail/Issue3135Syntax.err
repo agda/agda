@@ -1,9 +1,9 @@
 Issue3135Syntax.agda:16.9-35: error: [AmbiguousParseForApplication]
 Don't know how to parse a + f ∀[ x ] _+ x ≡ _+ x ∎. Could mean any
 one of:
-  a + (f (all λ x → ((_+ x (section)) ≡ (_+ x))))
-  a + (f (all λ x → ((_+ x (section)) ≡ (_+ x (section)))))
-  a + (f (all λ x → ((_+ x) ≡ (_+ x (section)))))
+  a + (f (all λ x → ((λ y → y + x) ≡ (_+ x))))
+  a + (f (all λ x → ((λ y → y + x) ≡ (λ y → y + x))))
+  a + (f (all λ x → ((_+ x) ≡ (λ y → y + x))))
   a + (f (all λ x → ((_+ x) ≡ (_+ x))))
 Operators used in the grammar:
   +      (postfix operator, level 20)        [_+ (Issue3135Syntax.agda:5.3-5)]

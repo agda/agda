@@ -26,7 +26,7 @@ G f a = a + f ∀[ x ] _+ x ≡ _+ x ∎
 -- Expected error: [AmbiguousParseForApplication]
 -- Don't know how to parse a + f ∀[ x ] _+ x ≡ _+ x ∎. Could mean any
 -- one of:
---   a + (f (all λ x → ((_+ x (section)) ≡ (_+ x))))
---   a + (f (all λ x → ((_+ x (section)) ≡ (_+ x (section)))))
---   a + (f (all λ x → ((_+ x) ≡ (_+ x (section)))))
+--   a + (f (all λ x → ((λ y → y + x) ≡ (_+ x))))
+--   a + (f (all λ x → ((λ y → y + x) ≡ (λ y → y + x))))
+--   a + (f (all λ x → ((_+ x) ≡ (λ y → y + x))))
 --   a + (f (all λ x → ((_+ x) ≡ (_+ x))))

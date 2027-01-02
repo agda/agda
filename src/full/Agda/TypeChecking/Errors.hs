@@ -1082,8 +1082,8 @@ instance PrettyTCM TypeError where
         common = Map.fromListWith Set.intersection [ (s, ops) | (s, _, _, ops) <- parses ]
 
         prettyParse (s, d, e, ops)
-          | s == input, C.OpApp r op _ _ <- e = expand (Set.singleton (occurrence r op)) e
-          | Just shared <- Map.lookup s common, shared /= ops = expand (ops Set.\\ shared) e
+          | s == input, C.OpApp r op _ _ <- e = expand s (Set.singleton (occurrence r op)) e
+          | Just shared <- Map.lookup s common, shared /= ops = expand s (ops Set.\\ shared) e
           | otherwise = d
 
         -- A name can occur more than once in the same expression.
@@ -1098,27 +1098,37 @@ instance PrettyTCM TypeError where
             foldMap (foldMap (foldMap operators) . namedArg) xs
           _                 -> Set.empty
 
-        expand :: Set (C.QName, Range) -> C.Expr -> Doc
-        expand ops = go
+        -- Print the given operators by name and their sections as lambdas.
+        -- The string is the printed expression. The lambdas avoid the names in it.
+        expand :: String -> Set (C.QName, Range) -> C.Expr -> Doc
+        expand s ops = go
           where
             go (C.Paren _ e)   = P.parens (go e)
             go (C.App _ e arg) = P.fsep [go e, P.pretty $ (fmap . fmap) go arg]
             go (C.OpApp r op _ xs)
               | differs, all (isOrdinary . namedArg) xs =
                   P.fsep $ P.pretty op : map P.pretty (List1.toList args)
-              | differs, any (isPlaceholder . namedArg) xs = doc P.<+> "(section)"
-              | otherwise = doc
+              | differs, n > 0 =
+                  lam (map P.text $ take n fresh) $ app $ snd $ List.mapAccumL fill fresh args
+              | otherwise = app args
               where
                 differs = Set.member (occurrence r op) ops
+                n = length $ List1.filter (isPlaceholder . namedArg) xs
                 args = (fmap . fmap . fmap . fmap) operand xs
-                doc = P.fsep $ prettyOpApp empty op args
+                app = P.fsep . prettyOpApp empty op
             go e = P.pretty e
 
             operand (C.Ordinary e) = go e
-            operand (C.SyntaxBindingLambda _ bs e) =
-              P.sep [ lambda P.<+> P.fsep (fmap P.pretty bs) P.<+> arrow
-                    , P.nest 2 $ go e
-                    ]
+            operand (C.SyntaxBindingLambda _ bs e) = lam (map P.pretty $ List1.toList bs) $ go e
+
+            lam bs d = P.sep [ lambda P.<+> P.fsep bs P.<+> arrow, P.nest 2 d ]
+
+            -- Put the variables into the holes of a section.
+            fill (x : xs) arg | isPlaceholder (namedArg arg) = (xs, setNamedArg arg $ noPlaceholder $ P.text x)
+            fill xs       arg = (xs, arg)
+
+            fresh = [ x | i <- "" : map show [1 :: Int ..], c <- "xyz", let x = c : i, Set.notMember x taken ]
+            taken = Set.fromList $ map List1.toList $ List1.wordsBy (`elem` (" \n_.;@\"(){}" :: String)) s
 
         isOrdinary :: MaybePlaceholder (C.OpApp e) -> Bool
         isOrdinary (NoPlaceholder _ (C.Ordinary _)) = True
