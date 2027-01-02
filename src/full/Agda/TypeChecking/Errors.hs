@@ -51,6 +51,7 @@ import Agda.Syntax.Common.Pretty ( prettyShow, render )
 import qualified Agda.Syntax.Common.Pretty as P
 import Agda.Syntax.Concrete.Definitions (notSoNiceDeclarations, NiceDeclaration (NiceDataDef, NiceRecDef))
 import Agda.Syntax.Concrete.Definitions.Errors (declarationExceptionString)
+import Agda.Syntax.Concrete.Pattern (foldCPattern, mapCPattern)
 import Agda.Syntax.Concrete.Pretty (arrow, attributesForModality, lambda, prettyOpApp)
 import Agda.Syntax.Notation
 import Agda.Syntax.Parser (agdaFileExtensions)
@@ -1208,7 +1209,24 @@ instance PrettyTCM TypeError where
         pretty' :: Doc -> C.Pattern -> m Doc
         pretty' d1 p' = do
           d2 <- pretty p'
-          if render d1 == render d2 then pretty $ unambiguousP p' else return d2
+          let (shared, same) = Map.findWithDefault __IMPOSSIBLE__ (render d2) groups
+          pretty $ if render d1 == render d2 && same then unambiguousP p' else mapCPattern (unparse shared) p'
+
+        -- #3135: For alternatives that are printed the same: the operators
+        -- they have in common, and whether these are all their operators.
+        groups = Map.map (\ ops -> let shared = List.foldr1 Set.intersection ops in (shared, all (== shared) ops)) $
+          Map.fromListWith (++) [ (render $ P.pretty q, [operators q]) | q <- List2.toList ps ]
+
+        operators :: C.Pattern -> Set (C.QName, Range)
+        operators = foldCPattern $ \case
+          C.OpAppP _ op _ _ -> Set.singleton (op, getRange op)
+          _                 -> Set.empty
+
+        -- Print the operators by name that are not shared.
+        unparse :: Set (C.QName, Range) -> C.Pattern -> C.Pattern
+        unparse shared (C.OpAppP _ op _ xs)
+          | Set.notMember (op, getRange op) shared = foldl C.AppP (C.IdentP True op) xs
+        unparse _ q = q
 
         -- the entire pattern is shown, not just the ambiguous part,
         -- so we need to dig in order to find the OpAppP's.
