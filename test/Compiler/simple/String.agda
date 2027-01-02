@@ -15,6 +15,10 @@ printList p (x ∷ xs) =
     p x ,,
     printList p xs
 
+-- The JS test runner replaces backslashes with slashes in program output.
+checkLiteral : String → String → IO Unit
+checkLiteral actual expected = printBool (strEq actual expected) ,, putStrLn ""
+
 main : IO Unit
 main =
     putStrLn testString ,,
@@ -22,4 +26,8 @@ main =
     putStrLn "" ,,
     putStrLn (fromList (stringToList testString)) ,,
     putStrLn (primShowString testString) ,,
+    putStrLn (primShowChar 'a') ,,
+    checkLiteral (primShowChar '\'') "'\\''" ,,
+    checkLiteral (primShowString "\a\\u0007") "\"\\a\\\\u0007\"" ,,
+    checkLiteral (primShowString "\8232\&7") "\"\\8232\\&7\"" ,,
     return unit
