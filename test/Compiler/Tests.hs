@@ -232,6 +232,7 @@ stdlibTests comp = do
         , "-i" ++ "std-lib" </> "src"
         , "-i" ++ "std-lib" </> "doc"
         , "--warning=noUnsupportedIndexedMatch"
+        , "--warning=noUserWarning"  -- Ignore deprecations in the standard library.
         ]
 
   let -- Note that -M4G can trigger the following error on 32-bit
