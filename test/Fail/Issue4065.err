@@ -1,3 +1,4 @@
 error: [UnsolvedConstraints]
-Unsolved constraints
+Failed to solve the following constraints:
+  _6 := (_ : _4) [ℓ] :? Set (blocked on _4)
 when checking the module application module T F = R (r (λ ℓ → F ℓ))

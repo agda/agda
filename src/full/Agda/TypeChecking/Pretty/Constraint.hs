@@ -44,9 +44,7 @@ interestingConstraint :: MonadPretty m => ProblemConstraint -> m Bool
 interestingConstraint pc =
   case clValue (theConstraint pc) of
     UnBlock m -> lookupMetaInstantiation m >>= \case
-      PostponedTypeCheckingProblem cl -> enterClosure cl \case
-        DisambiguateConstructor{} -> return True
-        _ -> return False
+      PostponedTypeCheckingProblem{} -> return True
       _ -> return False
     _ -> return True
 

@@ -1,6 +1,8 @@
 error: [UnsolvedConstraints]
 Failed to solve the following constraints:
   Nat =< _B_19 zero (blocked on _B_19)
+  _32 := λ { (zero , refl) → zero } :? Σ Nat _B_19 → Nat
+    (blocked on _B_19)
 
 Issue2120.agda:16.10-54: error: [UnsolvedMetaVariables]
 Unsolved metas at the following locations:

@@ -1,5 +1,6 @@
 error: [UnsolvedConstraints]
-Unsolved constraints
+Failed to solve the following constraints:
+  _22 := (_ : _B_9) [a] :? A (blocked on _B_9)
 
 NoPanic.agda:15.15-18: error: [UnsolvedMetaVariables]
 Unsolved metas at the following locations:
