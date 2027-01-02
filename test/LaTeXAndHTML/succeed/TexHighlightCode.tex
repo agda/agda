@@ -1,0 +1,24 @@
+\documentclass{article}
+\usepackage{agda}
+\begin{document}
+
+Issue \#3630: with \texttt{--html-highlight=code}, code blocks with the
+\texttt{hide} option are left out.
+
+
+<pre class="Agda">
+<a id="237" class="Keyword">data</a> <a id="Bool"></a><a id="242" href="TexHighlightCode.html#242" class="Datatype">Bool</a> <a id="247" class="Symbol">:</a> <a id="249" href="Agda.Primitive.html#446" class="Primitive">Set</a> <a id="253" class="Keyword">where</a>
+  <a id="Bool.true"></a><a id="261" href="TexHighlightCode.html#261" class="InductiveConstructor">true</a> <a id="Bool.false"></a><a id="266" href="TexHighlightCode.html#266" class="InductiveConstructor">false</a> <a id="272" class="Symbol">:</a> <a id="274" href="TexHighlightCode.html#242" class="Datatype">Bool</a>
+</pre>
+
+<pre class="Agda">
+<a id="368" class="Keyword">postulate</a>
+  <a id="visible"></a><a id="380" href="TexHighlightCode.html#380" class="Postulate">visible</a> <a id="388" class="Symbol">:</a> <a id="390" href="TexHighlightCode.html#200" class="Postulate">Hidden</a>
+</pre>
+
+<pre class="Agda">
+<a id="497" class="Keyword">postulate</a>
+  <a id="shown"></a><a id="509" href="TexHighlightCode.html#509" class="Postulate">shown</a> <a id="515" class="Symbol">:</a> <a id="517" href="TexHighlightCode.html#444" class="Postulate">AlsoHidden</a>
+</pre>
+Done.
+\end{document}

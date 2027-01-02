@@ -1,0 +1,33 @@
+\documentclass{article}
+\usepackage{agda}
+\begin{document}
+
+Issue \#3630: with \texttt{--html-highlight=code}, code blocks with the
+\texttt{hide} option are left out.
+
+\begin{code}[hide]
+postulate
+  Hidden : Set
+\end{code}
+\begin{code}
+data Bool : Set where
+  true false : Bool
+\end{code}
+\begin{code}[inline, hide]
+H₂ : Set₁
+H₂ = Set
+\end{code}
+\begin{code}[number]
+postulate
+  visible : Hidden
+\end{code}
+\begin{code}[hide=true]
+postulate
+  AlsoHidden : Set
+\end{code}
+\begin{code}[hide=false]
+postulate
+  shown : AlsoHidden
+\end{code}
+Done.
+\end{document}
